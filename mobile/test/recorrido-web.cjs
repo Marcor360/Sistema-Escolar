@@ -49,6 +49,7 @@ const server = http.createServer((req, res) => {
       const errores = [],
         respuestas = [];
       const entregas = [];
+      let falloSubida = width === 1280;
       let estadoBoleta = "PENDIENTE_RESPUESTA";
       let sesionRevocada = false;
       let caducarConsentimiento = true;
@@ -115,6 +116,10 @@ const server = http.createServer((req, res) => {
         if (p.endsWith("/seguimiento/preferencias")) data = [{ tipo:"GENERAL", push:true, correo:true }];
         if (p.endsWith("/seguimiento/pendientes")) data = [{ titulo: "Actividades sin entrega", cantidad: 1 }, { titulo: "Cargos por cubrir", cantidad: 1 }];
         if (p.endsWith("/actividades/91/entrega") && route.request().method() === 'POST') {
+          if (falloSubida) {
+            falloSubida = false;
+            return route.fulfill({status:503,json:{message:'Intenta nuevamente'}});
+          }
           entregas.push(route.request().postDataBuffer().toString());
           data = { id: 1, estatus: 'ENTREGADA' };
         }
@@ -374,12 +379,24 @@ const server = http.createServer((req, res) => {
           await expect(page.getByRole("button", { name: "Entregar archivo: Tarea QA", exact: true })).toBeDisabled();
           await expect(page.getByRole("button", { name: "Actualizar tareas", exact: true })).toBeVisible();
           await captura('tareas-alumno');
+          if (width === 1280) {
+            const comentario = page.getByRole('textbox', {name:'Comentario para el profesor: Tarea QA'});
+            await comentario.fill('Comentario recuperado');
+            await page.reload();
+            await expect(comentario).toHaveValue('Comentario recuperado');
+          }
           const selector = page.waitForEvent('filechooser');
           await page.getByRole('button', { name: 'Cargar archivo: Tarea QA', exact: true }).click();
           await (await selector).setFiles({ name: 'tarea-demo.txt', mimeType: 'text/plain', buffer: Buffer.from('Entrega QA desde el portal web') });
           await expect(page.getByText('Archivo seleccionado: tarea-demo.txt', { exact: true })).toBeVisible();
           expect(entregas).toHaveLength(0);
           await page.getByRole('button', { name: 'Entregar archivo: Tarea QA', exact: true }).click();
+          if (width === 1280) {
+            await expect(page.getByRole('dialog')).toContainText('No se pudo entregar');
+            await page.getByRole('dialog').getByRole('button', {name:'Aceptar'}).click();
+            await expect(page.getByText('Archivo seleccionado: tarea-demo.txt', {exact:true})).toBeVisible();
+            await page.getByRole('button', { name: 'Entregar archivo: Tarea QA', exact: true }).click();
+          }
           await expect(page.getByRole('dialog')).toContainText('Entrega enviada');
           expect(entregas).toHaveLength(1);
           expect(entregas[0]).toContain('filename="tarea-demo.txt"');
