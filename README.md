@@ -1,6 +1,6 @@
 # Sistema Escolar Multiplataforma · IUA
 
-**Versión candidata: `1.39.0`** · Expedientes de egreso, liberaciones documentales, expedición de XML y seguimiento docente. Pruebas técnicas, aceptación institucional y despliegue se acreditan por separado.
+**Versión candidata: `1.40.0`** · Continuidad de tareas y navegación, calendario por mes, saldo resumido, revisión docente y descarga de expedientes. Pruebas técnicas, aceptación institucional y despliegue se acreditan por separado.
 
 Sistema escolar multiplataforma para operación académica, administrativa y financiera. Monorepo TypeScript con una API NestJS como única fuente de reglas de negocio; frontend web React/Vite y aplicación Expo **exclusiva para ALUMNO**. Las funciones de gestión, docentes, finanzas y superadministración solo están en web.
 
@@ -21,7 +21,7 @@ Información vigente: [estado y pendientes](docs/ESTADO_IMPLEMENTACION.md), [ín
 
 El flujo de expedición y consulta está descrito en [Expedientes de egreso y firma electrónica](docs/EXPEDIENTES_EGRESO_SEP.md).
 
-La candidata **1.39.0** amplía el portal alumno para pantallas grandes, mejora el calendario y conserva la sección al volver. La apariencia admite Sistema, Claro y Oscuro con la marca de Administración. Los avisos de acceso se generan al reconocer un navegador o una instalación por primera vez.
+La candidata **1.40.0** amplía el portal alumno para pantallas grandes, mejora el calendario y conserva la sección al volver. La apariencia admite Sistema, Claro y Oscuro con la marca de Administración. Los avisos de acceso se generan al reconocer un navegador o una instalación por primera vez.
 
 La candidata **1.38.5** impide reclasificar conceptos de cobro y preserva el historial financiero. Las tarifas autorizadas pueden corregirse sin recalcular automáticamente cargos emitidos. Conserva las capacidades de 1.37.0. Sin migraciones; CI y UAT se acreditan por separado.
 

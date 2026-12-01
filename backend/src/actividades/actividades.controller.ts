@@ -91,6 +91,18 @@ export class ActividadesController {
     return this.service.consultarMisTareas(user, q);
   }
 
+  @Get('alumnos/me/tareas/:id')
+  @Roles('ALUMNO')
+  tareaAlumno(@Param('id',ParseIntPipe) id:number,@CurrentUser() user:JwtUser){
+    return this.service.tareaAlumno(id,user);
+  }
+
+  @Get('actividades/:id/entregas/pendiente')
+  @Roles('MAESTRO','ADMINISTRATIVO')
+  siguientePendiente(@Param('id',ParseIntPipe) id:number,@CurrentUser() user:JwtUser){
+    return this.service.siguientePendiente(id,user);
+  }
+
   // ---- Alumno ----
   @Get('alumnos/me/tareas')
   @Roles('ALUMNO')

@@ -412,6 +412,13 @@ export class CargosService {
     };
   }
 
+  async miSaldo(user:JwtUser){
+    const alumno=await this.alumnos.obtenerPorUsuario(user.sub);
+    const cargos=await this.cargos.find({where:{alumnoId:alumno.id,estatus:In(['PENDIENTE','PARCIAL','PAGADO','VENCIDO'])},select:{id:true,monto:true,descuento:true,recargo:true},loadEagerRelations:false});
+    const pagos=await this.pagadoPorCargo(cargos.map(c=>c.id));
+    return {saldoTotal:redondear(cargos.reduce((s,c)=>s+redondear(this.totalDeCargo(c)-(pagos.get(c.id)??0)),0))};
+  }
+
   async miEstadoDeCuenta(user: JwtUser) {
     const alumno = await this.alumnos.obtenerPorUsuario(user.sub);
     return this.estadoDeCuenta(alumno.id);

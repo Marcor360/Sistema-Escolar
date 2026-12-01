@@ -108,6 +108,8 @@ const server = http.createServer((req, res) => {
           data = new URL(route.request().url()).searchParams.get("ambito") === "GLOBAL" ? [global] : [global, plantel];
         }
 
+        if (p.endsWith("/finanzas/me/saldo")) data = {saldoTotal:1825};
+        if (p.endsWith("/alumnos/me/tareas/91")) data = {id:91,titulo:"Tarea QA",tipo:"TAREA",parcial:1,fechaEntrega:null,entrega:null};
         if (p.endsWith("/estado-cuenta"))
           data = { saldoTotal: 1825, cargos: [{ id: 1, descripcion: "Colegiatura · Noviembre", fechaVencimiento: "2026-11-20", estatus: "PENDIENTE", total: 2500, pagado: 675, saldo: 1825 }], pagos: [{ id: 2, monto: 675, metodo: "Transferencia", fechaPago: "2026-11-10T12:00:00Z", estatus: "CONFIRMADO", aplicado: true }] };
         if (p.endsWith("/seguimiento/preferencias")) data = [{ tipo:"GENERAL", push:true, correo:true }];
@@ -375,7 +377,7 @@ const server = http.createServer((req, res) => {
           const selector = page.waitForEvent('filechooser');
           await page.getByRole('button', { name: 'Cargar archivo: Tarea QA', exact: true }).click();
           await (await selector).setFiles({ name: 'tarea-demo.txt', mimeType: 'text/plain', buffer: Buffer.from('Entrega QA desde el portal web') });
-          await expect(page.getByText('tarea-demo.txt', { exact: true })).toBeVisible();
+          await expect(page.getByText('Archivo seleccionado: tarea-demo.txt', { exact: true })).toBeVisible();
           expect(entregas).toHaveLength(0);
           await page.getByRole('button', { name: 'Entregar archivo: Tarea QA', exact: true }).click();
           await expect(page.getByRole('dialog')).toContainText('Entrega enviada');

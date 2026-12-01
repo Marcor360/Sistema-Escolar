@@ -64,7 +64,9 @@ function ImagenCiclo({ evento }: { evento: Evento }) {
     </View>
   );
 }
-export function CalendarioCiclo({ abiertoInicial = false }: { abiertoInicial?: boolean } = {}) {
+type ContextoMes={mes?:string;cicloId?:number};
+type PropsCalendario={abiertoInicial?:boolean;contexto?:ContextoMes;recordar?:(contexto:ContextoMes)=>void};
+export function CalendarioCiclo({ abiertoInicial = false,contexto,recordar }: PropsCalendario = {}) {
   const estilos = useEstilosAlumno(crearEstilos);
   const [abierto, setAbierto] = useState(abiertoInicial);
   return (
@@ -81,18 +83,18 @@ export function CalendarioCiclo({ abiertoInicial = false }: { abiertoInicial?: b
             : "Ver calendario institucional"}
         </Text>
       </TouchableOpacity>}
-      {abierto && <ContenidoCalendario />}
+      {abierto && <ContenidoCalendario contexto={contexto} recordar={recordar} />}
     </View>
   );
 }
-function ContenidoCalendario() {
+function ContenidoCalendario({contexto,recordar}:PropsCalendario) {
   const estilos = useEstilosAlumno(crearEstilos);
   const { colores } = useTemaAlumno();
   const { amplio, anchoContenido } = useDisenoAlumno();
   const compacto = anchoContenido <= 420;
   const [ciclos, setCiclos] = useState<Ciclo[]>([]);
-  const [seleccion, setSeleccion] = useState(0);
-  const [mes, setMes] = useState("");
+  const [seleccion, setSeleccion] = useState(contexto?.cicloId ?? 0);
+  const [mes, setMes] = useState(contexto?.mes ?? "");
   const [diaSeleccionado, setDiaSeleccionado] = useState("");
   const [ambito, setAmbito] = useState<"CONSOLIDADO" | "GLOBAL">("CONSOLIDADO");
   const [vista, setVista] = useState<"mes" | "ciclo" | "imagen" | "agenda">("mes");
@@ -125,22 +127,40 @@ function ContenidoCalendario() {
   const ciclo = ciclos.find((c) => c.id === seleccion);
   useEffect(() => {
     if (!ciclo) return;
-    let vigente = true;
     const hoyEscolar = dia(new Date().toISOString());
     setMes(anterior => anterior >= ciclo.fechaInicio.slice(0, 7) && anterior <= ciclo.fechaFin.slice(0, 7)
       ? anterior : mesInicialCalendario(ciclo.fechaInicio, ciclo.fechaFin, hoyEscolar));
-    setDiaSeleccionado(anterior => anterior >= ciclo.fechaInicio && anterior <= ciclo.fechaFin
-      ? anterior : hoyEscolar >= ciclo.fechaInicio && hoyEscolar <= ciclo.fechaFin ? hoyEscolar : ciclo.fechaInicio);
+  },[ciclo]);
+  useEffect(() => {
+    if (!ciclo || !mes) return;
+    const hoy = dia(new Date().toISOString());
+    setDiaSeleccionado(anterior => anterior.startsWith(mes) ? anterior :
+      hoy.startsWith(mes) && hoy >= ciclo.fechaInicio && hoy <= ciclo.fechaFin ? hoy :
+      ciclo.fechaInicio.startsWith(mes) ? ciclo.fechaInicio : mes + "-01");
+  }, [ciclo,mes]);
+  const mensual = vista === "mes";
+  const mesConsulta=mensual?mes:"";
+  useEffect(()=>{
+    if(!ciclo || (mensual && (!mesConsulta||mesConsulta<ciclo.fechaInicio.slice(0,7)||mesConsulta>ciclo.fechaFin.slice(0,7))))return;
+    let vigente=true;
+    const cancelar=new AbortController();
     setError("");
     setCargando(true);
     setEventos([]);
     void (async () => {
       const encontrados = new Map<number, Evento>();
-      const fin = new Date(ciclo.fechaFin + "T23:59:59-06:00").getTime();
       let desde = new Date(ciclo.fechaInicio + "T00:00:00-06:00").getTime();
+      let fin = new Date(ciclo.fechaFin + "T23:59:59.999-06:00").getTime();
+      if (mesConsulta) {
+        const inicioMes = new Date(mesConsulta + "-01T00:00:00-06:00");
+        desde = Math.max(desde, inicioMes.getTime());
+        inicioMes.setUTCMonth(inicioMes.getUTCMonth() + 1);
+        fin = Math.min(fin, inicioMes.getTime() - 1);
+      }
       while (desde <= fin && vigente) {
         const hasta = Math.min(fin, desde + 365 * 86400000);
         const { data } = await api.get<Evento[]>("/calendario", {
+          signal: cancelar.signal,
           params: {
             cicloId: ciclo.id,
             ambito,
@@ -161,8 +181,9 @@ function ContenidoCalendario() {
       });
     return () => {
       vigente = false;
+      cancelar.abort();
     };
-  }, [ciclo, revision, ambito]);
+  }, [ciclo, revision, ambito, mesConsulta,mensual]);
   const meses: string[] = [];
   if (ciclo) {
     let d = new Date(ciclo.fechaInicio.slice(0, 7) + "-01T12:00:00Z");
@@ -176,7 +197,23 @@ function ContenidoCalendario() {
   const eventosFechados = useMemo(() => eventos.filter(e => !e.imagenNombre)
     .sort((a, b) => a.fechaInicio.localeCompare(b.fechaInicio))
     .map(evento => ({ evento, inicio: dia(evento.fechaInicio), fin: dia(evento.fechaFin ?? evento.fechaInicio) })), [eventos]);
-  const actividadesDelDia = (fecha: string) => eventosFechados.filter(e => e.inicio <= fecha && fecha <= e.fin);
+  const porDia = useMemo(() => {
+    const indice = new Map<string, typeof eventosFechados>();
+    if (!ciclo) return indice;
+    for (const evento of eventosFechados) {
+      const inicio = evento.inicio < ciclo.fechaInicio ? ciclo.fechaInicio : evento.inicio;
+      const fin = evento.fin > ciclo.fechaFin ? ciclo.fechaFin : evento.fin;
+      for (let t = Date.parse(inicio); t <= Date.parse(fin); t += 86400000) {
+        const fecha = new Date(t).toISOString().slice(0, 10);
+        const lista = indice.get(fecha);
+        if (lista) lista.push(evento);
+        else indice.set(fecha, [evento]);
+      }
+    }
+    return indice;
+  }, [eventosFechados, ciclo]);
+  const actividadesDelDia = (fecha: string) => porDia.get(fecha) ?? [];
+
   const eventosSeleccionados = diaSeleccionado ? actividadesDelDia(diaSeleccionado) : [];
   const imagenes = eventos.filter(e => e.imagenNombre);
   const opcionesVista = { mes: "Mes", ciclo: "Ciclo completo", imagen: "Imagen institucional", agenda: "Agenda accesible" } as const;
@@ -189,6 +226,7 @@ function ContenidoCalendario() {
     const destino = meses[indice];
     if (!destino) return;
     setMes(destino);
+    recordar?.({ mes: destino, cicloId: seleccion });
     setDiaSeleccionado(destino === hoyEscolar.slice(0, 7) ? hoyEscolar :
       destino === ciclo?.fechaInicio.slice(0, 7) ? ciclo.fechaInicio : destino + "-01");
   };
@@ -205,7 +243,7 @@ function ContenidoCalendario() {
       <Text accessibilityRole="header" style={[estilos.titulo, compacto && estilos.margenCompacto]}>Calendario del ciclo escolar</Text>
       {ciclos.length === 1 && <Text style={[estilos.secundario, compacto && estilos.margenCompacto]}>{ciclos[0].nombre}</Text>}
       {ciclos.length > 1 && <View style={[estilos.opciones, compacto && estilos.margenCompacto]}>
-        {ciclos.map(c => opcion(c.nombre, c.id === seleccion, () => setSeleccion(c.id)))}
+        {ciclos.map(c => opcion(c.nombre, c.id === seleccion, () => {const destino=mesInicialCalendario(c.fechaInicio,c.fechaFin,hoyEscolar);setMes(destino);setSeleccion(c.id);recordar?.({cicloId:c.id,mes:destino});}))}
       </View>}
       {!!ciclo && <>
         <View style={[estilos.opciones, compacto && estilos.margenCompacto]} accessibilityLabel="Alcance del calendario">
@@ -276,7 +314,7 @@ function ContenidoCalendario() {
                             accessibilityHint={hoy ? "Hoy" : undefined}
                             accessibilityState={{ selected: seleccionado }}
                             {...{ "aria-pressed": seleccionado }}
-                            onPress={() => { setDiaSeleccionado(fecha); setMes(m); setVista("mes"); }}
+                            onPress={() => { setDiaSeleccionado(fecha); setMes(m); recordar?.({mes:m,cicloId:seleccion}); setVista("mes"); }}
                             style={[estilos.celda, amplio && { minHeight: 70 }, hoy && estilos.hoy, seleccionado && estilos.celdaActiva]}>
                             <Text style={[estilos.numero, seleccionado && { color: colores.sobrePrimario }]}>{numero}</Text>
                             {cantidad > 0 && <View style={[estilos.contador, seleccionado && { backgroundColor: colores.sobrePrimario }]}>

@@ -8,7 +8,7 @@ import { ConfiguracionMarca } from '../entities/configuracion-marca.entity';
 import { uploadsPath } from '../common/uploads-path';
 import { nombreLogoPdf } from '../configuracion/configuracion.service';
 
-export function rutaOficial(i: Inscripcion, clave: string) {
+export function rutaOficial(i: Pick<Inscripcion, 'id' | 'alumnoId'>, clave: string) {
   if (!/^[a-f0-9-]{36}$/i.test(clave)) throw new Error('Identificador de boleta inválido');
   return join(uploadsPath(), 'historial', String(i.alumnoId), 'boletas', String(i.id), clave + '.pdf');
 }

@@ -1040,7 +1040,7 @@ it("el caché de calificaciones no usa la página uno para suplir una página do
   configurarCacheAcademica(null);
 });
 
-it("pagina tareas en servidor y vuelve a validar solo la página visible antes de entregar", async () => {
+it("pagina tareas en servidor y vuelve a validar solo la tarea elegida antes de entregar", async () => {
   const tarea = {
     id: 3,
     titulo: "Trabajo paginado",
@@ -1059,6 +1059,7 @@ it("pagina tareas en servidor y vuelve a validar solo la página visible antes d
   expect(api.get).toHaveBeenLastCalledWith("/alumnos/me/tareas/listado", {
     params: { pagina: 2, porPagina: 10 },
   });
+  vi.mocked(api.get).mockResolvedValueOnce({data:tarea});
   vi.mocked(DocumentPicker.getDocumentAsync).mockResolvedValue({
     canceled: true,
     assets: null,
@@ -1068,9 +1069,7 @@ it("pagina tareas en servidor y vuelve a validar solo la página visible antes d
       .findByProps({ accessibilityLabel: "Cargar archivo: Trabajo paginado" })
       .props.onPress(),
   );
-  expect(api.get).toHaveBeenLastCalledWith("/alumnos/me/tareas/listado", {
-    params: { pagina: 2, porPagina: 10 },
-  });
+  expect(api.get).toHaveBeenLastCalledWith("/alumnos/me/tareas/3");
   expect(DocumentPicker.getDocumentAsync).toHaveBeenCalled();
 });
 

@@ -129,3 +129,21 @@ it('permite conservar tres decimales al editar solo retroalimentación de una en
  const nota=await screen.findByLabelText('Calificación de la entrega');expect(nota.getAttribute('step')).toBe('any');expect((nota as HTMLInputElement).value).toBe('8.533');
  fireEvent.change(screen.getByLabelText('Retroalimentación'),{target:{value:'Solo comentario'}});fireEvent.click(screen.getByRole('button',{name:'Guardar calificación de entrega'}));await waitFor(()=>expect(patch).toHaveBeenCalledWith('/entregas/33/calificar',{calificacion:8.533,escalaMaxima:10,comentario:'Solo comentario'}));
 });
+
+it('guarda la nota antes de abrir la siguiente entrega y reutiliza la clase y actividad', async () => {
+  const patch = vi.spyOn(api, 'patch').mockResolvedValue({ data: {} });
+  vi.mocked(api.get).mockImplementation(async ruta => {
+    if (ruta.endsWith('/detalle')) return { data: clase };
+    if (ruta === '/actividades/12') return { data: { id: 12, grupoMateriaId: 7, titulo: 'Ensayo' } };
+    if (ruta.endsWith('/pendiente')) return { data: { id: 34 } };
+    const id = Number(ruta.split('/').pop());
+    return { data: { id, actividadId: 12, alumno: { matricula: String(id), usuario: { nombre: 'Alumno' } }, respuestaTexto: 'Ensayo ' + id } };
+  });
+  montar('vista=calificar-entrega&clase=7&actividad=12&id=33');
+  fireEvent.change(await screen.findByLabelText('Calificación de la entrega'), {target: {value: '85'}});
+  fireEvent.click(screen.getByRole('button', {name: /Guardar y pasar/}));
+  await screen.findByText('Ensayo 34');
+  expect(patch).toHaveBeenCalledWith('/entregas/33/calificar', { calificacion: 85, comentario: '' });
+  for (const ruta of ['/grupo-materias/7/detalle', '/actividades/12'])
+    expect(vi.mocked(api.get).mock.calls.filter(([url]) => url === ruta)).toHaveLength(1);
+});

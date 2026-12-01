@@ -1,3 +1,4 @@
+import { pipeline } from 'stream/promises';
 import {
   Body,
   Controller,
@@ -49,14 +50,14 @@ export class DocumentosEgresoController {
   }
   @Get(':matricula/archivo')
   async archivo(@Param('matricula') matricula: string, @CurrentUser() actor: JwtUser, @Res() res: Response) {
-    const bytes = await this.service.archivo(matricula, actor);
+    const stream = await this.service.archivo(matricula, actor);
     res
       .set({
         'Cache-Control': 'private, no-store',
         'Content-Type': 'application/gzip',
         'Content-Disposition': 'attachment; filename="expediente.json.gz"',
-      })
-      .send(bytes);
+      });
+    await pipeline(stream,res);
   }
   @Get(':matricula/documentos/:id/historial')
   async historial(

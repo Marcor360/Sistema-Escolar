@@ -1,9 +1,5 @@
-import { leerContenido } from './contenido-egreso';
 import { EntityManager, In } from 'typeorm';
-import { createHash } from 'crypto';
-import { readFile } from 'fs/promises';
 import { Asistencia, Entrega, BoletaRespuesta, Cargo, Pago, EgresoDocumento } from '../entities';
-import { rutaOficial } from '../boletas/boleta-oficial';
 import { GrupoMateria } from '../entities/grupo-materia.entity';
 import { EgresoAlumno } from '../entities/egreso-alumno.entity';
 import { Inscripcion } from '../entities/inscripcion.entity';
@@ -12,7 +8,7 @@ import { HistorialCalificacion } from '../entities/historial-calificacion.entity
 import { ParticipacionAsignatura } from '../entities/participacion-asignatura.entity';
 import { CalificacionRecursamiento, HistorialRecursamiento } from '../entities/calificacion-recursamiento.entity';
 
-export async function expedienteHistorico(manager: EntityManager, egreso: EgresoAlumno, adjuntos: boolean) {
+export async function expedienteHistorico(manager: EntityManager, egreso: EgresoAlumno) {
   const alumno = egreso.alumno;
   const inscripciones = await manager.getRepository(Inscripcion).find({
     where: { alumnoId: alumno.id },
@@ -74,14 +70,6 @@ export async function expedienteHistorico(manager: EntityManager, egreso: Egreso
       mime: true,
     },
   });
-  if (adjuntos)
-    for (const d of documentos) {
-      const bytes = await leerContenido(manager, d.id, 'CONTENIDO');
-      if (createHash('sha256').update(bytes).digest('hex') !== d.sha256)
-        throw new Error('Evidencia con huella inconsistente');
-      d.contenido = bytes.toString('base64');
-      d.instantanea = (await leerContenido(manager, d.id, 'INSTANTANEA')).toString('utf8');
-    }
   const cargos = await manager.getRepository(Cargo).find({
     where: { alumnoId: alumno.id },
     order: { id: 'ASC' },
@@ -127,11 +115,7 @@ export async function expedienteHistorico(manager: EntityManager, egreso: Egreso
         .getRepository(BoletaRespuesta)
         .find({ where: { inscripcionId: In(inscripciones.map((i) => i.id)) }, order: { id: 'ASC' } })
     : [];
-  const boletas = [];
-  for (const r of respuestas) {
-    const inscripcion = inscripciones.find((i) => i.id === r.inscripcionId)!;
-    const pdf = adjuntos && r.archivoOficial ? await readFile(rutaOficial(inscripcion, r.archivoOficial)) : null;
-    boletas.push({
+  const boletas = respuestas.map(r => ({
       id: r.id,
       inscripcionId: r.inscripcionId,
       estado: r.estado,
@@ -141,9 +125,7 @@ export async function expedienteHistorico(manager: EntityManager, egreso: Egreso
       calificaciones: r.snapshotJson,
       comentario: r.comentario,
       archivoOficial: r.archivoOficial,
-      ...(pdf ? { pdf: pdf.toString('base64'), sha256: createHash('sha256').update(pdf).digest('hex') } : {}),
-    });
-  }
+  }));
   return {
     esquema: 'expediente-egreso-iua/v3',
     exportadoEn: new Date().toISOString(),

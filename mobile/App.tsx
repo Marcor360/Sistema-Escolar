@@ -67,7 +67,7 @@ const navegacion = createNavigationContainerRef<{
   Calificaciones: undefined;
   Pagos: undefined;
   Perfil: undefined;
-  Calendario: undefined;
+  Calendario: { mes?: string; cicloId?: number } | undefined;
   Tramites: { vista?: import("./src/recorrido-alumno").VistaSeguimientoAlumno } | undefined;
 }>();
 const Tab = createBottomTabNavigator();
@@ -88,7 +88,10 @@ function PerfilConDocumentos() {
   );
 }
 
-const MateriasStack = createNativeStackNavigator<{ MisMaterias: undefined; MisTareas: undefined }>();
+const MateriasStack = createNativeStackNavigator<{
+  MisMaterias: undefined;
+  MisTareas: { pagina?: number; tareaId?: number } | undefined;
+}>();
 function MateriasConTareas() {
   const { colores } = useTemaAlumno();
   return <MateriasStack.Navigator screenOptions={{ headerStyle: { backgroundColor: colores.superficie }, headerTintColor: colores.tinta }}>
@@ -106,6 +109,25 @@ function AppInterna({ marca, setMarca }: { marca: Marca; setMarca: (marca: Marca
   const [menuAbierto, setMenuAbierto] = useState(false);
   const [identidadAlumno, setIdentidadAlumno] = useState<{ usuarioId: number; matricula: string; estatus: string } | null>(null);
   const [sesion, setSesion] = useState<Sesion | null>(null);
+  const usuarioRuta = sesion?.sub;
+  const [rutaInicial, setRutaInicial] = useState<{
+    usuario: number;
+    estado: Awaited<ReturnType<typeof leerRutaAlumno>>;
+  }>();
+  useEffect(() => {
+    let vigente = true;
+    setRutaInicial(undefined);
+    if (usuarioRuta)
+      void leerRutaAlumno(usuarioRuta)
+        .catch(() => undefined)
+        .then((estado) => {
+          if (vigente) setRutaInicial({ usuario: usuarioRuta, estado });
+        });
+    return () => {
+      vigente = false;
+    };
+  }, [usuarioRuta]);
+
   useEffect(() => {
     let vigente = true;
     setIdentidadAlumno(null);
@@ -401,7 +423,7 @@ function AppInterna({ marca, setMarca }: { marca: Marca; setMarca: (marca: Marca
   useEffect(() => {
     if (!sesion || sesion.passwordChangeRequired || Platform.OS === "web") return;
     const escuchar = () => {
-      if (navegacion.isReady()) navegacion.navigate("Inicio");
+      if (navegacion.isReady()) { Notifications.clearLastNotificationResponse(); navegacion.navigate("Inicio"); }
     };
     const sub = Notifications.addNotificationResponseReceivedListener(escuchar);
     return () => sub.remove();
@@ -525,7 +547,7 @@ function AppInterna({ marca, setMarca }: { marca: Marca; setMarca: (marca: Marca
     return () => { document.removeEventListener("keydown", actividad); document.removeEventListener("pointerdown", actividad); };
   }, []);
 
-  if (!listo || !marcaLista) {
+  if (!listo || !marcaLista || (usuarioRuta && rutaInicial?.usuario!==usuarioRuta)) {
     return (
       <View
         style={{
@@ -646,10 +668,10 @@ function AppInterna({ marca, setMarca }: { marca: Marca; setMarca: (marca: Marca
               ref={navegacion}
               theme={tema}
               onReady={() => {
-                if (Platform.OS !== "web" && Notifications.getLastNotificationResponse()) navegacion.navigate("Inicio");
+                if (Platform.OS !== "web" && Notifications.getLastNotificationResponse()) { Notifications.clearLastNotificationResponse(); navegacion.navigate("Inicio"); }
               }}
-              initialState={Platform.OS === "web" ? leerRutaAlumno(sesion.sub) : undefined}
-              onStateChange={Platform.OS === "web" ? (estado) => guardarRutaAlumno(sesion.sub, estado) : undefined}
+              initialState={rutaInicial?.estado}
+              onStateChange={estado=>{void guardarRutaAlumno(sesion.sub,estado).catch(()=>undefined);}}
             >
               <IdentidadAlumnoContext.Provider value={identidadAlumno?.usuarioId === sesion.sub ? identidadAlumno : {}}>
                 <CabeceraAlumno

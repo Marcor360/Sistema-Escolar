@@ -17,7 +17,7 @@ it('combina las tres fuentes del mismo alumno cuando todas responden', async () 
 
   const resumen = await obtenerResumenInicio('2026-10-13T00:00:00Z', '2026-11-12T00:00:00Z');
   expect(resumen).toEqual({ saldo: 0, avisos, eventos, errores: [] });
-  expect(api.get).toHaveBeenNthCalledWith(1, '/finanzas/me/estado-cuenta');
+  expect(api.get).toHaveBeenNthCalledWith(1, '/finanzas/me/saldo');
   expect(api.get).toHaveBeenNthCalledWith(2, '/notificaciones/mias');
   expect(api.get).toHaveBeenNthCalledWith(3, '/calendario', {
     params: { desde: '2026-10-13T00:00:00Z', hasta: '2026-11-12T00:00:00Z' },
