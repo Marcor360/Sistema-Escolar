@@ -33,8 +33,10 @@ const { Minimatch } = req('minimatch');
 // Los consumidores modernos no permiten expansión exponencial sin límite.
 if (typeof Minimatch.prototype.firstPhasePreProcess === 'function') {
   const pattern = Array(30).fill('**/../a/b').join('/');
-  const mm = new Minimatch(pattern, { optimizationLevel: 2, braceExpandMax: 64 });
-  assert.ok(mm.set.length <= 64);
+  assert.throws(
+    () => new Minimatch(pattern, { optimizationLevel: 2, braceExpandMax: 64 }),
+    { name: 'RangeError', message: /too many patterns/ },
+  );
   assert.equal(new Minimatch('**/*.ts').match('src/prueba.ts'), true);
 }
 console.log(`${workspace}: integridades, APIs y límites de patrones verificados`);
