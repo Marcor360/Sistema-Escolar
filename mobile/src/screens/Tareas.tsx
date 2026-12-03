@@ -20,6 +20,8 @@ import { useFocusEffect } from "@react-navigation/native";
 import * as DocumentPicker from "expo-document-picker";
 import { api, mensajeDeError } from "../api/client";
 import { tipografia, textoSobreFondo } from "../theme";
+import { useSesion } from "../sesion";
+import { leerBorrador, guardarBorrador, type BorradorTarea } from "../utils/borrador-tarea";
 import { useMarca } from "../marca";
 import {
   GuiaPantalla,
@@ -47,13 +49,18 @@ interface Tarea {
   } | null;
 }
 
-export default function TareasScreen() {
+type ContextoTarea={pagina?:number;tareaId?:number};
+export default function TareasScreen({route,navigation}:{route?:{params?:ContextoTarea};navigation?:{setParams:(p:ContextoTarea)=>void}}={}) {
+  const {sesion}=useSesion();
+  const usuario=sesion?.sub;
+  const restaurar=useRef(route?.params?.tareaId);
+  const recordar=(tareaId:number)=>{restaurar.current=tareaId;if(route?.params?.tareaId!==tareaId)navigation?.setParams({pagina,tareaId});};
   const base = useBase();
   const { colores } = useTemaAlumno();
   const estilos = useEstilosAlumno(crearEstilos);
   const diseno = useDisenoAlumno();
   const { marca } = useMarca();
-  const [pagina, setPagina] = useState(1),
+  const [pagina, setPagina] = useState(route?.params?.pagina??1),
     [total, setTotal] = useState(0);
   const [tareas, setTareas] = useState<Tarea[]>([]);
   useEffect(() => {
@@ -68,9 +75,19 @@ export default function TareasScreen() {
   const [ultimaActualizacion, setUltimaActualizacion] = useState<string | null>(
     null,
   );
-  const [comentarios, setComentarios] = useState<Record<number, string>>({});
-  const [modos, setModos] = useState<Record<number, "ARCHIVO" | "TEXTO">>({});
-  const [respuestas, setRespuestas] = useState<Record<number, string>>({});
+  const borradoresRef = useRef<Record<number, BorradorTarea>>({});
+  const [borradores, setBorradores] = useState(borradoresRef.current);
+  const [fase, setFase] = useState("");
+  function editar(id: number, parche: Partial<BorradorTarea>) {
+    recordar(id);
+    const valor = { ...borradoresRef.current[id], ...parche };
+    borradoresRef.current = { ...borradoresRef.current, [id]: valor };
+    setBorradores(borradoresRef.current);
+    if (usuario)
+      void guardarBorrador(usuario, id, valor).catch(() => {
+        if (activa.current) setError("No se pudo guardar el borrador en este dispositivo.");
+      });
+  }
   const [archivos, setArchivos] = useState<Record<number, DocumentPicker.DocumentPickerAsset>>({});
   const [entregandoId, setEntregandoId] = useState<number | null>(null);
 
@@ -106,14 +123,39 @@ export default function TareasScreen() {
     setDatosVigentes(false);
     setCargando(true);
     void lectura.current.cargar(
-      () =>
-        api.get<{ datos: Tarea[]; total: number }>(
-          "/alumnos/me/tareas/listado",
-          { params: { pagina, porPagina: 10 } },
-        ),
+      async () => {
+        const { data } = await api.get<{ datos: Tarea[]; total: number }>("/alumnos/me/tareas/listado", {
+          params: { pagina, porPagina: 10 },
+        });
+        const foco = restaurar.current;
+        let tareas = data.datos;
+        if (foco) {
+          let tarea = tareas.find((t) => t.id === foco);
+          if (!tarea) {
+            try {
+              tarea = (await api.get<Tarea>(`/alumnos/me/tareas/${foco}`)).data;
+            } catch (e) {
+              const status = (e as { response?: { status: number } }).response?.status;
+              if (status !== 403 && status !== 404) throw e;
+            }
+          }
+          if (tarea) tareas = [tarea, ...tareas.filter((t) => t.id !== foco)];
+        }
+        const locales: Record<number, BorradorTarea> = {};
+        if (usuario)
+          await Promise.all(
+            tareas.map(async (t) => {
+              const b = await leerBorrador(usuario, t.id).catch(() => null);
+              if (b && t.entrega?.estatus !== "CALIFICADA") locales[t.id] = b;
+            }),
+          );
+        return { data, locales, tareas };
+      },
       (r) => {
         vigencia.current = Date.now();
-        setTareas(r.data.datos);
+        borradoresRef.current = { ...r.locales, ...borradoresRef.current };
+        setBorradores(borradoresRef.current);
+        setTareas(r.tareas);
         setTotal(r.data.total);
         setDatosVigentes(true);
         setFechaConsulta(Date.now());
@@ -126,7 +168,7 @@ export default function TareasScreen() {
       },
       () => setCargando(false),
     );
-  }, [pagina]);
+  }, [pagina,usuario]);
 
   useFocusEffect(
     useCallback(() => {
@@ -138,17 +180,10 @@ export default function TareasScreen() {
   const entregaEnCurso = useRef(false);
   const comprobarDisponible = async (tarea: Tarea) => {
     // Evitar crear otra copia privada en caché cuando la API no está disponible.
-    const { data: disponibles } = await api.get<{
-      datos: Tarea[];
-      total: number;
-    }>("/alumnos/me/tareas/listado", { params: { pagina, porPagina: 10 } });
+    const { data: actual } = await api.get<Tarea>(`/alumnos/me/tareas/${tarea.id}`);
     if (!activa.current) return false;
-    const actual = disponibles.datos.find((item) => item.id === tarea.id);
-    if (!actual || actual.entrega?.estatus === "CALIFICADA") {
-      Alert.alert(
-        "Entrega no disponible",
-        "La tarea cambió. Actualiza la lista antes de seleccionar otro archivo.",
-      );
+    if (actual.entrega?.estatus === "CALIFICADA") {
+      Alert.alert("Entrega no disponible", "La tarea ya fue calificada.");
       cargar();
       return false;
     }
@@ -160,6 +195,8 @@ export default function TareasScreen() {
   };
   const elegirArchivo = async (tarea: Tarea) => {
     if (entregaEnCurso.current || !vigente() || tarea.entrega?.estatus === "CALIFICADA") return;
+    recordar(tarea.id);
+    setFase("Seleccionando archivo…");
     entregaEnCurso.current = true;
     setEntregandoId(tarea.id);
     try {
@@ -201,9 +238,9 @@ export default function TareasScreen() {
       avisarDatosVencidos();
       return;
     }
-    const modo = modos[tarea.id] ?? "ARCHIVO";
+    const modo = borradores[tarea.id]?.modo ?? "ARCHIVO";
     const respuesta = (
-      respuestas[tarea.id] ??
+      borradores[tarea.id]?.respuesta ??
       tarea.entrega?.respuestaTexto ??
       ""
     ).trim();
@@ -214,11 +251,11 @@ export default function TareasScreen() {
     entregaEnCurso.current = true;
     try {
       setEntregandoId(tarea.id);
-      if (!await comprobarDisponible(tarea)) return;
+      setFase("Enviando entrega…");
       const form = new FormData();
       form.append("respuestaTexto", modo === "TEXTO" ? respuesta : "");
-      if (comentarios[tarea.id]?.trim())
-        form.append("comentario", comentarios[tarea.id].trim());
+      const comentario = borradores[tarea.id]?.comentario?.trim();
+      if (comentario) form.append("comentario", comentario);
       if (modo === "ARCHIVO") {
         const archivo = archivos[tarea.id];
         if (!archivo) return;
@@ -240,8 +277,23 @@ export default function TareasScreen() {
       await api.post(`/actividades/${tarea.id}/entrega`, form, {
         headers: { "Content-Type": "multipart/form-data" },
         timeout: 300_000,
+        onUploadProgress: ({ loaded, total }) => {
+          if (activa.current)
+            setFase(
+              total && loaded >= total
+                ? "Confirmando entrega…"
+                : total
+                  ? `Subiendo ${Math.floor((loaded * 100) / total)} %`
+                  : "Subiendo…",
+            );
+        },
       });
+      if (usuario) void guardarBorrador(usuario, tarea.id, null).catch(() => undefined);
       if (!activa.current) return;
+      const restantes = { ...borradoresRef.current };
+      delete restantes[tarea.id];
+      borradoresRef.current = restantes;
+      setBorradores(restantes);
       setArchivos(previos => {
         const restantes = { ...previos };
         delete restantes[tarea.id];
@@ -259,7 +311,7 @@ export default function TareasScreen() {
   };
 
   const envioBloqueado = (item: Tarea) => entregandoId !== null || !datosVigentes ||
-    item.entrega?.estatus === "CALIFICADA" || (modos[item.id] !== "TEXTO" && !archivos[item.id]);
+    item.entrega?.estatus === "CALIFICADA" || (borradores[item.id]?.modo !== "TEXTO" && !archivos[item.id]);
 
   const solicitarEntrega = (tarea: Tarea) => {
     if (entregandoId !== null) return;
@@ -277,14 +329,14 @@ export default function TareasScreen() {
     if (tarea.entrega) {
       Alert.alert(
         "Reemplazar entrega",
-        modos[tarea.id] === "TEXTO"
+        borradores[tarea.id]?.modo === "TEXTO"
           ? `Se actualizará la respuesta de "${tarea.titulo}". Si ya existe un adjunto, se conservará.`
           : `Se sustituirá el archivo anterior de "${tarea.titulo}". La entrega calificada no puede cambiarse.`,
         [
           { text: "Cancelar", style: "cancel" },
           {
             text:
-              modos[tarea.id] === "TEXTO"
+              borradores[tarea.id]?.modo === "TEXTO"
                 ? "Enviar respuesta"
                 : "Reemplazar archivo",
             onPress: () => {
@@ -344,7 +396,7 @@ export default function TareasScreen() {
                 pagina={pagina}
                 total={total}
                 ocupado={cargando || entregandoId !== null}
-                cambiar={setPagina}
+                cambiar={p=>{restaurar.current=undefined;navigation?.setParams({pagina:p,tareaId:undefined});setPagina(p);}}
               />
             )}
           </>
@@ -404,23 +456,23 @@ export default function TareasScreen() {
                 {(["ARCHIVO", "TEXTO"] as const).map((modo) => (
                   <TouchableOpacity
                     key={modo}
-                    accessibilityRole="radio" aria-checked={(modos[item.id] ?? "ARCHIVO") === modo}
+                    accessibilityRole="radio" aria-checked={(borradores[item.id]?.modo ?? "ARCHIVO") === modo}
                     accessibilityLabel={`${modo === "ARCHIVO" ? "Adjuntar archivo" : "Escribir respuesta"}: ${item.titulo}`}
                     accessibilityState={{
-                      checked: (modos[item.id] ?? "ARCHIVO") === modo,
+                      checked: (borradores[item.id]?.modo ?? "ARCHIVO") === modo,
                       disabled:
                         entregandoId !== null,
                     }}
                     disabled={
                       entregandoId !== null
                     }
-                    style={[base.botonAccesible, { borderRadius: 8, borderWidth: 1, borderColor: (modos[item.id] ?? "ARCHIVO") === modo ? colores.enlace : colores.linea }]}
+                    style={[base.botonAccesible, { borderRadius: 8, borderWidth: 1, borderColor: (borradores[item.id]?.modo ?? "ARCHIVO") === modo ? colores.enlace : colores.linea }]}
                     onPress={() =>
-                      setModos((previos) => ({ ...previos, [item.id]: modo }))
+                      editar(item.id,{modo})
                     }
                   >
                     <Text>
-                      {(modos[item.id] ?? "ARCHIVO") === modo ? "● " : "○ "}
+                      {(borradores[item.id]?.modo ?? "ARCHIVO") === modo ? "● " : "○ "}
                       {modo === "ARCHIVO"
                         ? "Adjuntar archivo"
                         : "Escribir respuesta"}
@@ -428,15 +480,15 @@ export default function TareasScreen() {
                   </TouchableOpacity>
                 ))}
               </View>
-              {modos[item.id] !== "TEXTO" && <View style={{ gap: 8 }}>
+              {borradores[item.id]?.modo !== "TEXTO" && <View style={{ gap: 8 }}>
                 <TouchableOpacity accessibilityRole="button" accessibilityLabel={`${archivos[item.id] ? "Cambiar archivo" : "Cargar archivo"}: ${item.titulo}`}
                   disabled={!datosVigentes || entregandoId !== null} onPress={() => void elegirArchivo(item)}
                   style={[base.botonAccesible, { paddingHorizontal: 16, borderRadius: 8, borderWidth: 1, borderColor: colores.enlace, backgroundColor: colores.suave }]}>
                   <Text style={{color: colores.enlace, fontWeight: "700"}}>{archivos[item.id] ? "Cambiar archivo" : "Cargar archivo"}</Text>
                 </TouchableOpacity>
-                <Text accessibilityLiveRegion="polite" style={base.secundario}>{archivos[item.id]?.name ?? "Elige un archivo de hasta 100 MB."}</Text>
+                <Text accessibilityLiveRegion="polite" style={base.secundario}>{archivos[item.id] ? "Archivo seleccionado: "+archivos[item.id].name : "Elige un archivo de hasta 100 MB."}</Text>
               </View>}
-              {modos[item.id] === "TEXTO" && (
+              {borradores[item.id]?.modo === "TEXTO" && (
                 <>
                   <TextInput
                     accessibilityLabel={`Respuesta escrita: ${item.titulo}`}
@@ -449,18 +501,15 @@ export default function TareasScreen() {
                       entregandoId === null
                     }
                     value={
-                      respuestas[item.id] ?? item.entrega?.respuestaTexto ?? ""
+                      borradores[item.id]?.respuesta ?? item.entrega?.respuestaTexto ?? ""
                     }
                     onChangeText={(texto) =>
-                      setRespuestas((previos) => ({
-                        ...previos,
-                        [item.id]: texto,
-                      }))
+                      editar(item.id,{respuesta:texto})
                     }
                   />
                   <Text>
                     {
-                      (respuestas[item.id] ?? item.entrega?.respuestaTexto ?? "")
+                      (borradores[item.id]?.respuesta ?? item.entrega?.respuestaTexto ?? "")
                         .length
                     }
                     /3000 caracteres
@@ -477,9 +526,9 @@ export default function TareasScreen() {
                 multiline
                 style={estilos.comentario}
                 maxLength={500}
-                value={comentarios[item.id] ?? ""}
+                value={borradores[item.id]?.comentario ?? ""}
                 onChangeText={(texto) =>
-                  setComentarios((previos) => ({ ...previos, [item.id]: texto }))
+                  editar(item.id,{comentario:texto})
                 }
               />
               <TouchableOpacity
@@ -488,7 +537,7 @@ export default function TareasScreen() {
                 disabled={envioBloqueado(item)}
                 accessibilityRole="button"
                 accessibilityState={{ disabled: envioBloqueado(item), busy: entregandoId === item.id }}
-                accessibilityLabel={`${item.entrega ? "Reemplazar entrega" : modos[item.id] === "TEXTO" ? "Enviar respuesta" : "Entregar archivo"}: ${item.titulo}`}
+                accessibilityLabel={`${item.entrega ? "Reemplazar entrega" : borradores[item.id]?.modo === "TEXTO" ? "Enviar respuesta" : "Entregar archivo"}: ${item.titulo}`}
               >
                 <Text
                   style={[
@@ -497,10 +546,10 @@ export default function TareasScreen() {
                   ]}
                 >
                   {entregandoId === item.id
-                    ? "Procesando…"
+                    ? fase
                     : item.entrega
                       ? "Reemplazar entrega"
-                      : modos[item.id] === "TEXTO"
+                      : borradores[item.id]?.modo === "TEXTO"
                         ? "Enviar respuesta"
                         : "Entregar archivo"}
                 </Text>

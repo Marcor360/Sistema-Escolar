@@ -39,7 +39,7 @@ function extraer<T>(
 /** Una sección caída no debe ocultar las respuestas válidas de las demás. */
 export async function obtenerResumenInicio(desde: string, hasta: string): Promise<ResumenInicio> {
   const [cuenta, notificaciones, calendario] = await Promise.allSettled([
-    api.get<EstadoCuentaInicio>('/finanzas/me/estado-cuenta'),
+    api.get<EstadoCuentaInicio>('/finanzas/me/saldo'),
     api.get<AvisoInicio[]>('/notificaciones/mias'),
     api.get<EventoInicio[]>('/calendario', { params: { desde, hasta } }),
   ]);

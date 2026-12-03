@@ -42,6 +42,10 @@ export class FinanzasController {
   }
 
   // ---------- Portal/app del alumno ----------
+  @Get('me/saldo')
+  @ApiBearerAuth() @UseGuards(JwtAuthGuard, RolesGuard) @Roles('ALUMNO')
+  miSaldo(@CurrentUser() user:JwtUser){return this.cargos.miSaldo(user);}
+
   @Get('me/estado-cuenta')
   @ApiBearerAuth() @UseGuards(JwtAuthGuard, RolesGuard) @Roles('ALUMNO')
   miEstadoDeCuenta(@CurrentUser() user: JwtUser) {

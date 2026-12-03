@@ -5,12 +5,12 @@ import { SeguimientoAlumno } from '../components/SeguimientoAlumno';
 import { useDisenoAlumno } from '../use-diseno-alumno';
 import { useBase, BannerAlumno } from './comunes';
 
-export function CalendarioAlumnoScreen() {
+export function CalendarioAlumnoScreen({route,navigation}:{route?:{params?:{mes?:string;cicloId?:number}};navigation?:{setParams:(p:{mes?:string;cicloId?:number})=>void}}) {
   const base = useBase();
   const diseno = useDisenoAlumno();
   return <ScrollView style={[base.pantalla, diseno.pantalla]} contentContainerStyle={base.contenidoLista}>
     <BannerAlumno titulo="Calendario escolar" icono="calendar" detalle="Consulta las fechas y los eventos de tu ciclo escolar." />
-    <CalendarioCiclo abiertoInicial />
+    <CalendarioCiclo abiertoInicial contexto={route?.params} recordar={p=>navigation?.setParams(p)} />
   </ScrollView>;
 }
 

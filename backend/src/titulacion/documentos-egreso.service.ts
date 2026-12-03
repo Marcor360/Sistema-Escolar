@@ -7,9 +7,10 @@ import {
 } from '@nestjs/common';
 import { guardarContenido, leerContenido } from '../alumnos/contenido-egreso';
 import { expedienteHistorico } from '../alumnos/expediente-historico';
-import { readFile } from 'fs/promises';
+
 import { resolve, sep } from 'path';
-import { gzipSync } from 'zlib';
+import { comprimirExpediente } from '../alumnos/comprimir-expediente';
+import { open } from 'fs/promises';
 import { createHash, X509Certificate } from 'crypto';
 import { DataSource, EntityManager, Not } from 'typeorm';
 import {
@@ -309,7 +310,7 @@ export class DocumentosEgresoService {
         )
         .join('');
       const contenido = d.tipo === 'CONSTANCIA' ? '' : filas;
-      const historial = d.tipo === 'HISTORIAL' ? await expedienteHistorico(m, e, false) : null;
+      const historial = d.tipo === 'HISTORIAL' ? await expedienteHistorico(m, e) : null;
       const detalleHistorial = historial
         ? '<Expediente formato="json">' +
           escaparXml(
@@ -334,7 +335,7 @@ export class DocumentosEgresoService {
     contexto: string,
     xml: string,
   ) {
-    const instantanea = await expedienteHistorico(m, e, false);
+    const instantanea = await expedienteHistorico(m, e);
     return this.guardar(
       m,
       e,
@@ -349,20 +350,30 @@ export class DocumentosEgresoService {
   }
   async archivo(matricula: string, actor: JwtUser) {
     exigir(actor, 'ADMINISTRATIVO', 'DIRECTOR');
-    return this.ds.transaction('SERIALIZABLE', async (m) => {
+    const fuente = await this.ds.transaction('SERIALIZABLE', async (m) => {
       const e = await this.obtener(m, matricula, actor);
-      if (e.estadoArchivo === 'ARCHIVADO') {
-        const base = process.env.EGRESOS_ARCHIVE_DIR;
-        if (!base || !e.rutaArchivo) throw new ConflictException('Revisa la ubicación del archivo');
-        const ruta = resolve(base, e.rutaArchivo);
-        if (!ruta.startsWith(resolve(base) + sep)) throw new ConflictException('Ruta de archivo inválida');
-        const bytes = await readFile(ruta);
-        if (huella(bytes) !== e.sha256Archivo)
-          throw new ConflictException('El archivo requiere revisión de integridad');
-        return bytes;
-      }
-      return gzipSync(JSON.stringify(await expedienteHistorico(m, e, true)));
+      if (e.estadoArchivo !== 'ARCHIVADO') return { expediente: await expedienteHistorico(m, e) };
+      const base = process.env.EGRESOS_ARCHIVE_DIR;
+      if (!base || !e.rutaArchivo || !e.sha256Archivo)
+        throw new ConflictException('Revisa la ubicación del archivo');
+      const ruta = resolve(base, e.rutaArchivo);
+      if (!ruta.startsWith(resolve(base) + sep)) throw new ConflictException('Ruta de archivo inválida');
+      return { ruta, sha: e.sha256Archivo };
     });
+    if (fuente.ruta) {
+      const archivo = await open(fuente.ruta, 'r');
+      try {
+        const hash = createHash('sha256');
+        for await (const bloque of archivo.createReadStream({ autoClose: false })) hash.update(bloque);
+        if (hash.digest('hex') !== fuente.sha)
+          throw new ConflictException('El archivo requiere revisión de integridad');
+        return archivo.createReadStream({ start: 0, autoClose: true });
+      } catch (error) {
+        await archivo.close();
+        throw error;
+      }
+    }
+    return comprimirExpediente(fuente.expediente!, this.ds.manager);
   }
   async instantanea(matricula: string, id: number, actor: JwtUser) {
     const e = await this.obtener(this.ds.manager, matricula, actor);

@@ -1,7 +1,7 @@
 # Dependencias de patrones y redirecciones · revisión 1/nov/2026
 
 `follow-redirects` se fija en 1.16.2 (GHSA-mrwp-f3q8-3g9p). Los consumidores
-modernos de `minimatch` (9+) y `glob` (9+) resuelven 11.0.3 y 14.0.3,
+modernos de `minimatch` (9+) y `glob` (9+) resuelven 11.0.10 y 14.0.7,
 respectivamente, con las correcciones oficiales de amplificación de patrones
 y cancelación de recorridos. No se reducen los controles de npm audit.
 

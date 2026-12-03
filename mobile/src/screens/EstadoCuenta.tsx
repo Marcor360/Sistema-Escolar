@@ -254,7 +254,7 @@ export default function EstadoCuentaScreen() {
           )}
           <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 16 }}>
           {estado.cargos.filter((c) => c.saldo > 0).map((c) => (
-            <View key={c.id} style={{ width: diseno.amplio ? Math.floor((diseno.anchoContenido - diseno.lateral * 2 - 32) / 3) : "100%" }}>
+            <View key={c.id} style={{ width: diseno.columnas === 1 ? "100%" : diseno.anchoAcceso }}>
             <Tarjeta>
               <Text style={base.tituloTarjeta}>{c.descripcion}</Text>
               <Text style={base.secundario}>

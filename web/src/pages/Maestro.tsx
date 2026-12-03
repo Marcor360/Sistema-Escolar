@@ -35,6 +35,11 @@ export default function MaestroPage() {
     [comentario, setComentario] = useState(''),
     [entrega, setEntrega] = useState<Entrega | null>(null),
     [termino, setTermino] = useState(buscar);
+  const contexto = useRef<{
+    clase?: GrupoMateria;
+    actividad?: Actividad & { grupoMateriaId: number };
+    revision: number;
+  }>({ revision: -1 });
   const archivo = useRef<HTMLInputElement>(null),
     ocupado = useRef(false),
     confirmar = useConfirmacion();
@@ -71,8 +76,15 @@ export default function MaestroPage() {
     setCargando(true);
     void (async () => {
       try {
-        const c = await api.get<GrupoMateria>(`/grupo-materias/${claseId}/detalle`);
+        const revisando = modo === 'entregas' || modo === 'calificar-entrega';
+        if (!revisando || contexto.current.revision !== intento) contexto.current = { revision: intento };
+        const guardada = contexto.current.clase;
+        const c =
+          guardada?.id === Number(claseId)
+            ? { data: guardada }
+            : await api.get<GrupoMateria>(`/grupo-materias/${claseId}/detalle`);
         if (!vigente) return;
+        if(revisando)contexto.current.clase=c.data;
         setClase(c.data);
         if (modo === 'actividades') {
           const r = await api.get(`/grupo-materias/${claseId}/actividades/listado`, {
@@ -117,9 +129,14 @@ export default function MaestroPage() {
           if (vigente) setTitulo(r.data.titulo);
         }
         if (modo === 'entregas' || modo === 'calificar-entrega') {
-          const a = await api.get<Actividad & { grupoMateriaId: number }>(`/actividades/${actividadId}`);
+          const previa = contexto.current.actividad;
+          const a =
+            previa?.id === Number(actividadId) && previa.grupoMateriaId === Number(claseId)
+              ? { data: previa }
+              : await api.get<Actividad & { grupoMateriaId: number }>(`/actividades/${actividadId}`);
           if (a.data.grupoMateriaId !== Number(claseId)) throw new Error('La actividad no corresponde a la clase');
           if (!vigente) return;
+          contexto.current.actividad = a.data;
           setActividadActual(a.data);
           if (modo === 'entregas') {
             const r = await api.get(`/actividades/${actividadId}/entregas/listado`, {
@@ -150,7 +167,7 @@ export default function MaestroPage() {
       vigente = false;
     };
   }, [modo, id, claseId, actividadId, pagina, buscar, intento]);
-  const ejecutar = async (accion: () => Promise<void>, volver?: string) => {
+  const ejecutar = async (accion: () => Promise<void>, volver?: string, siguiente=false) => {
     if (ocupado.current) return;
     ocupado.current = true;
     setEnviando(true);
@@ -159,6 +176,20 @@ export default function MaestroPage() {
       await accion();
       if (volver) {
         trabajo.guardado();
+        if (siguiente) {
+          try {
+            const { data } = await api.get<{ id: number | null }>(
+              `/actividades/${actividadId}/entregas/pendiente`,
+            );
+            if (data.id) {
+              ir('calificar-entrega', data.id);
+              return;
+            }
+          } catch {
+            ir(volver);
+            return;
+          }
+        }
         ir(volver);
       } else setIntento((v) => v + 1);
     } catch (e) {
@@ -485,7 +516,7 @@ export default function MaestroPage() {
                 e.preventDefault();
                 void ejecutar(async () => {
                   await api.patch(`/entregas/${id}/calificar`, { calificacion: Number(nota), ...(entrega.escalaMaxima === 10 ? {escalaMaxima:10} : {}), comentario });
-                }, 'entregas');
+                }, 'entregas',(e.nativeEvent as SubmitEvent).submitter?.getAttribute('value')==='siguiente');
               }}
             >
               <p>
@@ -518,6 +549,7 @@ export default function MaestroPage() {
                 onChange={(e) => setComentario(e.target.value)}
               />
               <button disabled={enviando}>Guardar calificación de entrega</button>
+              <button disabled={enviando} value="siguiente">Guardar y pasar a la siguiente pendiente</button>
             </form>
           )}
         </>

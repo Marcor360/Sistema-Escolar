@@ -49,6 +49,7 @@ const server = http.createServer((req, res) => {
       const errores = [],
         respuestas = [];
       const entregas = [];
+      let falloSubida = width === 1280;
       let estadoBoleta = "PENDIENTE_RESPUESTA";
       let sesionRevocada = false;
       let caducarConsentimiento = true;
@@ -108,11 +109,17 @@ const server = http.createServer((req, res) => {
           data = new URL(route.request().url()).searchParams.get("ambito") === "GLOBAL" ? [global] : [global, plantel];
         }
 
+        if (p.endsWith("/finanzas/me/saldo")) data = {saldoTotal:1825};
+        if (p.endsWith("/alumnos/me/tareas/91")) data = {id:91,titulo:"Tarea QA",tipo:"TAREA",parcial:1,fechaEntrega:null,entrega:null};
         if (p.endsWith("/estado-cuenta"))
           data = { saldoTotal: 1825, cargos: [{ id: 1, descripcion: "Colegiatura · Noviembre", fechaVencimiento: "2026-11-20", estatus: "PENDIENTE", total: 2500, pagado: 675, saldo: 1825 }], pagos: [{ id: 2, monto: 675, metodo: "Transferencia", fechaPago: "2026-11-10T12:00:00Z", estatus: "CONFIRMADO", aplicado: true }] };
         if (p.endsWith("/seguimiento/preferencias")) data = [{ tipo:"GENERAL", push:true, correo:true }];
         if (p.endsWith("/seguimiento/pendientes")) data = [{ titulo: "Actividades sin entrega", cantidad: 1 }, { titulo: "Cargos por cubrir", cantidad: 1 }];
         if (p.endsWith("/actividades/91/entrega") && route.request().method() === 'POST') {
+          if (falloSubida) {
+            falloSubida = false;
+            return route.fulfill({status:503,json:{message:'Intenta nuevamente'}});
+          }
           entregas.push(route.request().postDataBuffer().toString());
           data = { id: 1, estatus: 'ENTREGADA' };
         }
@@ -372,12 +379,24 @@ const server = http.createServer((req, res) => {
           await expect(page.getByRole("button", { name: "Entregar archivo: Tarea QA", exact: true })).toBeDisabled();
           await expect(page.getByRole("button", { name: "Actualizar tareas", exact: true })).toBeVisible();
           await captura('tareas-alumno');
+          if (width === 1280) {
+            const comentario = page.getByRole('textbox', {name:'Comentario para el profesor: Tarea QA'});
+            await comentario.fill('Comentario recuperado');
+            await page.reload();
+            await expect(comentario).toHaveValue('Comentario recuperado');
+          }
           const selector = page.waitForEvent('filechooser');
           await page.getByRole('button', { name: 'Cargar archivo: Tarea QA', exact: true }).click();
           await (await selector).setFiles({ name: 'tarea-demo.txt', mimeType: 'text/plain', buffer: Buffer.from('Entrega QA desde el portal web') });
-          await expect(page.getByText('tarea-demo.txt', { exact: true })).toBeVisible();
+          await expect(page.getByText('Archivo seleccionado: tarea-demo.txt', { exact: true })).toBeVisible();
           expect(entregas).toHaveLength(0);
           await page.getByRole('button', { name: 'Entregar archivo: Tarea QA', exact: true }).click();
+          if (width === 1280) {
+            await expect(page.getByRole('dialog')).toContainText('No se pudo entregar');
+            await page.getByRole('dialog').getByRole('button', {name:'Aceptar'}).click();
+            await expect(page.getByText('Archivo seleccionado: tarea-demo.txt', {exact:true})).toBeVisible();
+            await page.getByRole('button', { name: 'Entregar archivo: Tarea QA', exact: true }).click();
+          }
           await expect(page.getByRole('dialog')).toContainText('Entrega enviada');
           expect(entregas).toHaveLength(1);
           expect(entregas[0]).toContain('filename="tarea-demo.txt"');

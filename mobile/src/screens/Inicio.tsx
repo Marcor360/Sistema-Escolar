@@ -87,7 +87,6 @@ export default function InicioScreen() {
             a.id === aviso.id ? { ...a, leida: true } : a,
           ) ?? null,
       );
-      cargar();
     } catch (fallo) {
       setError(mensajeDeError(fallo));
     }

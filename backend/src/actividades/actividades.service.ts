@@ -12,7 +12,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { DataSource, In, Repository } from 'typeorm';
+import { DataSource, In, IsNull, Repository } from 'typeorm';
 import { validarContenidoArchivo } from '../common/validar-archivo';
 import { unlink } from 'fs/promises';
 import { resolve } from 'path';
@@ -378,6 +378,23 @@ export class ActividadesService {
       pagina: q.pagina,
       porPagina: q.porPagina,
     };
+  }
+
+  async siguientePendiente(id:number,user:JwtUser){
+    const actividad=await this.obtener(id);
+    await this.validarPropiedad(actividad.grupoMateriaId,user);
+    const pendiente=await this.entregas.findOne({where:{actividadId:id,calificacion:IsNull()},select:{id:true},order:{id:'ASC'},loadEagerRelations:false});
+    return {id:pendiente?.id??null};
+  }
+
+  async tareaAlumno(id:number,user:JwtUser){
+    const actividad=await this.obtener(id);
+    if(!actividad.activo)throw new NotFoundException('La actividad ya no está disponible');
+    const {alumno,gm}=await this.validarAlumnoEnGrupoMateria(actividad.grupoMateriaId,user);
+    const entrega=await this.entregas.findOne({where:{alumnoId:alumno.id,actividadId:id},loadEagerRelations:false});
+    return {id,titulo:actividad.titulo,tipo:actividad.tipo,parcial:actividad.parcial,fechaEntrega:actividad.fechaEntrega,
+      grupoMateria:{materia:{clave:gm.materia.clave,nombre:gm.materia.nombre}},
+      entrega:entrega?{estatus:entrega.estatus,...this.notaEntrega(entrega,gm),respuestaTexto:entrega.respuestaTexto,comentarioAlumno:entrega.comentarioAlumno,comentarioDocente:entrega.comentarioDocente}:null};
   }
 
   /** Tareas del alumno autenticado con el estado de su entrega. */

@@ -1,9 +1,12 @@
 import { Injectable, Logger, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { createHash, randomUUID } from 'crypto';
-import { mkdir, readFile, rename, rm, writeFile } from 'fs/promises';
+import { mkdir, rename, rm } from 'fs/promises';
 import { join, resolve } from 'path';
-import { gzipSync } from 'zlib';
+import { createReadStream, createWriteStream } from 'fs';
+import { Transform } from 'stream';
+import { pipeline } from 'stream/promises';
+import { comprimirExpediente } from './comprimir-expediente';
 import { DataSource, LessThanOrEqual } from 'typeorm';
 import {EgresoAlumno} from '../entities/egreso-alumno.entity';
 import {expedienteHistorico} from './expediente-historico';
@@ -77,23 +80,34 @@ export class ArchivoEgresosService implements OnModuleInit, OnModuleDestroy {
       const alumno = egreso.alumno;
       if (alumno.estatus !== 'EGRESADO') throw new Error('Inconsistencia del estado de egreso');
 
-      const expediente=await expedienteHistorico(manager,egreso,true);
+      const expediente = await expedienteHistorico(manager, egreso);
       const raiz = resolve(this.config.getOrThrow<string>('EGRESOS_ARCHIVE_DIR'));
       const clave = egreso.ciclo.clave.replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 20);
       const carpeta = join(raiz, 'ciclo_' + egreso.cicloId + '_' + clave);
       await mkdir(carpeta, { recursive: true, mode: 0o700 });
       const destino = join(carpeta, 'egreso_' + egreso.id + '.json.gz');
       const temporal = destino + '.' + randomUUID() + '.tmp';
-      const comprimido = gzipSync(Buffer.from(JSON.stringify(expediente), 'utf8'));
-      const sha = createHash('sha256').update(comprimido).digest('hex');
+      const huella = createHash('sha256');
+      const calcularHuella = new Transform({
+        transform(bloque, _, siguiente) {
+          huella.update(bloque);
+          siguiente(null, bloque);
+        },
+      });
       try {
-        await writeFile(temporal, comprimido, { flag: 'wx', mode: 0o600 });
+        await pipeline(
+          comprimirExpediente(expediente, manager),
+          calcularHuella,
+          createWriteStream(temporal, { flags: 'wx', mode: 0o600 }),
+        );
         await rename(temporal, destino);
       } finally {
         await rm(temporal, { force: true }).catch(() => undefined);
       }
-      const verificado = await readFile(destino);
-      if (createHash('sha256').update(verificado).digest('hex') !== sha) {
+      const sha = huella.digest('hex');
+      const verificado = createHash('sha256');
+      for await (const bloque of createReadStream(destino)) verificado.update(bloque);
+      if (verificado.digest('hex') !== sha) {
         throw new Error('Error de integridad del archivo generado');
       }
       await repo.update(egreso.id, {
