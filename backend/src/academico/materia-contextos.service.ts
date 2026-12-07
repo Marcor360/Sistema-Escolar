@@ -1,3 +1,4 @@
+import { exigirMateriaDePlan } from '../catalogos-academicos/publicacion-iua.service';
 import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import { BitacoraAcademica, Materia, MateriaContexto, PeriodoAcademico } from '../entities';
@@ -27,6 +28,7 @@ export class MateriaContextosService {
       if (!periodo) throw new NotFoundException('Periodo no encontrado');
       await this.scope.validarGestion(user, periodo.plantelId);
       if (!periodo.activo || !periodo.carrera.activo || !periodo.carrera.nivel.activo || !periodo.plantel.activo) throw new ConflictException('El contexto académico debe estar activo');
+      await exigirMateriaDePlan(m, periodo.carreraId, materiaId);
       const repo = m.getRepository(MateriaContexto), previo = await repo.findOneBy({ materiaId, periodoAcademicoId });
       if (previo?.activo) throw new ConflictException('La materia ya está vinculada a este periodo');
       const resultado = previo ? { ...previo, activo: true } : await repo.save({ materiaId, periodoAcademicoId, activo: true });
