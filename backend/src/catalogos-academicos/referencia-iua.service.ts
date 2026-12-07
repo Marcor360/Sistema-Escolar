@@ -30,7 +30,7 @@ export class ReferenciaIuaService {
   }
 
   lotes(q: PaginacionDto) {
-    const qb = this.ds.createQueryBuilder<Fila>().from('sep_iua_v2_lotes', 'r')
+    const qb = this.ds.createQueryBuilder().from<Fila>('sep_iua_v2_lotes', 'r')
       .select('r.lote', 'lote').addSelect('r.archivo', 'archivo').addSelect('r.fecha_carga', 'fecha_carga')
       .orderBy('r.fecha_carga', 'DESC').addOrderBy('r.lote', 'ASC');
     return this.paginar(qb, q);
@@ -40,7 +40,7 @@ export class ReferenciaIuaService {
     const config = catalogos[tipo];
     if (!config || !q.lote) throw new BadRequestException('Selecciona un lote de referencia');
     if (q.idCarrera && !config.carrera) throw new BadRequestException('Este catálogo no admite filtro de carrera');
-    const qb = this.ds.createQueryBuilder<Fila>().from('sep_iua_v2_' + tipo, 'r')
+    const qb = this.ds.createQueryBuilder().from<Fila>('sep_iua_v2_' + tipo, 'r')
       .select(config.campos.map(c => 'r.' + c + ' AS ' + c)).where('r.lote = :lote', { lote: q.lote });
     if (tipo === CatalogoIua.PROGRAMAS) {
       qb.innerJoin('sep_iua_v2_asignaturas','a','a.lote=r.lote AND a.id_institucion=r.id_institucion AND a.id_carrera=r.id_carrera AND a.id_asignatura=r.id_asignatura')
