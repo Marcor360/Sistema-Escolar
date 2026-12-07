@@ -1,3 +1,4 @@
+import { CargaInstitucionalIua } from './CargaInstitucionalIua';
 import { FormEvent, useEffect, useState } from 'react';
 import { api, mensajeDeError } from '../api/client';
 import { Paginador } from './Paginador';
@@ -51,6 +52,7 @@ export function ReferenciaAcademicaIua({ volver }: { volver: () => void }) {
     <button type="button" onClick={volver}>Volver a catálogos</button>
     <h2>Referencia académica oficial</h2>
     <p className="texto-ayuda">Datos institucionales de referencia. No habilitan inscripciones, calificaciones ni documentos oficiales.</p>
+    <CargaInstitucionalIua alCargar={()=>{setPaginaLote(1);setIntento(n=>n+1);}} />
     {cargandoLote && <p role="status">Cargando lotes…</p>}
     {errorLote && <p role="alert">{errorLote}</p>}
     {!cargandoLote && !errorLote && !lotes.total && <p>No hay lotes cargados.</p>}

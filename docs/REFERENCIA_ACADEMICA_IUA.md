@@ -27,3 +27,7 @@ POST `/academico/referencia-iua/publicar` solo SUPERADMIN: lote, idCarrera, plan
 ## Integración a main (1.41.3)
 
 Recupera las entregas #260 y #261 fusionadas en ramas intermedias; mantiene las migraciones espejo de referencia y publicación y los parches de seguridad. La importación institucional XLSX, la conciliación explícita por identificador, la interfaz de publicación y las reglas de evaluación y egreso siguen pendientes. No carga registros ni despliega servidores. Las comprobaciones de CI de los PR originales no sustituyen las de este commit ni la validación institucional.
+
+## Carga institucional XLSX (1.41.4)
+
+SUPERADMIN: Catálogos académicos → Referencia académica oficial → Carga institucional Excel. Descarga la plantilla de diez hojas normalizadas (instituciones, catalogos, instrucciones, notas_layout, campus, carreras, asignaturas, rvoe, programas, oferta_propuesta). No admite el diseño original SEP directamente: conviértelo al formato de la plantilla conservando claves como texto. Límite 5 MB, 25 MB expandido, 5,000 registros por hoja y 15,000 por lote. No admite fórmulas ni CURP. Previsualización sin escrituras, hasta 100 errores, token firmado por actor y hash válido 15 minutos. Confirmación reenvía el mismo archivo y revalida. Inserción transaccional en lotes de 100; una carga repetida no altera registros y comprueba conteos. Las propuestas nunca se publican. Sin cambios al importador ordinario de 500 filas. Validar CI y ambos motores, carga real y pruebas de autorización antes de desplegar.
