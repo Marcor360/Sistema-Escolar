@@ -79,7 +79,7 @@ export function registrarCargaAcademica(ctx: ContextoIntegracion) {
     expect(await existe()).toBeUndefined();
     const campos={lote,vence:String(p.data.vence),token:String(p.data.token),confirmado:'true'};
     const confirmar=()=>ctx.api('/importaciones/iua/confirmar',{method:'POST',token:root,body:formulario(campos)});
-    const a=await confirmar();expect(a.response.status).toBe(201);expect(a.data.yaCargado).toBe(false);
+    const a=await confirmar();expect({status:a.response.status,respuesta:a.data}).toMatchObject({status:201,respuesta:{yaCargado:false}});
     const b=await confirmar();expect(b.response.status).toBe(201);expect(b.data.yaCargado).toBe(true);
     const nivel=await ctx.api('/academico/catalogos/niveles',{method:'POST',token:root,body:{plantelId:ctx.plantelId,clave:'IQA'+ctx.sufijo,nombre:'Nivel QA IUA'}});
     expect(nivel.response.status).toBe(201);
@@ -87,8 +87,9 @@ export function registrarCargaAcademica(ctx: ContextoIntegracion) {
     const publicar=()=>ctx.api('/academico/referencia-iua/publicar',{method:'POST',token:root,body:{...base,idCarrera:999001}});
     expect((await publicar()).response.status).toBe(409);
     expect((await ctx.api('/academico/referencia-iua/conciliar',{method:'POST',token:root,body:{...base,filaCampus:2,idNivel:'82'}})).response.status).toBe(201);
-    const pub=await publicar();expect(pub.response.status).toBe(201);expect(pub.data.materias).toBe(1);
+    const pub=await publicar();expect({status:pub.response.status,respuesta:pub.data}).toMatchObject({status:201,respuesta:{materias:1}});
     expect((await publicar()).data.yaPublicado).toBe(true);
+    const ofertas=await ctx.api('/academico/referencia-iua/ofertas?lote='+lote,{token:root});expect(ofertas.response.status).toBe(200);expect(ofertas.data.datos).toEqual(expect.arrayContaining([expect.objectContaining({id_carrera:999001,carrera_id:pub.data.carreraId})]));
     expect(await ctx.dataSource.getRepository(Materia).countBy({clave:'IUA-999001-1'})).toBe(1);
     expect((await ctx.api('/academico/curricular/alumnos/'+ctx.alumnoId+'/planes?buscar=QA',{token:root})).response.status).toBe(200);
   });
