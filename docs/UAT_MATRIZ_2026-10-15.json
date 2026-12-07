@@ -1,6 +1,6 @@
 {
-  "version": "1.41.3",
-  "alcance": "Candidata 1.41.3. Integración en main de consulta de referencia académica y publicación de programas con malla curricular.",
+  "version": "1.41.4",
+  "alcance": "Candidata 1.41.4. Carga institucional XLSX multihoja con previsualización, validación y confirmación transaccional.",
   "escenarios": [
     {
       "id": "UAT-01",

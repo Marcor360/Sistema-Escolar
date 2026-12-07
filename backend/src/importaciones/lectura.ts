@@ -19,7 +19,7 @@ export function leerCsv(texto: string): string[][] {
   return filas;
 }
 /** Verifica tamaño expandido antes de descomprimir un XLSX; rechaza ZIP64 y archivos cifrados. */
-function limitarZip(buffer: Buffer) {
+export function limitarZip(buffer: Buffer) {
   let fin = -1;
   for (let i = buffer.length - 22; i >= Math.max(0, buffer.length - 65557); i--) if (buffer.readUInt32LE(i) === 0x06054b50) { fin = i; break; }
   if (fin < 0) throw new BadRequestException('XLSX inválido');
