@@ -1,3 +1,4 @@
+import { exigirMateriaDePlan } from '../catalogos-academicos/publicacion-iua.service';
 import { preparacionDeGrupos } from './preparacion-grupos';
 import { ParticipacionAsignatura, CupoRecursamiento } from '../entities/participacion-asignatura.entity';
 import { validarContextoGrupo } from '../catalogos-academicos/contexto-grupo';
@@ -209,6 +210,7 @@ async asignarMateria(grupoId: number, dto: AsignarMateriaDto, user: JwtUser) {
     exigirGrupoConfigurable(grupo);
     const materia = await this.materias.findOne({ where: { id: dto.materiaId, activo: true } });
     if (!materia) throw new ConflictException('La materia no está activa');
+    await exigirMateriaDePlan(this.dataSource.manager, grupo.carreraId, dto.materiaId);
     const duplicado = await this.grupoMaterias.findOne({
       where: { grupoId, materiaId: dto.materiaId },
     });

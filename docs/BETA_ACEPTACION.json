@@ -1,6 +1,6 @@
 {
-  "version": "1.41.0",
-  "alcance": "Candidata 1.41.0. Catálogo oficial de referencia por lote: campus, carreras, RVOE, asignaturas, programas y propuesta de Texcoco, sin activar oferta.",
+  "version": "1.41.3",
+  "alcance": "Candidata 1.41.3. Integración en main de consulta de referencia académica y publicación de programas con malla curricular.",
   "puertas": [
     {
       "id": "ci_ultimo_sha",
