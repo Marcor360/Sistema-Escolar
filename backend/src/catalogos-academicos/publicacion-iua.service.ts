@@ -1,3 +1,4 @@
+import { ConciliarIuaDto } from './conciliacion-iua.dto';
 import { ConflictException, Injectable } from '@nestjs/common';
 import { DataSource, EntityManager, In } from 'typeorm';
 import { BitacoraAcademica, CarreraPlan, Materia, NivelAcademico, Plantel } from '../entities';
@@ -6,7 +7,6 @@ import { esConflictoUnico, esConflictoTransaccional } from '../academico/conflic
 import { PublicarIuaDto } from './publicacion-iua.dto';
 
 type Programa = { id_asignatura: number; clave_asignatura: string; asignatura: string; carrera: string; id_nivel: string; clave_carrera: string | null; clave_plan: string; clave_campus: string | null; fila_campus: number | null; campus: string | null; nivel: string; no_rvoe: string };
-const normalizar = (v: string) => v.normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toUpperCase();
 
 export async function exigirMateriaDePlan(m: EntityManager, carreraId: number | null | undefined, materiaId: number) {
   if (!carreraId) return;
@@ -19,6 +19,24 @@ export async function exigirMateriaDePlan(m: EntityManager, carreraId: number | 
 @Injectable()
 export class PublicacionIuaService {
   constructor(private readonly ds: DataSource) {}
+  async conciliar(dto:ConciliarIuaDto,user:JwtUser) {
+    try{return await this.ds.transaction(async m=>{
+      const plantel=await m.getRepository(Plantel).findOne({where:{id:dto.plantelId},loadEagerRelations:false,lock:{mode:'pessimistic_write'}});
+      const nivel=await m.getRepository(NivelAcademico).findOneBy({id:dto.nivelId,plantelId:dto.plantelId,activo:true});
+      if(!plantel?.activo||!nivel||dto.evidencia.trim().length<8)throw new ConflictException('Selecciona plantel y nivel activos e indica evidencia de correspondencia');
+      const parametros={lote:dto.lote,fila:dto.filaCampus,institucion:'20401',idNivel:dto.idNivel};
+      const cp=await m.createQueryBuilder().from('sep_iua_v2_campus','c').select('c.fila_origen','id').where('c.lote=:lote AND c.fila_origen=:fila AND c.id_institucion=:institucion',parametros).getRawOne();
+      const n=await m.createQueryBuilder().from('sep_iua_v2_catalogos','n').select('n.id_oficial','id').where('n.lote=:lote AND n.tipo=:tipo AND n.id_oficial=:idNivel',{...parametros,tipo:'NIVEL'}).getRawOne();
+      if(!cp||!n)throw new ConflictException('El campus o nivel no pertenece al lote oficial');
+      const vc=await m.createQueryBuilder().from('sep_iua_campus_vinculos','v').select('v.plantel_id','plantelId').where('v.lote=:lote AND v.fila_campus=:fila AND v.id_institucion=:institucion',parametros).getRawOne<{plantelId:number}>();
+      const vn=await m.createQueryBuilder().from('sep_iua_nivel_vinculos','v').select('v.nivel_id','nivelId').where('v.lote=:lote AND v.fila_campus=:fila AND v.id_institucion=:institucion AND v.id_nivel=:idNivel',parametros).getRawOne<{nivelId:number}>();
+      if((vc&&Number(vc.plantelId)!==dto.plantelId)||(vn&&Number(vn.nivelId)!==dto.nivelId))throw new ConflictException('Existe una conciliación diferente; no se reasigna automáticamente');
+      if(!vc)await m.createQueryBuilder().insert().into('sep_iua_campus_vinculos').values({lote:dto.lote,fila_campus:dto.filaCampus,id_institucion:'20401',plantel_id:dto.plantelId,evidencia:dto.evidencia.trim(),usuario_id:user.sub,fecha:new Date()}).execute();
+      if(!vn)await m.createQueryBuilder().insert().into('sep_iua_nivel_vinculos').values({lote:dto.lote,fila_campus:dto.filaCampus,id_institucion:'20401',id_nivel:dto.idNivel,nivel_id:dto.nivelId,usuario_id:user.sub,fecha:new Date()}).execute();
+      if(!vc||!vn)await m.getRepository(BitacoraAcademica).insert({usuarioId:user.sub,plantelId:plantel.id,accion:'IUA_CONTEXTO_CONCILIADO',entidadId:nivel.id,detalle:'lote='+dto.lote+'; campus='+dto.filaCampus+'; nivel='+dto.idNivel+'; ref='+dto.evidencia.trim(),fecha:new Date()});
+      return {plantelId:plantel.id,nivelId:nivel.id,yaConciliado:!!vc&&!!vn};
+    });}catch(error){if(esConflictoUnico(error)||esConflictoTransaccional(error))throw new ConflictException('El vínculo ya existe o cambió al mismo tiempo; revisa la conciliación');throw error;}
+  }
   async publicar(dto: PublicarIuaDto, user: JwtUser) {
     try {
       return await this.ds.transaction(async m => {
@@ -38,7 +56,10 @@ export class PublicacionIuaService {
         const primero = filas[0];
         if (!primero || filas.length > 1000 || filas.length !== Number(total?.total) || !primero.clave_campus || !primero.fila_campus || !primero.campus || !primero.clave_carrera) throw new ConflictException('Programa incompleto o campus/RVOE sin identificar; conserva la referencia sin publicar');
         if (filas.some(f=>f.clave_campus!==primero.clave_campus || f.clave_plan!==primero.clave_plan || f.no_rvoe!==primero.no_rvoe)) throw new ConflictException('El programa contiene contextos diferentes');
-        if (normalizar(nivel.nombre)!==normalizar(primero.nivel) || normalizar(plantel.nombre)!==normalizar(primero.campus)) throw new ConflictException('Confirma la correspondencia exacta de nombre del campus y nivel antes de publicar');
+        const vinculo=await m.createQueryBuilder().from('sep_iua_campus_vinculos','c')
+          .innerJoin('sep_iua_nivel_vinculos','n','n.lote=c.lote AND n.fila_campus=c.fila_campus AND n.id_institucion=c.id_institucion')
+          .select('n.nivel_id','nivelId').where('c.lote=:lote AND c.fila_campus=:fila AND c.id_institucion=:institucion AND c.plantel_id=:plantel AND n.id_nivel=:idNivel AND n.nivel_id=:nivel',{lote:dto.lote,fila:primero.fila_campus,institucion:'20401',plantel:plantel.id,idNivel:primero.id_nivel,nivel:nivel.id}).getRawOne();
+        if(!vinculo)throw new ConflictException('Concilia primero los identificadores del campus y nivel oficiales');
         if (dto.evidencia.trim().length < 8) throw new ConflictException('Indica evidencia de autorización');
         const clave = 'IUA-' + dto.idCarrera;
         const repo = m.getRepository(CarreraPlan);

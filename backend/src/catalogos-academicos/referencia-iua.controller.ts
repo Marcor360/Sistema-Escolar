@@ -13,6 +13,8 @@ export class ReferenciaIuaController {
   constructor(private readonly service: ReferenciaIuaService) {}
   @Get('lotes') @ApiOperation({ summary: 'Listar lotes de referencia institucional' })
   lotes(@Query() q: PaginacionDto) { return this.service.lotes(q); }
+  @Get('ofertas') @ApiOperation({summary:'Consultar ofertas originales y estado de conciliación/publicación'})
+  ofertas(@Query() q:ReferenciaIuaQueryDto){return this.service.ofertas(q);}
   @Get(':catalogo') @ApiOperation({ summary: 'Consultar catálogo de referencia sin publicar oferta' })
   listar(@Param('catalogo', new ParseEnumPipe(CatalogoIua)) tipo: CatalogoIua, @Query() q: ReferenciaIuaQueryDto) {
     return this.service.listar(tipo, q);
