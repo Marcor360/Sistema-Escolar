@@ -1,6 +1,6 @@
 {
   "name": "escolar-mobile",
-  "version": "1.40.0",
+  "version": "1.41.0",
   "private": true,
   "main": "index.ts",
   "scripts": {
@@ -57,6 +57,7 @@
     "deepmerge": "$deepmerge",
     "follow-redirects": "1.16.2",
     "minimatch@>=9": "11.0.10",
-    "glob@>=9": "14.0.7"
+    "glob@>=9": "14.0.7",
+    "terser": "5.51.3"
   }
 }

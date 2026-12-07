@@ -70,7 +70,8 @@
         "migracion_dispositivo_acceso.sql",
         "migracion_presentacion_alumno.sql",
         "migracion_boleta_oficial.sql",
-        "migracion_egreso_documentos.sql"
+        "migracion_egreso_documentos.sql",
+        "migracion_sep_iua_referencia.sql"
       ]
     },
     "sqlserver": {
@@ -141,7 +142,8 @@
         "migracion_dispositivo_acceso.sql",
         "migracion_presentacion_alumno.sql",
         "migracion_boleta_oficial.sql",
-        "migracion_egreso_documentos.sql"
+        "migracion_egreso_documentos.sql",
+        "migracion_sep_iua_referencia.sql"
       ]
     }
   }

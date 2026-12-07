@@ -1,0 +1,17 @@
+# Referencia académica IUA
+
+La migración `migracion_sep_iua_referencia.sql` agrega once tablas de referencia por lote SHA-256; no crea planteles operativos, usuarios, grupos, materias, cuotas o notas. El archivo institucional se carga por separado tras verificar la base aislada. Los códigos se guardan como texto y los identificadores originales se conservan. No se almacenan CURP ni llaves privadas.
+
+## Alcance institucional
+
+Fuente: 20401_ProgramaEstudios_v02_IUA_Actualizado.xlsx. Incluye 3 campus, 22 carreras, 22 RVOE, 957 asignaturas y 957 relaciones de programa, 987 instituciones y 67 registros de otros catálogos. Los datos incompletos y discrepancias se preservan sin activar. Texcoco añade tres propuestas (Psicología, Pedagogía, Derecho) con 156 referencias a asignaturas existentes; sus RVOE son referencias, no reconocimiento acreditado para esa sede.
+
+## Secuencia
+
+1. Verificar respaldo/restauración, historial y DB_SYNC=false. Aplicar mediante el runner de migraciones, no ejecutar el DDL preliminar ni schema.sql sobre una base existente. SQL Server usa la transacción del runner, no una transacción interna.
+2. En una entrega posterior: API de consulta paginada para SUPERADMIN, UI administrativa, vínculo explícito a planteles y planes operativos, catálogo curricular independiente del ciclo y aprobación documentada por sede.
+3. Validar publicación, reglas de inscripción y evaluación, conservación de históricos, emisión y permisos. Solo después promover datos autorizados; no deducir periodos, créditos, vigencia o autoridad de un RVOE.
+
+## Aceptación pendiente
+
+Aplicar en MySQL 8.4 y SQL Server 2022 aislados, verificar las once tablas, claves compuestas, referencias, escala de RVOE y rechazo de propuestas activas; comprobar que los catálogos y expedientes anteriores permanecen intactos. No se ha ejecutado CI ni UAT al abrir este PR. Si hubo una carga manual previa, conciliar el esquema con el historial antes de migrar; no adoptar ni borrar tablas automáticamente.
