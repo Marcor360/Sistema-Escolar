@@ -13,7 +13,7 @@ export function rutaOficial(i: Pick<Inscripcion, 'id' | 'alumnoId'>, clave: stri
   return join(uploadsPath(), 'historial', String(i.alumnoId), 'boletas', String(i.id), clave + '.pdf');
 }
 
-export async function archivarBoleta(i: Inscripcion, respuesta: BoletaRespuesta, marca: ConfiguracionMarca | null) {
+export async function archivarBoleta(i: Inscripcion, respuesta: BoletaRespuesta, marca: ConfiguracionMarca | null, rvoe?:string|null) {
   const clave = randomUUID();
   const destino = rutaOficial(i, clave);
   const logo = marca?.logoUrl;
@@ -35,6 +35,7 @@ export async function archivarBoleta(i: Inscripcion, respuesta: BoletaRespuesta,
   doc.moveDown().fillColor('#202830').fontSize(11).text('Folio BO-' + respuesta.id);
   doc.text(i.alumno.usuario.nombreCompleto).text('Matrícula: ' + i.alumno.matricula);
   doc.text([i.grupo.plantel.nombre, i.grupo.ciclo.nombre, i.grupo.nombre].join(' · '));
+  if (rvoe) doc.text('RVOE: '+rvoe);
   doc.moveDown().fontSize(14).text('Materias y calificaciones');
   const filas = JSON.parse(respuesta.snapshotJson!) as { asignatura: string; promedioFinal: number | null; observaciones: string }[];
   for (const fila of filas) {

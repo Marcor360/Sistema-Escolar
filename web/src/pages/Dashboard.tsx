@@ -1,3 +1,4 @@
+import { ResumenControlEscolar } from '../components/ResumenControlEscolar';
 import { CentroPendientes } from '../components/CentroPendientes';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
@@ -243,6 +244,7 @@ export default function DashboardPage() {
         </section>
       )}
 
+      {plantelId && tieneRol('ADMINISTRATIVO','SUPERADMIN') && <ResumenControlEscolar key={plantelId} plantel={plantelId}/>}
       <CentroPendientes plantelIdExterno={plantelId} />
       {tieneRol('FINANZAS') && <GraficaCobranza plantelId={plantelId} />}
 

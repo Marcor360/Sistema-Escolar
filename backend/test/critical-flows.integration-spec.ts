@@ -1,3 +1,4 @@
+import { registrarDistribucionPlan } from './integration/distribucion-plan.cases';
 import { registrarAperturaFlexible } from './integration/apertura-flexible.cases';
 import { registrarCargaAcademica } from './integration/carga-academica.cases';
 import { registrarBoletasFirmas } from './integration/boletas-firmas.cases';
@@ -515,6 +516,7 @@ Object.keys(casos).map(Number).sort((a,b) => a-b).forEach((id) => casos[id](cont
   registrarBusquedaUsuarios(contexto);
   registrarCatalogos(contexto);
   registrarMateriasContexto(contexto);
+  registrarDistribucionPlan(contexto);
   registrarProgramasEspeciales(contexto);
   registrarCartera(contexto);
   registrarCarteraIntegral(contexto);

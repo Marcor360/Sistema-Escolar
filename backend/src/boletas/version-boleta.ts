@@ -1,7 +1,7 @@
 import { createHash } from 'crypto';
 import type { GrupoMateria, Calificacion } from '../entities';
 import { esRegimenNuevo, resultadoEvaluacion } from '../common/regimen-evaluacion';
-export function versionAcademicaBoleta(inscripcionId: number, clases: GrupoMateria[], notas: Calificacion[]) {
+export function versionAcademicaBoleta(inscripcionId: number, clases: GrupoMateria[], notas: Calificacion[], rvoe: string|null = null) {
   const filas = clases.map((gm) => {
     const registros = notas.filter((n) => n.grupoMateriaId === gm.id);
     return {
@@ -13,5 +13,5 @@ export function versionAcademicaBoleta(inscripcionId: number, clases: GrupoMater
           ?.observaciones ?? '',
     };
   });
-  return { hash: createHash('sha256').update(JSON.stringify({ inscripcionId, filas })).digest('hex'), filas };
+  return { rvoe, hash: createHash('sha256').update(JSON.stringify({ inscripcionId, filas, ...(rvoe && {rvoe}) })).digest('hex'), filas };
 }

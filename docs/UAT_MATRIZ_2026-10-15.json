@@ -1,6 +1,6 @@
 {
-  "version": "1.41.6",
-  "alcance": "Candidata 1.41.6. Integración curricular de planes publicados, inscripción, evaluación por RVOE y avance académico.",
+  "version": "1.42.0",
+  "alcance": "Candidata 1.42.0. Distribución de planes, grupos por periodo, filtros de alumnos, conciliación, RVOE, resoluciones de estudios, certificación, avance del alumno, auditoría y exportación académica por plantel.",
   "escenarios": [
     {
       "id": "UAT-01",

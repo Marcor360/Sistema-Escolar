@@ -1,3 +1,4 @@
+import { AvancePlan } from '../components/AvancePlan';
 import { useDisenoAlumno } from "../use-diseno-alumno";
 import { BoletaInformativa } from "./BoletaInformativa";
 import { Paginador } from "../components/Paginador";
@@ -231,6 +232,7 @@ export default function CalificacionesScreen() {
                 <Text>Descargar boleta del ciclo vigente</Text>
               </TouchableOpacity>
             )}
+            <AvancePlan key={sesion?.sub}/>
             <Paginador
               pagina={pagina}
               total={total}

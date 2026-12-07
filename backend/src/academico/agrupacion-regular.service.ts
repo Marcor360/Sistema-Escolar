@@ -1,4 +1,5 @@
 import { exigirGrupoCurricularIua } from '../catalogos-academicos/regla-iua';
+import { cargarMateriasDelGrupo } from '../catalogos-academicos/materias-del-periodo';
 import { limiteRegulares } from '../recursamientos/acceso-recursamiento';
 import { ConflictException, ForbiddenException, Injectable } from '@nestjs/common';
 import { randomUUID } from 'crypto';
@@ -76,6 +77,7 @@ export class AgrupacionRegularService {
       const plan = planificarGruposRegulares(validas.length);
       for (const cantidad of plan.grupos) {
         const g = await grupos.save(grupos.create({ ...contexto, nombre: `AUTO-${d.periodoAcademicoId}-${randomUUID().slice(0, 8)}`, tipo: 'REGULAR', programaEspecialId: null, cupoManual: null, activo: true }));
+        await cargarMateriasDelGrupo(m,g.id,d.periodoAcademicoId);
         for (let n = 0; n < cantidad; n++) await asignar(validas.shift()!, g);
       }
       // Solo el remanente de 1–4 puede usar la excepción; nunca se toca historial.

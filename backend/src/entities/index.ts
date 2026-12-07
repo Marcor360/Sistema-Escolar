@@ -91,3 +91,6 @@ export * from './titulacion-expediente.entity';
 export * from './titulacion-firmante.entity';
 export * from './usuario-vinculo-persona.entity';
 export * from './egreso-documento.entity';
+export * from './distribucion-plan.entity';
+export * from './distribucion-periodo.entity';
+export * from './control-curricular.entity';

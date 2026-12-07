@@ -1,3 +1,4 @@
+import { filtrosVacios, FiltrosAcademicos } from '../features/alumnos/FiltrosAcademicos';
 import { validarIdentidadPersonal } from '../utils/identidad-personal';
 import { useModuloTrabajo } from '../components/ModuloTrabajo';
 import { Link } from 'react-router-dom';
@@ -38,6 +39,8 @@ export default function AlumnosPage() {
   const [buscar, setBuscar] = useState('');
   const [busquedaAplicada, setBusquedaAplicada] = useState('');
   const [plantelAplicado, setPlantelAplicado] = useState('');
+  const [academicos, setAcademicos] = useState(filtrosVacios);
+  const aplicados = useRef(filtrosVacios);
   const filtrosAplicados = useRef({ buscar: '', plantelId: '' });
   const [form, setForm] = useState(FORM_INICIAL);
   const [error, setError] = useState('');
@@ -113,7 +116,12 @@ export default function AlumnosPage() {
     } catch (err) { setError(mensajeDeError(err)); } finally { setEnviando(false); }
   };
 
-  const consultar = useCallback((pagina = 1, termino = '', filtroPlantel = '') => {
+  const consultar = useCallback((pagina = 1, termino = '', filtroPlantel = '', filtros = aplicados.current) => {
+    if (filtros.estatus) {
+      filtroEgresados.current = filtros.estatus === 'EGRESADO';
+      setVistaEgresados(filtroEgresados.current);
+    }
+    aplicados.current = filtros;
     const actual = ++consulta.current;
     setCargando(true);
     setError('');
@@ -121,7 +129,7 @@ export default function AlumnosPage() {
     setPlantelAplicado(filtroPlantel);
     filtrosAplicados.current = { buscar: termino, plantelId: filtroPlantel };
     api.get<Resultado>('/alumnos', {
-      params: { pagina, ...(termino ? { buscar: termino } : {}), ...(filtroPlantel ? { plantelId: filtroPlantel } : {}), vista: filtroEgresados.current ? 'EGRESADOS' : 'REGULARES' },
+      params: { pagina, ...Object.fromEntries(Object.entries(filtros).filter(([,v])=>v)), ...(termino ? { buscar: termino } : {}), ...(filtroPlantel ? { plantelId: filtroPlantel } : {}), vista: filtroEgresados.current ? 'EGRESADOS' : 'REGULARES' },
     })
       .then((r) => { if (actual === consulta.current) setResultado(r.data); })
       .catch((err) => { if (actual === consulta.current) setError(mensajeDeError(err)); })
@@ -129,9 +137,19 @@ export default function AlumnosPage() {
   }, []);
   const paginaConsulta = Math.max(1, Number.parseInt(trabajo.query.get('pagina') || '1', 10) || 1);
   const busquedaConsulta = trabajo.query.get('buscar') || '', plantelConsulta = trabajo.query.get('plantel') || '';
-  const cargar = (pagina = 1, termino = '', plantel = '') => {
-    if (modo === 'legado') consultar(pagina, termino, plantel);
-    else trabajo.actualizar({ pagina: String(pagina), buscar: termino, plantel });
+  const filtrosQuery = JSON.stringify(Object.fromEntries(Object.keys(filtrosVacios).map(k=>[k, trabajo.query.get(k) || ''])));
+  const cargar = (pagina = 1, termino = '', plantel = '', filtros = academicos) => {
+    if (modo === 'legado') consultar(pagina, termino, plantel, filtros);
+    else trabajo.actualizar({ pagina: String(pagina), buscar: termino, plantel, ...filtros });
+  };
+  const cambiarVista = (egresados: boolean) => {
+    filtroEgresados.current = egresados;
+    setVistaEgresados(egresados);
+    const filtros = { ...aplicados.current, estatus: '' };
+    setAcademicos(filtros);
+    const { buscar, plantelId } = filtrosAplicados.current;
+    consultar(1, buscar, plantelId, filtros);
+    if (modo !== 'legado') trabajo.actualizar({ pagina: '1', estatus: '' });
   };
   const recargarListado = () => consultar(modo === 'legado' ? 1 : paginaConsulta, filtrosAplicados.current.buscar, filtrosAplicados.current.plantelId);
   const invalidarConsulta = useCallback(() => { consulta.current++; }, []);
@@ -142,8 +160,10 @@ export default function AlumnosPage() {
   useEffect(() => {
     if (!consultaVisible) return;
     setBuscar(busquedaConsulta); setPlantelId(plantelConsulta);
-    consultar(paginaConsulta, busquedaConsulta, plantelConsulta);
-  }, [consultaVisible, paginaConsulta, busquedaConsulta, plantelConsulta, consultar]);
+    const filtros = JSON.parse(filtrosQuery) as typeof filtrosVacios;
+    setAcademicos(filtros);
+    consultar(paginaConsulta, busquedaConsulta, plantelConsulta, filtros);
+  }, [consultaVisible, paginaConsulta, busquedaConsulta, plantelConsulta, filtrosQuery, consultar]);
   useEffect(() => {
     if (modo === 'nuevo' || modo === 'consulta') { setEditando(null); setForm(FORM_INICIAL); }
     if (modo === 'editar' && trabajo.id && puedeGestionar && editando !== trabajo.id) void editar({ id: trabajo.id });
@@ -217,16 +237,17 @@ export default function AlumnosPage() {
       {transferencia && <TransferirAlumno transferencia={transferencia} transferir={transferir} destino={destino} setDestino={setDestino} planteles={planteles} enviando={enviando} setTransferencia={setTransferencia} />}
 
       <div className="fila" role="group" aria-label="Sección de expedientes">
-        <button type="button" className="boton secundario" aria-pressed={!vistaEgresados} disabled={cargando} onClick={() => { filtroEgresados.current = false; setVistaEgresados(false); consultar(1, filtrosAplicados.current.buscar, filtrosAplicados.current.plantelId); }}>Alumnos</button>
-        <button type="button" className="boton secundario" aria-pressed={vistaEgresados} disabled={cargando} onClick={() => { filtroEgresados.current = true; setVistaEgresados(true); consultar(1, filtrosAplicados.current.buscar, filtrosAplicados.current.plantelId); }}>Alumnos egresados</button>
+        <button type="button" className="boton secundario" aria-pressed={!vistaEgresados} disabled={cargando} onClick={() => cambiarVista(false)}>Alumnos</button>
+        <button type="button" className="boton secundario" aria-pressed={vistaEgresados} disabled={cargando} onClick={() => cambiarVista(true)}>Alumnos egresados</button>
       </div>
       <section className="panel panel-filtros" aria-label="Filtros de alumnos"><div className="fila">
         <div className="campo"><label htmlFor="alumnos-campo-11">Filtrar por plantel</label>
-          <select id="alumnos-campo-11" value={plantelId} onChange={(e) => setPlantelId(e.target.value)}>
+          <select id="alumnos-campo-11" value={plantelId} onChange={(e) => { setPlantelId(e.target.value); setAcademicos({...filtrosVacios,estatus:academicos.estatus}); }}>
             <option value="">Todos</option>
             {planteles.map((p) => <option key={p.id} value={p.id}>{p.nombre}</option>)}
           </select>
         </div>
+        <FiltrosAcademicos plantelId={plantelId} valor={academicos} cambiar={setAcademicos}/>
         <div className="campo">
           <label htmlFor="alumnos-campo-12">Buscar por matrícula</label>
           <input id="alumnos-campo-12"
@@ -238,7 +259,7 @@ export default function AlumnosPage() {
           />
         </div>
         <button type="button" className="boton" disabled={cargando} onClick={() => cargar(1, buscar.trim(), plantelId)}>Buscar</button>
-        {(busquedaAplicada || plantelAplicado || buscar || plantelId) && <button type="button" className="boton secundario" onClick={() => { setBuscar(''); setPlantelId(''); cargar(1, '', ''); }}>Limpiar filtros</button>}
+        {(busquedaAplicada || plantelAplicado || buscar || plantelId || Object.values(academicos).some(Boolean) || Object.values(aplicados.current).some(Boolean)) && <button type="button" className="boton secundario" onClick={() => { setBuscar(''); setPlantelId(''); setAcademicos(filtrosVacios); cargar(1, '', '', filtrosVacios); }}>Limpiar filtros</button>}
       </div></section>
 
       {mensaje.includes('registrado') && <p>{puedeAbrirCartera ? <Link className="boton secundario" to="/apertura-cartera/nueva">Continuar con apertura de cartera</Link> : 'Control Escolar debe completar la apertura de cartera. Finanzas no asigna grupos desde este módulo.'}</p>}
@@ -274,12 +295,12 @@ export default function AlumnosPage() {
             </tr>
           ))}
           {!cargando && resultado.datos.length === 0 && (
-            <tr><td className="vacio" colSpan={6}>{busquedaAplicada || plantelAplicado ? 'No se encontraron alumnos con estos filtros. Prueba con otra matrícula o plantel.' : vistaEgresados ? 'Todavía no hay alumnos egresados registrados.' : 'Todavía no hay alumnos registrados. Puedes dar de alta al primero desde el formulario.'}</td></tr>
+            <tr><td className="vacio" colSpan={6}>{busquedaAplicada || plantelAplicado || Object.values(aplicados.current).some(Boolean) ? 'No se encontraron alumnos con estos filtros. Prueba con otra matrícula o plantel.' : vistaEgresados ? 'Todavía no hay alumnos egresados registrados.' : 'Todavía no hay alumnos registrados. Puedes dar de alta al primero desde el formulario.'}</td></tr>
           )}
           {cargando && <tr><td className="vacio" colSpan={6}>Cargando…</td></tr>}
         </tbody>
       </table></div>
-      <Paginador deshabilitado={cargando} total={resultado.total} pagina={resultado.pagina} porPagina={resultado.porPagina} onCambio={(pagina) => cargar(pagina, busquedaAplicada, plantelAplicado)} />
+      <Paginador deshabilitado={cargando} total={resultado.total} pagina={resultado.pagina} porPagina={resultado.porPagina} onCambio={(pagina) => cargar(pagina, busquedaAplicada, plantelAplicado, aplicados.current)} />
       </>}
     </>
   );

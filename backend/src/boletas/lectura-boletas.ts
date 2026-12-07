@@ -1,3 +1,4 @@
+import { reconocimientosPorGrupo } from '../catalogos-academicos/rvoe-vigente';
 import { EntityManager, In } from 'typeorm';
 import { Calificacion, GrupoMateria, Inscripcion, PeriodoCalificacion } from '../entities';
 import { versionAcademicaBoleta } from './version-boleta';
@@ -28,13 +29,14 @@ export async function versionesBoletas(m: EntityManager, inscripciones: Inscripc
       .getRepository(PeriodoCalificacion)
       .find({ where: { grupoMateria: { grupoId: In(grupos) } }, loadEagerRelations: false }),
   ]);
+  const reconocimientos=await reconocimientosPorGrupo(m,inscripciones.map(i=>i.grupo));
   for (const i of inscripciones) {
     const propias = clases.filter((c) => c.grupoId === i.grupoId),
       ids = new Set(propias.map((c) => c.id));
     const n = notas.filter((n) => n.alumnoId === i.alumnoId && ids.has(n.grupoMateriaId));
     const p = periodos.filter((p) => ids.has(p.grupoMateriaId));
     resultado.set(i.id, {
-      ...versionAcademicaBoleta(i.id, propias, n),
+      ...versionAcademicaBoleta(i.id, propias, n,reconocimientos.get(i.grupoId)),
       disponible: boletaPublicable(propias, n, p),
       clases: propias,
     });

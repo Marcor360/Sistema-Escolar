@@ -1,3 +1,4 @@
+import { rvoeDeGrupo } from '../catalogos-academicos/rvoe-vigente';
 import { ConflictException } from '@nestjs/common';
 import { PeriodoCalificacion } from '../entities/periodo-calificacion.entity';
 import { boletaPublicable } from './publicacion-boleta';
@@ -231,6 +232,7 @@ export class ReportesService {
       materias.set(c.grupoMateriaId, fila);
     }
 
+    const rvoe = await rvoeDeGrupo(this.grupos.manager,inscripcion.grupo);
     const institucion = (await this.configuracion.obtener()).nombreInstitucion;
     res.setHeader('Content-Type', 'application/pdf');
     res.setHeader('Content-Disposition', contentDisposition(`boleta-${alumno.matricula}.pdf`, 'inline'));
@@ -245,6 +247,7 @@ export class ReportesService {
     doc.text(`Alumno: ${alumno.usuario.nombreCompleto}`);
     doc.text(`Matrícula: ${alumno.matricula}`);
     doc.text(`Ciclo: ${inscripcion.grupo.ciclo.nombre} · Grupo: ${inscripcion.grupo.nombre}`);
+    if (rvoe) doc.text('RVOE: '+rvoe);
     doc.text(`Plantel: ${inscripcion.grupo.plantel.nombre} · Inscripción: ${inscripcion.id}`);
     doc.text(`Fecha de emisión: ${new Date().toLocaleDateString('es-MX', { timeZone: 'America/Mexico_City' })}`);
     doc.moveDown();

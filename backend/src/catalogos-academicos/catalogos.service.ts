@@ -1,3 +1,4 @@
+import { prepararPeriodo } from './materias-del-periodo';
 import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { DataSource, EntityManager, EntityTarget } from 'typeorm';
 import { BitacoraAcademica, CarreraPlan, CicloEscolar, Grupo, NivelAcademico, PeriodoAcademico, Plantel } from '../entities';
@@ -63,6 +64,9 @@ export class CatalogosAcademicosService {
       if(tipo==='periodos') { const d=dto as CrearPeriodoDto; await this.validarFechas(m,d.cicloId,d.fechaInicio,d.fechaFin); }
       const repo = m.getRepository(entidades[tipo]);
       const registro = await repo.save(repo.create({ ...dto, activo: true }));
+      if (tipo === 'periodos') {
+        await prepararPeriodo(m, await m.findOneByOrFail(PeriodoAcademico,{id:registro.id}));
+      }
       await m.getRepository(BitacoraAcademica).insert({ usuarioId: user.sub, plantelId: dto.plantelId, accion: 'CATALOGO_CREADO', entidadId: registro.id, detalle: `tipo=${tipo}`, fecha: new Date() });
       return registro;
     }));

@@ -1,4 +1,5 @@
 import { insertarIua } from '../catalogos-academicos/escritura-iua';
+import { BitacoraAcademica } from '../entities';
 import { BadRequestException, ConflictException, Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { createHash, createHmac, timingSafeEqual } from 'crypto';
@@ -30,6 +31,7 @@ export class InstitucionalIuaService{
           const conteo=await m.createQueryBuilder().from('sep_iua_v2_'+t,'r').select('COUNT(*)','total').where('r.lote=:lote',{lote}).getRawOne<{total:string|number}>();
           if(Number(conteo?.total)!==datos[t].length)throw new ConflictException('El lote existente no coincide con los conteos del archivo; concilia antes de cargar');
         }
+        await m.getRepository(BitacoraAcademica).insert({usuarioId:user.sub,plantelId:null,accion:existe?'IUA_LOTE_VERIFICADO':'IUA_LOTE_IMPORTADO',entidadId:0,detalle:JSON.stringify({lote,filas:Object.fromEntries(tablas.map(t=>[t,datos[t].length]))}),fecha:new Date()});
         return {...resumen,lote,yaCargado:!!existe};
       });
     }catch(e){if(esConflictoUnico(e)||esConflictoTransaccional(e))throw new ConflictException('El lote cambió al mismo tiempo; vuelve a previsualizar');throw e;}

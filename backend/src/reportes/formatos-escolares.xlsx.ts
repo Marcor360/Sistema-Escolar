@@ -37,7 +37,7 @@ export async function crearActaExcel(d:DatosActa,plantilla:boolean,logo?:LogoDoc
 export async function crearBoletaExcel(d:DatosBoleta,logo?:LogoDocumento):Promise<Buffer>{
  const {wb,ws}=crear('Boleta',[6,15,40,12,14,17,14,30]);
  logoEnHoja(wb,ws,logo);texto(ws,1,logo?3:1,8,d.institucion);texto(ws,2,logo?3:1,8,'BOLETA INFORMATIVA DE CALIFICACIONES FINALES');
- texto(ws,3,1,4,`PLANTEL: ${d.plantel}`);texto(ws,3,5,8,`PLAN DE ESTUDIOS: ${d.plan}`);
+ texto(ws,3,1,4,`PLANTEL: ${d.plantel}`);texto(ws,3,5,8,`PLAN DE ESTUDIOS: ${d.plan}${d.rvoe ? ' · RVOE: '+d.rvoe : ''}`);
  texto(ws,4,1,8,`NOMBRE DEL ALUMNO: ${d.alumno}`);texto(ws,5,1,4,`MATRÍCULA: ${d.matricula}`);texto(ws,5,5,8,`PERIODO: ${d.periodo} · GRUPO: ${d.grupo}`);
  texto(ws,6,1,8,`${d.disponible?'DATOS COMPLETOS':'BORRADOR — CAPTURA O CIERRE PENDIENTE'} · ESCALA: ${d.escala}`);
  tabla(ws,7,['N°','Clave','Asignatura','Créditos','Seriación','Ciclo escolar','Prom. final','Observaciones'],true);

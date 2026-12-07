@@ -1,3 +1,4 @@
+import { MateriasPrevistas } from '../features/grupos/MateriasPrevistas';
 import { useModuloTrabajo } from '../components/ModuloTrabajo';
 import { ContextoAcademicoSelector, CONTEXTO_VACIO } from '../components/ContextoAcademicoSelector';
 import { MateriasGrupo } from '../features/grupos/MateriasGrupo';
@@ -268,6 +269,7 @@ export default function GruposPage() {
           </div>
           <label className="casilla"><input type="checkbox" checked={usarContexto} onChange={(e) => { setUsarContexto(e.target.checked); if (!e.target.checked) setContexto(CONTEXTO_VACIO); }} />Completar nivel, programa/plan y periodo (opcional al crear)</label>
           {usarContexto && <ContextoAcademicoSelector plantelId={formGrupo.plantelId} cicloId={formGrupo.cicloId} valor={contexto} cambiar={setContexto} deshabilitado={enviando} />}
+          {!editando && usarContexto && contexto.periodoAcademicoId && <MateriasPrevistas key={contexto.periodoAcademicoId} periodoId={contexto.periodoAcademicoId}/>}
           <button disabled={enviando} className="boton">{editando ? 'Guardar corrección' : 'Crear grupo'}</button>{editando && <button type="button" onClick={() => {if(!legado) trabajo.ir('consulta'); else {setContexto(CONTEXTO_VACIO); setUsarContexto(false); setEditando(null); setFormGrupo({ cicloId: '', plantelId: '', nombre: '', grado: '', turno: 'MATUTINO' });}}}>Cancelar edición</button>}
         </form>
       </section>}

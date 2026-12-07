@@ -14,6 +14,7 @@ interface Boleta {
   alumno: string;
   matricula: string;
   plan: string;
+  rvoe?: string | null;
   plantel: string;
   periodo: string;
   ciclo: string;
@@ -128,7 +129,7 @@ export function BoletaInformativa({
             {datos.alumno} · {datos.matricula}
           </Text>
           <Text>
-            Plan: {datos.plan || "Sin registro"} · Periodo:{" "}
+            Plan: {datos.plan || "Sin registro"}{datos.rvoe ? " · RVOE: "+datos.rvoe : ""} · Periodo:{" "}
             {datos.periodo || "Sin registro"} · Ciclo: {datos.ciclo}
           </Text>
           <Text>Escala: {datos.escala}</Text>
