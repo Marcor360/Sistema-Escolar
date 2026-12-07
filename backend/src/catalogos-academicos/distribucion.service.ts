@@ -1,3 +1,4 @@
+import { leerDistribucion, plantillaDistribucion } from './distribucion-excel';
 import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { DataSource, EntityManager, In } from 'typeorm';
 import { BitacoraAcademica, CarreraPlan, DistribucionPlan, Materia } from '../entities';
@@ -62,6 +63,25 @@ export class DistribucionService {
       select: { id: true, nombre: true, clave: true },
       order: { clave: 'ASC' },
     });
+  }
+  async plantillaExcel(id:number,user:JwtUser) {
+    const {plan,catalogo}=await this.obtener(id,user);
+    return plantillaDistribucion(id,plan,catalogo);
+  }
+  async previewExcel(id:number,buffer:Buffer,nombre:string,user:JwtUser) {
+    const carrera=await this.carrera(this.ds.manager,id,user);
+    const {dto,referencias}=await leerDistribucion(buffer,nombre,id);
+    validarDistribucion(dto);
+    const anterior=await this.ds.manager.findOneBy(DistribucionPlan,{carreraId:id});
+    if(!carrera.activo||(anterior?.revision??0)!==dto.revision)throw new ConflictException('El plan cambió. Descarga una plantilla actualizada');
+    const oficiales=await this.publicadas(this.ds.manager,id);
+    const catalogo=oficiales.length?oficiales:await this.ds.manager.findBy(Materia,{id:In(dto.materias.map(f=>f.materiaId))});
+    const mapa=new Map(catalogo.map(m=>[m.id,m]));
+    const errores=referencias.filter(r=>!mapa.get(r.materiaId)?.activo||mapa.get(r.materiaId)?.clave!==r.clave);
+    if(errores.length)throw new ConflictException(errores.slice(0,100).map(r=>'Materias fila '+r.fila+': clave o ID no corresponde al plan activo'));
+    const ids=new Set(dto.materias.map(m=>m.materiaId));
+    if(oficiales.some(m=>!ids.has(m.id)))throw new ConflictException('La distribución debe incluir todas las materias de la malla publicada');
+    return {plan:dto,catalogo:catalogo.filter(m=>ids.has(m.id)).map(m=>({id:m.id,clave:m.clave,nombre:m.nombre})),total:dto.materias.length};
   }
   async guardar(id: number, dto: DistribucionDto, user: JwtUser) {
     validarDistribucion(dto);

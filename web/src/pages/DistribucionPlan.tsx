@@ -1,3 +1,4 @@
+import { ImportarDistribucion, PreviewDistribucion } from '../components/ImportarDistribucion';
 import { ControlDocumentalPlan } from '../components/ControlDocumentalPlan';
 import { FormEvent, useEffect, useState } from 'react';
 import { api, mensajeDeError } from '../api/client';
@@ -72,9 +73,15 @@ export function DistribucionPlan({ id, volver }: { id: string; volver: () => voi
     ]);
     setSeleccion([]);
   };
+  const aplicarExcel=(r:PreviewDistribucion)=>{
+    setCabecera({revision:r.plan.revision,duracion:String(r.plan.duracion),modalidad:r.plan.modalidad,periodicidad:r.plan.periodicidad,fuente:r.plan.fuente});
+    setCatalogo(r.catalogo);setFilas(r.plan.materias.map(f=>({...f,creditos:String(f.creditos),horas:String(f.horas)})));
+    setSeleccion([]);setSeriacion(null);setError('');setMensaje('');
+  };
   const guardar = async (e: FormEvent) => {
     e.preventDefault();
     if (ocupado) return;
+    if(filas.some(f=>!f.creditos.trim()||!f.horas.trim())){setError('Indica créditos y horas de cada materia; un dato vacío no equivale a cero.');return;}
     setOcupado(true);
     setError('');
     setMensaje('');
@@ -101,6 +108,7 @@ export function DistribucionPlan({ id, volver }: { id: string; volver: () => voi
       <h2>{titulo}</h2>
       {error && <p role="alert">{error}</p>}
       {mensaje && <p role="status">{mensaje}</p>}
+      {listo && <ImportarDistribucion key={id} ruta={ruta} deshabilitado={ocupado} aplicar={aplicarExcel}/>}
       {listo && (
         <form onSubmit={guardar}>
           <fieldset disabled={ocupado}>
