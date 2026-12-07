@@ -1,3 +1,4 @@
+import { curpFicticia } from './identidad-ficticia';
 import { Workbook } from 'exceljs';
 import { expect, it } from '@jest/globals';
 import { GrupoMateria, Inscripcion, MateriaContexto, Usuario } from '../../src/entities';
@@ -60,7 +61,7 @@ export function registrarDistribucionPlan(ctx: ContextoIntegracion) {
     expect((await guardar(plan)).response.status).toBe(200);
     expect((await guardar(plan)).response.status).toBe(409);
     const ciclo = await post('/academico/ciclos', {
-      clave: 'C' + ctx.sufijo,
+      clave: 'DP' + ctx.sufijo,
       nombre: 'Ciclo curricular',
       fechaInicio: '2061-01-01',
       fechaFin: '2061-12-31',
@@ -94,8 +95,12 @@ export function registrarDistribucionPlan(ctx: ContextoIntegracion) {
     expect(
       await ctx.dataSource.manager.findOneBy(GrupoMateria, { grupoId: grupo.id, materiaId: materia.id }),
     ).toBeTruthy();
+    const correo = 'curriculo'+ctx.sufijo+'@example.invalid';
+    const alumno = await post('/alumnos', {
+      plantelId, email:correo, matricula:'DP'+ctx.sufijo, curp:curpFicticia(), nombre:'Alumno', apellidoPaterno:'Curricular',
+    });
     await ctx.dataSource.manager.save(Inscripcion, {
-      alumnoId: ctx.alumnoId,
+      alumnoId: alumno.id,
       grupoId: grupo.id,
       estatus: 'ACTIVA',
     });
@@ -120,7 +125,7 @@ export function registrarDistribucionPlan(ctx: ContextoIntegracion) {
     await post(rutaPlan + '/rvoe', rvoe);
     expect((await ctx.api(rutaPlan + '/rvoe', { token })).data.versiones[0].numero).toBe('RVOE-QA');
     const resolucion = {
-      alumnoId: ctx.alumnoId,
+      alumnoId: alumno.id,
       materiaId: materia.id,
       tipo: 'EQUIVALENCIA',
       folio: 'QA-001',
@@ -136,9 +141,7 @@ export function registrarDistribucionPlan(ctx: ContextoIntegracion) {
       decimalesPromedio: 2,
       asignaturas: [{ clave: materia.clave, idAsignatura: '100', idTipoAsignatura: '1', creditos: '4' }],
     });
-    const alumnoToken = await ctx.emitirToken(
-      (await ctx.dataSource.manager.findOneByOrFail(Usuario, { id: ctx.alumnoUsuarioId })).email,
-    );
+    const alumnoToken = await ctx.emitirToken(correo);
     expect((await ctx.api(control + '/mi-avance', { token: alumnoToken })).data).toEqual(
       expect.arrayContaining([
         expect.objectContaining({
