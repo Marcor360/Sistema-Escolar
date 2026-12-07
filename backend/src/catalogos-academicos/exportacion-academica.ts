@@ -3,6 +3,8 @@ import { EntityManager } from 'typeorm';
 import {
   Alumno,
   Calificacion,
+  CalificacionRecursamiento,
+  ParticipacionAsignatura,
   CarreraPlan,
   DistribucionPlan,
   Grupo,
@@ -37,6 +39,11 @@ export async function exportacionAcademica(m: EntityManager, plantelId: number) 
     carreras.map((c) => [c.id, c.clave, c.nombre, c.nivelId, c.versionPlan]),
   );
   const planes = await m.findBy(DistribucionPlan, { carrera: { plantelId } });
+  hoja(
+    'Datos del plan',
+    ['Plan', 'Revisión', 'Duración', 'Periodicidad', 'Modalidad', 'Programa autorizado'],
+    planes.map((p) => [p.carreraId, p.revision, p.duracion, p.periodicidad, p.modalidad, p.fuente]),
+  );
   const catalogo = await m.getRepository(Materia).find({ select: { id: true, clave: true, nombre: true } });
   const materias = new Map(catalogo.map((c) => [c.id, c]));
   hoja(
@@ -107,6 +114,34 @@ export async function exportacionAcademica(m: EntityManager, plantelId: number) 
     'RVOE',
     ['Plan', 'Número', 'Desde', 'Referencia'],
     versiones.map((r) => [r.carreraId, r.numero, r.desde, r.evidencia]),
+  );
+  const originales = await m
+    .createQueryBuilder()
+    .from('sep_iua_publicaciones', 'pub')
+    .innerJoin('carreras_planes', 'c', 'c.id=pub.carrera_id')
+    .select('pub.carrera_id', 'plan')
+    .addSelect('pub.no_rvoe', 'numero')
+    .addSelect('pub.lote', 'lote')
+    .where('c.plantel_id=:plantelId', { plantelId })
+    .getRawMany<{ plan: number; numero: string; lote: string }>();
+  hoja(
+    'Publicación oficial',
+    ['Plan', 'RVOE original', 'Lote'],
+    originales.map((f) => [f.plan, f.numero, f.lote]),
+  );
+  const intentos = await m.findBy(ParticipacionAsignatura, { grupoMateria: { grupo: { plantelId } } });
+  hoja(
+    'Recursamientos',
+    ['ID', 'Alumno', 'Clase', 'Intento', 'Estado'],
+    intentos.map((f) => [f.id, f.alumnoId, f.grupoMateriaId, f.intento, f.estado]),
+  );
+  const notasRecursamiento = await m.findBy(CalificacionRecursamiento, {
+    participacion: { grupoMateria: { grupo: { plantelId } } },
+  });
+  hoja(
+    'Notas de recursamiento',
+    ['Recursamiento', 'Parcial', 'Calificación', 'Escala'],
+    notasRecursamiento.map((f) => [f.participacionId, f.parcial, f.calificacion, f.escalaMaxima]),
   );
   const resoluciones = await m.findBy(ResolucionEstudios, { carrera: { plantelId } });
   hoja(

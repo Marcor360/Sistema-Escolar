@@ -1,3 +1,4 @@
+import { DistribucionPeriodo, Materia } from '../entities';
 import { rvoeDeGrupo } from '../catalogos-academicos/rvoe-vigente';
 import { versionAcademicaBoleta } from '../boletas/version-boleta';
 import { BoletaRespuesta } from '../entities/boleta-respuesta.entity';
@@ -90,10 +91,16 @@ export class FormatosEscolaresService {
       this.ds.getRepository(PeriodoCalificacion).find({ where: { grupoMateria: { grupoId: grupo.id } } }),
       this.marca.obtener(),
     ]);
+    const distribucion = grupo.periodoAcademicoId ? await this.ds.manager.findOneBy(DistribucionPeriodo,{periodoAcademicoId:grupo.periodoAcademicoId}) : null;
+    const curriculo = new Map(distribucion?.materias.map(f=>[f.materiaId,f]));
+    const requisitos = [...new Set(distribucion?.materias.flatMap(f=>f.requisitos))];
+    const previas = requisitos.length ? await this.ds.manager.findBy(Materia,{id:In(requisitos)}) : [];
+    const claves = new Map(previas.map(m=>[m.id,m.clave]));
     const filas = clases.map(gm => {
+      const asignatura=curriculo.get(gm.materiaId);
       const registros = notas.filter(n => n.grupoMateriaId === gm.id);
-      return { clave: gm.materia.clave, asignatura: gm.materia.nombre, creditos: Number(gm.materia.creditos),
-        seriacion: '', ciclo: grupo.ciclo.clave, promedioFinal: resultadoEvaluacion(registros, gm),
+      return { clave: gm.materia.clave, asignatura: gm.materia.nombre, creditos: asignatura?.creditos ?? Number(gm.materia.creditos),
+        seriacion: asignatura?.requisitos.map(id=>claves.get(id)).join(', ') ?? '', ciclo: grupo.ciclo.clave, promedioFinal: resultadoEvaluacion(registros, gm),
         observaciones: (registros.find(n=>n.parcial === 0) ?? registros.find(n=>n.parcial === (esRegimenNuevo(gm) ? 4 : 3)))?.observaciones ?? '' };
     });
     const rvoe=await rvoeDeGrupo(this.ds.manager,grupo);

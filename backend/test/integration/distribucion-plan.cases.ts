@@ -1,3 +1,4 @@
+import { Workbook } from 'exceljs';
 import { expect, it } from '@jest/globals';
 import { GrupoMateria, Inscripcion, MateriaContexto, Usuario } from '../../src/entities';
 import { ContextoIntegracion } from './contexto';
@@ -153,5 +154,14 @@ export function registrarDistribucionPlan(ctx: ContextoIntegracion) {
       (await ctx.api(control + '/planteles/' + ctx.otroPlantelId + '/exportacion', { token })).response
         .status,
     ).toBe(403);
+    const descarga = await fetch(ctx.baseUrl + control + '/planteles/' + plantelId + '/exportacion', {
+      headers: { Authorization: 'Bearer ' + token },
+    });
+    expect(descarga.status).toBe(200);
+    const libro = new Workbook();
+    await libro.xlsx.load(Buffer.from(await descarga.arrayBuffer()) as never);
+    expect(libro.getWorksheet('Planes')?.getColumn(1).values).toContain(carrera.id);
+    expect(libro.getWorksheet('RVOE')?.getColumn(2).values).toContain(rvoe.numero);
+    expect(libro.getWorksheet('Resoluciones')?.getColumn(5).values).toContain(resolucion.folio);
   });
 }
