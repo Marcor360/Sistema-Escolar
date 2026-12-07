@@ -1,3 +1,4 @@
+import { resumenAvanceAlumno, EstadoMateriaAlumno } from './resumen-avance-alumno';
 import { avanceIua } from './avance-iua';
 import { exportacionAcademica } from './exportacion-academica';
 import { ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
@@ -154,6 +155,7 @@ export class ControlCurricularService {
     });
   }
   async avance(u: JwtUser) {
+    if (!u.roles.includes('ALUMNO')) throw new ForbiddenException('Consulta disponible únicamente para el titular del expediente');
     const alumno = await this.ds.manager.findOneBy(Alumno, { usuarioId: u.sub });
     if (!alumno) throw new NotFoundException('Expediente no disponible');
     const [h, inscripciones, resoluciones] = await Promise.all([
@@ -176,7 +178,7 @@ export class ControlCurricularService {
       id: In([...new Set(planes.flatMap((p) => p.materias.map((f) => f.materiaId)))]),
     });
     const catalogo = new Map(materias.map((f) => [f.id, f]));
-    const carreras = await this.ds.manager.findBy(CarreraPlan, { id: In(ids) });
+    const carreras = await this.ds.manager.find(CarreraPlan, { where: { id: In(ids) }, relations: { plantel: true, nivel: true }, order: { id: 'ASC' } });
     const resultados = [];
     for (const carrera of carreras) {
       const plan = planes.find((p) => p.carreraId === carrera.id);
@@ -193,38 +195,34 @@ export class ControlCurricularService {
       const reconocidas = new Set(
         resoluciones.filter((r) => r.carreraId === carrera.id).map((r) => r.materiaId),
       );
-      const etiquetas = {
-        ACREDITADA: 'Acreditada',
-        NO_ACREDITADA: 'No acreditada',
-        PENDIENTE: 'Pendiente',
-        NO_CURSADA: 'Sin cursar',
-        POR_CONCILIAR: 'Por conciliar',
+      const etiquetas: Record<EstadoMateriaAlumno,string> = {
+        ACREDITADA: 'Acreditada', EN_CURSO: 'En curso', NO_ACREDITADA: 'No acreditada',
+        POR_CURSAR: 'Sin cursar', PENDIENTE: 'Pendiente', POR_CONCILIAR: 'Por conciliar', SIN_REGLA: 'Pendiente de criterio de acreditación',
       };
-      const filas = oficial
-        ? oficial.datos.map((f) => ({ id: f.materia_id, nombre: f.nombre, estado: etiquetas[f.estado] }))
-        : (plan?.materias ?? []).map((f) => {
-            const m = catalogo.get(f.materiaId);
-            return {
-              id: f.materiaId,
-              nombre: m?.nombre,
-              estado: evaluadas.has(m?.clave ?? '') ? 'Evaluación final publicada' : 'Pendiente',
-            };
+      const activas = new Set(h.materias.filter(f=>f.carreraPlanId===carrera.id&&f.estado==='ACTIVA'&&(!f.publicada||f.resultado===null||f.intento>0)).map(f=>f.materia));
+      const filas: {id:number;nombre:string;estado:string;codigoEstado:EstadoMateriaAlumno}[] = oficial
+        ? oficial.datos.map(f=>{
+            const codigoEstado:EstadoMateriaAlumno = f.estado==='NO_CURSADA'?'POR_CURSAR':f.estado==='PENDIENTE'&&activas.has(f.clave)?'EN_CURSO':f.estado;
+            return {id:f.materia_id,nombre:f.nombre,estado:etiquetas[codigoEstado],codigoEstado};
+          })
+        : (plan?.materias??[]).map(f=>{
+            const m=catalogo.get(f.materiaId);
+            return {id:f.materiaId,nombre:m?.nombre??'Materia pendiente de identificar',codigoEstado:'SIN_REGLA' as const,estado:evaluadas.has(m?.clave??'')?'Evaluación final publicada':'Pendiente'};
           });
+      const materiasPlan=filas.map(f=>{
+        const d=distribuidas.get(f.id);
+        return {
+          id:f.id, periodo:d?.periodo??null, nombre:f.nombre, tipo:d?.tipo??null,
+          creditos:d?.creditos??null, codigoEstado:f.codigoEstado,
+          estado:reconocidas.has(f.id)&&!oficial?'Resolución registrada':f.estado,
+          resolucionRegistrada:reconocidas.has(f.id),
+        };
+      });
       resultados.push({
-        carrera: carrera.nombre,
-        version: carrera.versionPlan,
-        acreditadas: oficial?.acreditadas ?? null,
-        materias: filas.map((f) => {
-          const d = distribuidas.get(f.id);
-          return {
-            periodo: d?.periodo ?? null,
-            nombre: f.nombre,
-            tipo: d?.tipo ?? null,
-            creditos: d?.creditos ?? null,
-            estado: reconocidas.has(f.id) && !oficial ? 'Resolución registrada' : f.estado,
-            resolucionRegistrada: reconocidas.has(f.id),
-          };
-        }),
+        id:carrera.id,carrera:carrera.nombre,version:carrera.versionPlan,plantel:carrera.plantel.nombre,nivel:carrera.nivel.nombre,
+        rvoeReferencia:oficial?.regla.no_rvoe??null,
+        acreditadas:oficial?.acreditadas??null,
+        resumen:resumenAvanceAlumno(materiasPlan,!!oficial),materias:materiasPlan,
       });
     }
     return resultados;

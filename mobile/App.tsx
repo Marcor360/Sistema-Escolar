@@ -53,6 +53,7 @@ import CalificacionesScreen from "./src/screens/Calificaciones";
 import EstadoCuentaScreen from "./src/screens/EstadoCuenta";
 import PerfilScreen from "./src/screens/Perfil";
 import DocumentosScreen from "./src/screens/Documentos";
+import { AvancePlan } from "./src/components/AvancePlan";
 import { cargarMarca, esMarcaValida, mismaMarca } from "./src/marca-carga";
 import {
   MARCA_CACHE_KEY,
@@ -66,12 +67,12 @@ const navegacion = createNavigationContainerRef<{
   Materias: { screen: "MisMaterias" | "MisTareas" } | undefined;
   Calificaciones: undefined;
   Pagos: undefined;
-  Perfil: undefined;
+  Perfil: { screen: "MiPerfil" | "MisDocumentos" | "MiCarrera" } | undefined;
   Calendario: { mes?: string; cicloId?: number } | undefined;
   Tramites: { vista?: import("./src/recorrido-alumno").VistaSeguimientoAlumno } | undefined;
 }>();
 const Tab = createBottomTabNavigator();
-const PerfilStack = createNativeStackNavigator<{ MiPerfil: undefined; MisDocumentos: undefined }>();
+const PerfilStack = createNativeStackNavigator<{ MiPerfil: undefined; MisDocumentos: undefined; MiCarrera: undefined }>();
 
 function PerfilConDocumentos() {
   const { colores } = useTemaAlumno();
@@ -81,9 +82,12 @@ function PerfilConDocumentos() {
       headerTintColor: colores.tinta,
     }}>
       <PerfilStack.Screen name="MiPerfil" options={{ title: "Perfil", headerShown: false }}>
-        {({ navigation }) => <PerfilScreen abrirDocumentos={() => navigation.navigate("MisDocumentos")} />}
+        {({ navigation }) => <PerfilScreen abrirDocumentos={() => navigation.navigate("MisDocumentos")} abrirCarrera={() => navigation.navigate("MiCarrera")} />}
       </PerfilStack.Screen>
       <PerfilStack.Screen name="MisDocumentos" component={DocumentosScreen} options={{ title: "Mis documentos" }} />
+      <PerfilStack.Screen name="MiCarrera" options={{ title: "Mi carrera" }}>
+        {({ navigation }) => <AvancePlan abrirDocumentos={() => navigation.navigate("MisDocumentos")} abrirHistorial={() => { if (navegacion.isReady()) navegacion.navigate("Calificaciones"); }} />}
+      </PerfilStack.Screen>
     </PerfilStack.Navigator>
   );
 }
@@ -699,7 +703,9 @@ function AppInterna({ marca, setMarca }: { marca: Marca; setMarca: (marca: Marca
                   >
                     <Tab.Screen name="Inicio" component={InicioScreen} />
                     <Tab.Screen name="Materias" component={MateriasConTareas} />
-                    <Tab.Screen name="Calificaciones" component={CalificacionesScreen} options={{ tabBarLabel: "Notas" }} />
+                    <Tab.Screen name="Calificaciones" options={{ tabBarLabel: "Notas" }}>
+                       {() => <CalificacionesScreen abrirCarrera={() => navegacion.navigate("Perfil", { screen: "MiCarrera" })} />}
+                     </Tab.Screen>
                     <Tab.Screen name="Pagos" component={EstadoCuentaScreen} options={{ title: "Estado de cuenta", tabBarLabel: "Cuenta" }} />
                     <Tab.Screen name="Calendario" component={CalendarioAlumnoScreen} />
                     <Tab.Screen name="Tramites" component={TramitesAlumnoScreen} />

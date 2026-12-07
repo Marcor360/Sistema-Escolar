@@ -1,5 +1,5 @@
 import type { Response } from 'express';
-import { Body, Controller, Get, Param, ParseIntPipe, Post, Query, Res, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Header, Param, ParseIntPipe, Post, Query, Res, UseGuards } from '@nestjs/common';
 import { Roles } from '../common/roles.decorator';
 import { JwtAuthGuard } from '../common/jwt-auth.guard';
 import { RolesGuard } from '../common/roles.guard';
@@ -43,7 +43,7 @@ export class ControlCurricularController {
   ) {
     return this.servicio.registrarResolucion(id, d, u);
   }
-  @Get('mi-avance') @Roles('ALUMNO') avance(@CurrentUser() u: JwtUser) {
+  @Get('mi-avance') @Header('Cache-Control', 'private, no-store') @Roles('ALUMNO') avance(@CurrentUser() u: JwtUser) {
     return this.servicio.avance(u);
   }
   @Get('planteles/:id/exportacion') async exportar(

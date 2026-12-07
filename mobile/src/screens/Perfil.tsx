@@ -46,7 +46,7 @@ interface Perfil {
   };
 }
 
-export default function PerfilScreen({ abrirDocumentos }: { abrirDocumentos?: () => void } = {}) {
+export default function PerfilScreen({ abrirDocumentos, abrirCarrera }: { abrirDocumentos?: () => void; abrirCarrera?: () => void } = {}) {
   const base = useBase();
   const { colores, modo, setModo } = useTemaAlumno();
   const estilos = useEstilosAlumno(crearEstilos);
@@ -331,6 +331,11 @@ export default function PerfilScreen({ abrirDocumentos }: { abrirDocumentos?: ()
               </TouchableOpacity>
             </>
         }
+      </Tarjeta>}
+      {abrirCarrera && <Tarjeta>
+        <Text style={base.tituloTarjeta} accessibilityRole="header">Mi carrera</Text>
+        <Text style={base.secundario}>Consulta tu plan de estudios, avance y créditos.</Text>
+        <TouchableOpacity style={base.botonAccesible} accessibilityRole="button" accessibilityLabel="Consultar mi carrera" onPress={abrirCarrera}><Text>Ver mi carrera</Text></TouchableOpacity>
       </Tarjeta>}
       <Tarjeta>
         <Text style={base.tituloTarjeta} accessibilityRole="header">Mis documentos</Text>
