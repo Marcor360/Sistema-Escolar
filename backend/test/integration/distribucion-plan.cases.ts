@@ -131,10 +131,15 @@ export function registrarDistribucionPlan(ctx: ContextoIntegracion) {
       folio: 'QA-001',
       fecha: '2026-01-01',
       procedencia: 'Institución de prueba',
+      autoridadEmisora:'Autoridad de prueba',referenciaDocumental:'Expediente QA resolución 001',
     };
+    expect((await ctx.api(rutaPlan+'/resoluciones',{method:'POST',token:root,body:{...resolucion,referenciaDocumental:''}})).response.status).toBe(400);
     await post(rutaPlan + '/resoluciones', resolucion);
     const segunda = await post(rutaPlan + '/resoluciones', resolucion);
     expect(segunda.folio).toBe('QA-001');
+    expect((await ctx.api(rutaPlan+'/resoluciones',{method:'POST',token:root,body:{...resolucion,referenciaDocumental:'Otro expediente oficial'}})).response.status).toBe(409);
+    const registradas=await ctx.api(rutaPlan+'/resoluciones',{token});
+    expect(registradas.response.status).toBe(200);expect(registradas.data.datos).toEqual(expect.arrayContaining([expect.objectContaining({folio:'QA-001',estado:'PENDIENTE_CONCILIACION',autoridadEmisora:resolucion.autoridadEmisora})]));
     await post(rutaPlan + '/certificacion', {
       revision: 0,
       evidencia: 'Catálogo institucional de prueba',

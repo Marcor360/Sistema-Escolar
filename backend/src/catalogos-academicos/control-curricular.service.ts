@@ -209,7 +209,7 @@ export class ControlCurricularService {
       const activas = new Set(h.materias.filter(f=>f.carreraPlanId===carrera.id&&f.estado==='ACTIVA'&&(!f.publicada||f.resultado===null||f.intento>0)).map(f=>f.materia));
       const filas: {id:number;nombre:string;estado:string;codigoEstado:EstadoMateriaAlumno}[] = oficial
         ? oficial.datos.map(f=>{
-            const codigoEstado:EstadoMateriaAlumno = f.estado==='NO_CURSADA'?'POR_CURSAR':f.estado==='PENDIENTE'&&activas.has(f.clave)?'EN_CURSO':f.estado;
+            const codigoEstado:EstadoMateriaAlumno = reconocidas.has(f.materia_id)&&f.estado!=='ACREDITADA'?'POR_CONCILIAR':f.estado==='NO_CURSADA'?'POR_CURSAR':f.estado==='PENDIENTE'&&activas.has(f.clave)?'EN_CURSO':f.estado;
             return {id:f.materia_id,nombre:f.nombre,estado:etiquetas[codigoEstado],codigoEstado};
           })
         : (plan?.materias??[]).map(f=>{
