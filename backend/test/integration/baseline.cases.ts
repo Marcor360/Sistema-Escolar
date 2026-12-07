@@ -43,6 +43,23 @@ it('conserva los grupos preexistentes al actualizar el índice histórico', asyn
   });
   },
   8: (ctx) => {
+it('limita la referencia oficial a SUPERADMIN y valida el lote y catálogo', async () => {
+    const { Usuario } = await import('../../src/entities');
+    const token = async (id: number) => ctx.emitirToken((await ctx.dataSource.getRepository(Usuario).findOneByOrFail({ id })).email!);
+    const ruta = '/academico/referencia-iua';
+    expect((await ctx.api(ruta + '/lotes')).response.status).toBe(401);
+    expect((await ctx.api(ruta + '/lotes', { token: await token(ctx.adminId) })).response.status).toBe(403);
+    const root = await token(ctx.superadminId);
+    const lista = await ctx.api(ruta + '/lotes', { token: root });
+    expect(lista.response.status).toBe(200);
+    expect(lista.data).toMatchObject({ datos: expect.any(Array), pagina: 1, porPagina: 10 });
+    expect((await ctx.api(ruta + '/programas', { token: root })).response.status).toBe(400);
+    expect((await ctx.api(ruta + '/desconocido', { token: root })).response.status).toBe(400);
+    const programas = await ctx.api(ruta + '/programas?lote=' + '0'.repeat(64), { token: root });
+    expect(programas.response.status).toBe(200);
+    expect(programas.data).toMatchObject({ datos: [], total: 0 });
+});
+
 it('expone disponibilidad con verificación real de la base', async () => {
     const health = await ctx.api('/health');
     expect(health.response.status).toBe(200);

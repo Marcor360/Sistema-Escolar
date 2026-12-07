@@ -1,6 +1,6 @@
 # Sistema Escolar Multiplataforma · IUA
 
-**Versión candidata: `1.41.0`** · Catálogo oficial de referencia por lote: campus, carreras, RVOE, asignaturas, programas y propuesta de Texcoco, sin activar oferta. CI, UAT y despliegue pendientes.
+**Versión candidata: `1.41.3`** · Integración en main de consulta de referencia académica y publicación de programas con malla curricular. CI, UAT y despliegue pendientes.
 
 Sistema escolar multiplataforma para operación académica, administrativa y financiera. Monorepo TypeScript con una API NestJS como única fuente de reglas de negocio; frontend web React/Vite y aplicación Expo **exclusiva para ALUMNO**. Las funciones de gestión, docentes, finanzas y superadministración solo están en web.
 
