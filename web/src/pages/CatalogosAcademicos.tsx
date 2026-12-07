@@ -43,7 +43,7 @@ function Directorio() {
   }, [tipo, pagina, plantelId, buscar, intento]);
   useEffect(() => { if (termino === buscar) return; const timer = setTimeout(() => setQ((p) => { const n = new URLSearchParams(p); n.set('buscar', termino.trim()); n.delete('pagina'); return n; }, { replace: true }), 300); return () => clearTimeout(timer); }, [termino, buscar, setQ]);
   const cambiar = (campo: string, valor: string) => setQ((p) => { const n = new URLSearchParams(p); n.set(campo, valor); if (campo !== 'pagina') n.delete('pagina'); return n; });
-  if (referencia && auth?.tieneRol("SUPERADMIN")) return <ReferenciaAcademicaIua volver={() => setReferencia(false)} />;
+  if (referencia && auth?.tieneRol('SUPERADMIN')) return <ReferenciaAcademicaIua volver={() => setReferencia(false)} />;
   return <><header className="encabezado"><h1>Catálogos académicos</h1><p>Configuración institucional por plantel; los datos históricos se conservan.</p></header>
     {location.state?.mensaje && <p role="status">{location.state.mensaje}</p>}
     {error && <p role="alert">{error}<button onClick={() => setIntento((n) => n + 1)}>Reintentar</button></p>}

@@ -57,6 +57,7 @@
     "deepmerge": "$deepmerge",
     "follow-redirects": "1.16.2",
     "minimatch@>=9": "11.0.10",
-    "glob@>=9": "14.0.7"
+    "glob@>=9": "14.0.7",
+    "terser": "5.51.3"
   }
 }
