@@ -1,6 +1,13 @@
+import { Type } from 'class-transformer';
 import { ApiProperty } from '@nestjs/swagger';
-import { IsInt, IsString, Matches, MaxLength, Min, MinLength, Equals } from 'class-validator';
+import { ValidateNested, IsOptional, IsArray, ArrayMaxSize, IsInt, IsString, Matches, MaxLength, Min, MinLength, Equals } from 'class-validator';
+class CorrespondenciaMateriaDto {
+  @IsInt() @Min(1) idAsignatura!:number;
+  @IsInt() @Min(1) materiaId!:number;
+}
 export class PublicarIuaDto {
+  @IsOptional() @IsInt() @Min(1) carreraExistenteId?:number;
+  @IsOptional() @IsArray() @ArrayMaxSize(1000) @ValidateNested({each:true}) @Type(()=>CorrespondenciaMateriaDto) correspondencias?:CorrespondenciaMateriaDto[];
   @ApiProperty() @IsString() @Matches(/^[a-f0-9]{64}$/) lote!: string;
   @ApiProperty() @IsInt() @Min(1) idCarrera!: number;
   @ApiProperty() @IsInt() @Min(1) plantelId!: number;

@@ -54,11 +54,27 @@ export class AlumnosService {
     if (query.vista === 'EGRESADOS') qb.andWhere('a.estatus = :egresado', { egresado: 'EGRESADO' });
     if (query.vista === 'REGULARES') qb.andWhere('a.estatus <> :egresado', { egresado: 'EGRESADO' });
 
-    if (maestroPuro && user) {
-      qb.andWhere(
-        'EXISTS (SELECT 1 FROM inscripciones i INNER JOIN grupos g ON g.id = i.grupo_id AND g.activo = :grupoActivo INNER JOIN ciclos_escolares ce ON ce.id = g.ciclo_id AND ce.activo = :grupoActivo INNER JOIN planteles pl ON pl.id = g.plantel_id AND pl.activo = :grupoActivo INNER JOIN grupo_materias gm ON gm.grupo_id = i.grupo_id INNER JOIN docentes d ON d.id = gm.docente_id WHERE i.alumno_id = a.id AND i.estatus = :estatusInscripcion AND d.usuario_id = :docenteUsuarioId)',
-        { grupoActivo: true, estatusInscripcion: 'ACTIVA', docenteUsuarioId: user.sub },
-      );
+    const contexto = [
+      ['g.nivel_id', query.nivelId], ['g.carrera_id', query.carreraId],
+      ['g.periodo_academico_id', query.periodoAcademicoId], ['g.id', query.grupoId],
+    ] as const;
+    if (maestroPuro || contexto.some(([, valor]) => valor !== undefined)) {
+      const condiciones = ['i.alumno_id = a.id'];
+      let relaciones = '';
+      if (maestroPuro && user) {
+        relaciones = ' INNER JOIN ciclos_escolares ce ON ce.id = g.ciclo_id INNER JOIN planteles pl ON pl.id = g.plantel_id INNER JOIN grupo_materias gm ON gm.grupo_id = g.id INNER JOIN docentes d ON d.id = gm.docente_id';
+        condiciones.push('g.activo = :grupoActivo', 'ce.activo = :grupoActivo', 'pl.activo = :grupoActivo', 'i.estatus = :estatusInscripcion', 'd.usuario_id = :docenteUsuarioId');
+        if (query.plantelId) condiciones.push('g.plantel_id = :plantelSolicitado');
+      } else if (planteles !== null) condiciones.push('g.plantel_id IN (:...planteles)');
+      const parametros: Record<string, number> = {};
+      for (const [indice, [campo, valor]] of contexto.entries()) {
+        if (valor === undefined) continue;
+        const clave = 'contexto' + indice;
+        condiciones.push(campo + ' = :' + clave);
+        parametros[clave] = valor;
+      }
+      qb.andWhere('EXISTS (SELECT 1 FROM inscripciones i INNER JOIN grupos g ON g.id = i.grupo_id' + relaciones + ' WHERE ' + condiciones.join(' AND ') + ')',
+        { ...parametros, grupoActivo: true, estatusInscripcion: 'ACTIVA', docenteUsuarioId: user?.sub, plantelSolicitado: query.plantelId });
     }
     if (query.buscar?.trim()) {
       qb.andWhere(condicionBusquedaAlumno('a', 'u'), {

@@ -5,6 +5,7 @@ import { NestFactory } from '@nestjs/core';
 import { NestExpressApplication } from '@nestjs/platform-express';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import helmet from 'helmet';
+import { json } from 'express';
 import { randomUUID } from 'crypto';
 import type { NextFunction, Request, Response } from 'express';
 import { mkdirSync } from 'fs';
@@ -40,6 +41,7 @@ async function bootstrap() {
       : process.env.NODE_ENV === 'production' ? false : 'http://localhost:5173',
   });
 
+  app.use('/api/academico/catalogos/carreras/:id/distribucion', json({ limit: '2mb' }));
   app.setGlobalPrefix('api', { exclude: [{ path: 'uploads/:filename', method: RequestMethod.GET }] });
   app.useGlobalPipes(new ValidationPipe({ whitelist: true, transform: true }));
 

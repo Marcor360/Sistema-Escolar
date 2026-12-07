@@ -65,21 +65,30 @@ export class PublicacionIuaService {
         if (dto.evidencia.trim().length < 8) throw new ConflictException('Indica evidencia de autorización');
         const clave = 'IUA-' + dto.idCarrera;
         const repo = m.getRepository(CarreraPlan);
-        const previo = await repo.findOneBy({plantelId:plantel.id,nivelId:nivel.id,clave,versionPlan:primero.clave_plan});
+        const candidato = dto.carreraExistenteId ? await repo.findOneBy({id:dto.carreraExistenteId,plantelId:plantel.id,nivelId:nivel.id,activo:true}) : null;
+        if(candidato && candidato.versionPlan!==primero.clave_plan)throw new ConflictException('La versión operativa debe corresponder a la versión oficial');
+        if(dto.carreraExistenteId && !candidato)throw new ConflictException('El plan existente debe pertenecer al plantel y al nivel conciliados');
+        const previo = candidato ?? await repo.findOneBy({plantelId:plantel.id,nivelId:nivel.id,clave,versionPlan:primero.clave_plan});
         if (previo) {
-          const publicado = await m.createQueryBuilder().from('sep_iua_publicaciones','p').select('p.carrera_id','id').where('p.carrera_id=:id AND p.lote=:lote',{id:previo.id,lote:dto.lote}).getRawOne();
+          const publicado = await m.createQueryBuilder().from('sep_iua_publicaciones','p').select('p.carrera_id','id').where('p.carrera_id=:id AND p.lote=:lote AND p.id_carrera=:oficial',{id:previo.id,lote:dto.lote,oficial:dto.idCarrera}).getRawOne();
           if (publicado) return { carreraId: previo.id, materias: filas.length, yaPublicado: true };
-          throw new ConflictException('Existe un plan con esa clave: concilia antes de publicar');
+          if (!candidato || await m.createQueryBuilder().from('sep_iua_publicaciones','p').select('p.carrera_id','id').where('p.carrera_id=:id',{id:previo.id}).getRawOne()) throw new ConflictException('El plan ya existe o está vinculado a otra publicación');
         }
-        if (await repo.findOneBy({plantelId:plantel.id,nivelId:nivel.id,nombre:primero.carrera,versionPlan:primero.clave_plan})) throw new ConflictException('Existe una carrera/plan equivalente; concilia sin duplicar');
+        if (!candidato && await repo.findOneBy({plantelId:plantel.id,nivelId:nivel.id,nombre:primero.carrera,versionPlan:primero.clave_plan})) throw new ConflictException('Existe una carrera/plan equivalente; concilia sin duplicar');
         if (primero.carrera.length>120 || filas.some(f=>f.asignatura.length>120 || ('IUA-'+dto.idCarrera+'-'+f.id_asignatura).length>20)) throw new ConflictException('Una descripción o clave excede el límite del catálogo operativo');
         const materias = m.getRepository(Materia);
         const claves = filas.map(f=>'IUA-'+dto.idCarrera+'-'+f.id_asignatura);
-        if (await materias.countBy({clave:In(claves)})) throw new ConflictException('Existen claves internas de materias; concilia antes de publicar');
-        const carrera = await repo.save(repo.create({plantelId:plantel.id,nivelId:nivel.id,clave,nombre:primero.carrera,versionPlan:primero.clave_plan,activo:true}));
-        const nuevas = await materias.save(filas.map((f,i)=>materias.create({clave:claves[i],nombre:f.asignatura,activo:true,creditos:0,tipo:null})),{chunk:100});
+        const pares=dto.correspondencias ?? [];
+        const porAsignatura=new Map(pares.map(p=>[p.idAsignatura,p.materiaId]));
+        const existentes=await materias.findBy({id:In(pares.map(p=>p.materiaId)),activo:true});
+        if(porAsignatura.size!==pares.length || existentes.length!==pares.length || pares.some(p=>!filas.some(f=>f.id_asignatura===p.idAsignatura)))throw new ConflictException('Revisa las correspondencias únicas entre asignaturas oficiales y materias activas');
+        const faltantes=filas.map((fila,i)=>({fila,clave:claves[i]})).filter(({fila})=>!porAsignatura.has(fila.id_asignatura));
+        if(await materias.countBy({clave:In(faltantes.map(f=>f.clave))})) throw new ConflictException('Vincula explícitamente las materias que ya existen');
+        const carrera = candidato ?? await repo.save(repo.create({plantelId:plantel.id,nivelId:nivel.id,clave,nombre:primero.carrera,versionPlan:primero.clave_plan,activo:true}));
+        const nuevas = await materias.save(faltantes.map(({fila,clave})=>materias.create({clave,nombre:fila.asignatura,activo:true,creditos:0,tipo:null})),{chunk:100});
+        nuevas.forEach((materia,i)=>porAsignatura.set(faltantes[i].fila.id_asignatura,materia.id));
         await insertarIua(m,'sep_iua_publicaciones',[{carrera_id:carrera.id,lote:dto.lote,id_institucion:'20401',id_carrera:dto.idCarrera,fila_campus:primero.fila_campus,no_rvoe:primero.no_rvoe,evidencia:dto.evidencia.trim(),usuario_id:user.sub,fecha:new Date()}]);
-        await insertarIua(m,'sep_iua_malla',filas.map((f,j)=>({carrera_id:carrera.id,materia_id:nuevas[j].id,id_asignatura:f.id_asignatura,clave_oficial:f.clave_asignatura})));
+        await insertarIua(m,'sep_iua_malla',filas.map(f=>({carrera_id:carrera.id,materia_id:porAsignatura.get(f.id_asignatura)!,id_asignatura:f.id_asignatura,clave_oficial:f.clave_asignatura})));
         await m.getRepository(BitacoraAcademica).insert({usuarioId:user.sub,plantelId:plantel.id,accion:'IUA_PROGRAMA_PUBLICADO',entidadId:carrera.id,detalle:'lote='+dto.lote+'; carrera='+dto.idCarrera+'; materias='+filas.length,fecha:new Date()});
         return { carreraId:carrera.id, materias:filas.length, yaPublicado:false };
       });

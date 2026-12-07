@@ -114,6 +114,7 @@ export class BoletasService {
       alumno: i.alumno.usuario.nombreCompleto,
       matricula: i.alumno.matricula,
       disponible: v.disponible,
+      rvoe: v.rvoe,
       versionHash: v.hash,
       estado: !v.disponible
         ? 'PENDIENTE_PUBLICACION'
@@ -178,7 +179,7 @@ export class BoletasService {
         );
         if (r.estado === 'ACEPTADA') {
           const marca = await m.getRepository(ConfiguracionMarca).findOneBy({ id: 1 });
-          archivo = await archivarBoleta(i, r, marca);
+          archivo = await archivarBoleta(i, r, marca, v.rvoe);
           await repo.update(r.id, { archivoOficial: archivo.clave });
         }
         return { id: r.id, estado: r.estado };

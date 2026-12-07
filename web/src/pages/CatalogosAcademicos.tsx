@@ -1,3 +1,4 @@
+import { DistribucionPlan } from './DistribucionPlan';
 import { ReferenciaAcademicaIua } from '../components/ReferenciaAcademicaIua';
 import { useAuth } from '../auth/AuthContext';
 import { FormEvent, useCallback, useEffect, useRef, useState } from 'react';
@@ -43,6 +44,8 @@ function Directorio() {
   }, [tipo, pagina, plantelId, buscar, intento]);
   useEffect(() => { if (termino === buscar) return; const timer = setTimeout(() => setQ((p) => { const n = new URLSearchParams(p); n.set('buscar', termino.trim()); n.delete('pagina'); return n; }, { replace: true }), 300); return () => clearTimeout(timer); }, [termino, buscar, setQ]);
   const cambiar = (campo: string, valor: string) => setQ((p) => { const n = new URLSearchParams(p); n.set(campo, valor); if (campo !== 'pagina') n.delete('pagina'); return n; });
+  const distribucion = q.get('distribucion');
+  if (tipo === 'carreras' && distribucion) return <DistribucionPlan key={distribucion} id={distribucion} volver={()=>setQ({tipo})}/>;
   if (referencia && auth?.tieneRol('SUPERADMIN')) return <ReferenciaAcademicaIua volver={() => setReferencia(false)} />;
   return <><header className="encabezado"><h1>Catálogos académicos</h1><p>Configuración institucional por plantel; los datos históricos se conservan.</p></header>
     {location.state?.mensaje && <p role="status">{location.state.mensaje}</p>}
@@ -54,7 +57,7 @@ function Directorio() {
       <label htmlFor="catalogo-plantel">Plantel</label><select id="catalogo-plantel" value={plantelId} onChange={(e) => cambiar('plantel', e.target.value)}><option value="">Todos los permitidos</option>{planteles.map((p) => <option key={p.id} value={p.id}>{p.nombre}</option>)}</select>
       <label htmlFor="catalogo-buscar">Buscar por clave o nombre</label><input id="catalogo-buscar" value={termino} onChange={(e) => setTermino(e.target.value)} />
       {cargando && <p role="status">Cargando catálogo…</p>}
-      <div className="tabla-contenedor"><table className="tabla"><thead><tr><th>Clave</th><th>Nombre / plan</th><th>Estado</th><th>Acción</th></tr></thead><tbody>{resultado.datos.map((r) => <tr key={r.id}><td>{r.clave}</td><td>{r.nombre}{r.versionPlan && ` · ${r.versionPlan}`}</td><td>{r.activo ? 'Activo' : 'Inactivo'}</td><td><button onClick={() => navigate(`/catalogos-academicos/${tipo}/${r.id}`)}>Editar</button></td></tr>)}{!cargando && !resultado.datos.length && <tr><td colSpan={4}>Sin registros. Registra el catálogo aprobado por la institución.</td></tr>}</tbody></table></div>
+      <div className="tabla-contenedor"><table className="tabla"><thead><tr><th>Clave</th><th>Nombre / plan</th><th>Estado</th><th>Acción</th></tr></thead><tbody>{resultado.datos.map((r) => <tr key={r.id}><td>{r.clave}</td><td>{r.nombre}{r.versionPlan && ` · ${r.versionPlan}`}</td><td>{r.activo ? 'Activo' : 'Inactivo'}</td><td><button onClick={() => navigate(`/catalogos-academicos/${tipo}/${r.id}`)}>Editar</button>{tipo === 'carreras' && <button onClick={()=>cambiar('distribucion',String(r.id))}>Distribución curricular</button>}</td></tr>)}{!cargando && !resultado.datos.length && <tr><td colSpan={4}>Sin registros. Registra el catálogo aprobado por la institución.</td></tr>}</tbody></table></div>
       <Paginador total={resultado.total} pagina={pagina} porPagina={10} deshabilitado={cargando} onCambio={(p) => cambiar('pagina', String(p))} />
     </>}
   </>;

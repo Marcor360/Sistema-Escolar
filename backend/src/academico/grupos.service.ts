@@ -1,4 +1,5 @@
 import { exigirMateriaPeriodoIua } from '../catalogos-academicos/regla-iua';
+import { cargarMateriasDelGrupo } from '../catalogos-academicos/materias-del-periodo';
 import { exigirMateriaDePlan } from '../catalogos-academicos/publicacion-iua.service';
 import { preparacionDeGrupos } from './preparacion-grupos';
 import { ParticipacionAsignatura, CupoRecursamiento } from '../entities/participacion-asignatura.entity';
@@ -55,12 +56,12 @@ async listarGrupos(user: JwtUser, query: ListarGruposDto) {
     const [datos, total] = await this.grupos.findAndCount({
       where: {
         tipo: 'REGULAR',
-        ...(maestroPuro ? { id: In(gruposDocente) } : {}),
+        ...(maestroPuro ? { id: In(gruposDocente), ...(query.plantelId && {plantelId:query.plantelId}) } : {}),
         ...(query.nivelId ? { nivelId: query.nivelId } : {}),
         ...(query.carreraId ? { carreraId: query.carreraId } : {}),
         ...(query.periodoAcademicoId ? { periodoAcademicoId: query.periodoAcademicoId } : {}),
         ...(query.buscar ? { nombre: Like(`%${query.buscar}%`) } : {}),
-        ...(query.cicloId ? { cicloId: query.cicloId } : { ciclo: { activo: true }, plantel: { activo: true } }),
+        ...(query.cicloId ? { cicloId: query.cicloId } : query.periodoAcademicoId && query.inactivos && puedeVerInactivos ? {} : { ciclo: { activo: true }, plantel: { activo: true } }),
         ...(planteles === null ? {} : { plantelId: In(planteles) }),
         ...(query.inactivos && puedeVerInactivos ? {} : { activo: true }),
       },
@@ -96,7 +97,9 @@ async crearGrupo(dto: GrupoDto, user: JwtUser) {
         if (!sede?.activo) throw new ConflictException('El plantel no está activo');
         await validarContextoGrupo(manager, dto);
         const repo = manager.getRepository(Grupo);
-        return repo.save(repo.create(dto));
+        const grupo = await repo.save(repo.create(dto));
+        if (dto.periodoAcademicoId) await cargarMateriasDelGrupo(manager,grupo.id,dto.periodoAcademicoId);
+        return grupo;
       });
     } catch (error) {
       if (esConflictoUnico(error)) throw new ConflictException('Ya existe un grupo con ese nombre en el ciclo');

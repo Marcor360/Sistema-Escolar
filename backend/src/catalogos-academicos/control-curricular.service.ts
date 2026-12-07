@@ -1,0 +1,278 @@
+import { avanceIua } from './avance-iua';
+import { exportacionAcademica } from './exportacion-academica';
+import { ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { DataSource, In } from 'typeorm';
+import {
+  Alumno,
+  BitacoraAcademica,
+  CertificacionPlan,
+  CarreraPlan,
+  DistribucionPlan,
+  Grupo,
+  GrupoMateria,
+  Inscripcion,
+  Materia,
+  ResolucionEstudios,
+  RvoeVersion,
+} from '../entities';
+import { ScopeService } from '../planteles/scope.service';
+import { JwtUser } from '../common/current-user.decorator';
+import { RvoeDto, ResolucionDto, CertificacionDto } from './control-curricular.dto';
+import { historialEgreso, materiaCursada } from '../titulacion/historial-egreso';
+import { PaginacionDto } from '../common/paginacion.dto';
+
+@Injectable()
+export class ControlCurricularService {
+  constructor(
+    private readonly ds: DataSource,
+    private readonly scope: ScopeService,
+  ) {}
+  async carrera(id: number, u: JwtUser) {
+    const c = await this.ds.manager.findOneBy(CarreraPlan, { id });
+    if (!c) throw new NotFoundException('Carrera no encontrada');
+    await this.scope.validarGestion(u, c.plantelId);
+    return c;
+  }
+  async versiones(id: number, u: JwtUser) {
+    await this.carrera(id, u);
+    const original = await this.ds
+      .createQueryBuilder()
+      .from('sep_iua_publicaciones', 'p')
+      .select('p.no_rvoe', 'numero')
+      .where('p.carrera_id=:id', { id })
+      .getRawOne<{ numero: string }>();
+    return {
+      original: original?.numero ?? null,
+      versiones: await this.ds.manager.find(RvoeVersion, {
+        where: { carreraId: id },
+        order: { desde: 'DESC' },
+      }),
+    };
+  }
+  async registrarRvoe(id: number, d: RvoeDto, u: JwtUser) {
+    const c = await this.carrera(id, u);
+    return this.ds.transaction(async (m) => {
+      await m.findOneOrFail(CarreraPlan, { where: { id }, lock: { mode: 'pessimistic_write' } });
+      if (await m.existsBy(RvoeVersion, { carreraId: id, desde: d.desde }))
+        throw new ConflictException('Existe una versión en esa fecha');
+      const fila = await m.save(RvoeVersion, {
+        ...d,
+        carreraId: id,
+        usuarioId: u.sub,
+        numero: d.numero.trim(),
+      });
+      await m.insert(BitacoraAcademica, {
+        plantelId: c.plantelId,
+        usuarioId: u.sub,
+        accion: 'RVOE_REGISTRADO',
+        entidadId: fila.id,
+        detalle: d.evidencia,
+        fecha: new Date(),
+      });
+      return fila;
+    });
+  }
+  async certificacion(id: number, u: JwtUser) {
+    await this.carrera(id, u);
+    return { configuracion: await this.ds.manager.findOneBy(CertificacionPlan, { carreraId: id }) };
+  }
+  async guardarCertificacion(id: number, d: CertificacionDto, u: JwtUser) {
+    const c = await this.carrera(id, u);
+    if (u.portal === 'MOVIL') throw new ForbiddenException('Configura desde el portal administrativo');
+    return this.ds.transaction(async (m) => {
+      await m.findOneOrFail(CarreraPlan, { where: { id }, lock: { mode: 'pessimistic_write' } });
+      const previa = await m.findOneBy(CertificacionPlan, { carreraId: id });
+      if ((previa?.revision ?? 0) !== d.revision)
+        throw new ConflictException('La configuración cambió; vuelve a cargarla');
+      const plan = await m.findOneBy(DistribucionPlan, { carreraId: id });
+      const materias = await m.findBy(Materia, { id: In(plan?.materias.map((f) => f.materiaId) ?? []) });
+      const claves = new Set(materias.map((f) => f.clave));
+      const recibidas = new Set(d.asignaturas.map((f) => f.clave));
+      if (
+        recibidas.size !== d.asignaturas.length ||
+        new Set(d.asignaturas.map((f) => f.idAsignatura)).size !== d.asignaturas.length ||
+        d.asignaturas.some((f) => !claves.has(f.clave)) ||
+        plan?.materias
+          .filter((f) => f.tipo === 'OBLIGATORIA')
+          .some((f) => !recibidas.has(materias.find((m) => m.id === f.materiaId)!.clave))
+      )
+        throw new ConflictException(
+          'Revisa las claves del plan, las materias obligatorias y los identificadores oficiales',
+        );
+      const fila = await m.save(CertificacionPlan, {
+        ...previa,
+        ...d,
+        carreraId: id,
+        revision: d.revision + 1,
+      });
+      await m.insert(BitacoraAcademica, {
+        usuarioId: u.sub,
+        plantelId: c.plantelId,
+        accion: 'CERTIFICACION_CONFIGURADA',
+        entidadId: id,
+        detalle: d.evidencia,
+        fecha: new Date(),
+      });
+      return fila;
+    });
+  }
+  async registrarResolucion(id: number, d: ResolucionDto, u: JwtUser) {
+    const c = await this.carrera(id, u);
+    return this.ds.transaction(async (m) => {
+      const a = await m.findOne(Alumno, {
+        where: { id: d.alumnoId },
+        loadEagerRelations: false,
+        lock: { mode: 'pessimistic_write' },
+      });
+      if (!a || a.plantelId !== c.plantelId)
+        throw new ForbiddenException('El expediente debe pertenecer al plantel del plan');
+      const plan = await m.findOneBy(DistribucionPlan, { carreraId: id });
+      if (!plan?.materias.some((f) => f.materiaId === d.materiaId))
+        throw new ConflictException('La materia debe pertenecer a la distribución del plan');
+      const clave = { alumnoId: a.id, carreraId: id, materiaId: d.materiaId, folio: d.folio.trim() };
+      const previa = await m.findOneBy(ResolucionEstudios, clave);
+      if (previa) {
+        if (previa.fecha === d.fecha && previa.tipo === d.tipo && previa.procedencia === d.procedencia.trim())
+          return previa;
+        throw new ConflictException('El folio ya identifica otra resolución');
+      }
+      const fila = await m.save(ResolucionEstudios, {
+        ...d,
+        ...clave,
+        procedencia: d.procedencia.trim(),
+        usuarioId: u.sub,
+      });
+      await m.insert(BitacoraAcademica, {
+        plantelId: c.plantelId,
+        usuarioId: u.sub,
+        accion: 'RESOLUCION_ESTUDIOS',
+        entidadId: fila.id,
+        detalle: d.tipo + ' ' + fila.folio,
+        fecha: new Date(),
+      });
+      return fila;
+    });
+  }
+  async avance(u: JwtUser) {
+    const alumno = await this.ds.manager.findOneBy(Alumno, { usuarioId: u.sub });
+    if (!alumno) throw new NotFoundException('Expediente no disponible');
+    const [h, inscripciones, resoluciones] = await Promise.all([
+      historialEgreso(this.ds.manager, alumno.id),
+      this.ds.manager.findBy(Inscripcion, { alumnoId: alumno.id }),
+      this.ds.manager.findBy(ResolucionEstudios, { alumnoId: alumno.id }),
+    ]);
+    const ids = [
+      ...new Set(
+        [...inscripciones.map((i) => i.grupo.carreraId), ...resoluciones.map((r) => r.carreraId)].filter(
+          (id): id is number => id !== null,
+        ),
+      ),
+    ];
+    const planes = await this.ds.manager.find(DistribucionPlan, {
+      where: { carreraId: In(ids) },
+      relations: { carrera: true },
+    });
+    const materias = await this.ds.manager.findBy(Materia, {
+      id: In([...new Set(planes.flatMap((p) => p.materias.map((f) => f.materiaId)))]),
+    });
+    const catalogo = new Map(materias.map((f) => [f.id, f]));
+    const carreras = await this.ds.manager.findBy(CarreraPlan, { id: In(ids) });
+    const resultados = [];
+    for (const carrera of carreras) {
+      const plan = planes.find((p) => p.carreraId === carrera.id);
+      const oficial = await avanceIua(this.ds.manager, alumno.id, carrera.id, h);
+      if (!oficial && !plan) continue;
+      const distribuidas = new Map(plan?.materias.map((f) => [f.materiaId, f]));
+      const evaluadas = new Set(
+        h.materias
+          .filter(
+            (f) => f.carreraPlanId === carrera.id && materiaCursada(f) && f.publicada && f.resultado !== null,
+          )
+          .map((f) => f.materia),
+      );
+      const reconocidas = new Set(
+        resoluciones.filter((r) => r.carreraId === carrera.id).map((r) => r.materiaId),
+      );
+      const etiquetas = {
+        ACREDITADA: 'Acreditada',
+        NO_ACREDITADA: 'No acreditada',
+        PENDIENTE: 'Pendiente',
+        NO_CURSADA: 'Sin cursar',
+        POR_CONCILIAR: 'Por conciliar',
+      };
+      const filas = oficial
+        ? oficial.datos.map((f) => ({ id: f.materia_id, nombre: f.nombre, estado: etiquetas[f.estado] }))
+        : (plan?.materias ?? []).map((f) => {
+            const m = catalogo.get(f.materiaId);
+            return {
+              id: f.materiaId,
+              nombre: m?.nombre,
+              estado: evaluadas.has(m?.clave ?? '') ? 'Evaluación final publicada' : 'Pendiente',
+            };
+          });
+      resultados.push({
+        carrera: carrera.nombre,
+        version: carrera.versionPlan,
+        acreditadas: oficial?.acreditadas ?? null,
+        materias: filas.map((f) => {
+          const d = distribuidas.get(f.id);
+          return {
+            periodo: d?.periodo ?? null,
+            nombre: f.nombre,
+            tipo: d?.tipo ?? null,
+            creditos: d?.creditos ?? null,
+            estado: reconocidas.has(f.id) && !oficial ? 'Resolución registrada' : f.estado,
+            resolucionRegistrada: reconocidas.has(f.id),
+          };
+        }),
+      });
+    }
+    return resultados;
+  }
+  async exportar(plantelId: number, u: JwtUser) {
+    await this.scope.validarGestion(u, plantelId);
+    return this.ds.transaction('REPEATABLE READ', (m) => exportacionAcademica(m, plantelId));
+  }
+  async resumen(plantelId: number, u: JwtUser) {
+    await this.scope.validarGestion(u, plantelId);
+    const m = this.ds.manager;
+    const carreras = await m.findBy(CarreraPlan, { plantelId, activo: true });
+    const [planes, grupos, clasesSinDocente, resoluciones] = await Promise.all([
+      m.countBy(DistribucionPlan, { carreraId: In(carreras.map((c) => c.id)) }),
+      m.countBy(Grupo, { plantelId, activo: true }),
+      m
+        .getRepository(GrupoMateria)
+        .createQueryBuilder('gm')
+        .innerJoin('gm.grupo', 'g')
+        .where('g.plantel_id=:plantelId AND g.activo=:activo AND gm.docente_id IS NULL', {
+          plantelId,
+          activo: true,
+        })
+        .getCount(),
+      m.countBy(ResolucionEstudios, { carrera: { plantelId } }),
+    ]);
+    return {
+      planes: carreras.length,
+      conDistribucion: planes,
+      gruposActivos: grupos,
+      clasesSinDocente,
+      resoluciones,
+    };
+  }
+  async auditoria(q: PaginacionDto) {
+    const [datos, total] = await this.ds.manager.findAndCount(BitacoraAcademica, {
+      where: {
+        accion: In([
+          'IUA_LOTE_IMPORTADO',
+          'IUA_LOTE_VERIFICADO',
+          'IUA_CONTEXTO_CONCILIADO',
+          'IUA_PROGRAMA_PUBLICADO',
+        ]),
+      },
+      order: { id: 'DESC' },
+      skip: (q.pagina - 1) * q.porPagina,
+      take: q.porPagina,
+    });
+    return { datos, total, pagina: q.pagina, porPagina: q.porPagina };
+  }
+}

@@ -1,0 +1,170 @@
+import { curpFicticia } from './identidad-ficticia';
+import { Workbook } from 'exceljs';
+import { expect, it } from '@jest/globals';
+import { GrupoMateria, Inscripcion, MateriaContexto, Usuario } from '../../src/entities';
+import { ContextoIntegracion } from './contexto';
+
+export function registrarDistribucionPlan(ctx: ContextoIntegracion) {
+  it('distribución curricular: reutiliza el periodo, conserva su revisión y filtra inscripciones por plantel', async () => {
+    const token = await ctx.emitirToken(
+      (await ctx.dataSource.manager.findOneByOrFail(Usuario, { id: ctx.adminId })).email,
+    );
+    const root = await ctx.emitirToken(
+      (await ctx.dataSource.manager.findOneByOrFail(Usuario, { id: ctx.superadminId })).email,
+    );
+    const post = async (ruta: string, body: unknown) => {
+      const respuesta = await ctx.api(ruta, { method: 'POST', body, token: root });
+      expect(respuesta.response.status).toBe(201);
+      return respuesta.data;
+    };
+    const plantelId = ctx.plantelId;
+    const nivel = await post('/academico/catalogos/niveles', {
+      plantelId,
+      clave: 'N' + ctx.sufijo,
+      nombre: 'Nivel curricular',
+    });
+    const carrera = await post('/academico/catalogos/carreras', {
+      plantelId,
+      nivelId: nivel.id,
+      clave: 'C' + ctx.sufijo,
+      nombre: 'Carrera curricular',
+      versionPlan: 'v1',
+    });
+    const materia = await post('/academico/materias', {
+      clave: 'A' + ctx.sufijo,
+      nombre: 'Asignatura A',
+      creditos: 4,
+    });
+    const optativa = await post('/academico/materias', {
+      clave: 'B' + ctx.sufijo,
+      nombre: 'Asignatura B',
+      creditos: 2,
+    });
+    const ruta = '/academico/catalogos/carreras/' + carrera.id + '/distribucion';
+    const obligatoria = {
+      materiaId: materia.id,
+      periodo: 1,
+      tipo: 'OBLIGATORIA',
+      creditos: 4,
+      horas: 40,
+      requisitos: [],
+    };
+    const plan = {
+      revision: 0,
+      modalidad: 'Mixta',
+      duracion: 2,
+      periodicidad: 'SEMESTRAL',
+      fuente: 'Programa de prueba',
+      materias: [obligatoria, { ...obligatoria, materiaId: optativa.id, tipo: 'OPTATIVA' }],
+    };
+    const guardar = (p: typeof plan) => ctx.api(ruta, { method: 'PATCH', token, body: p });
+    expect((await guardar(plan)).response.status).toBe(200);
+    expect((await guardar(plan)).response.status).toBe(409);
+    const ciclo = await post('/academico/ciclos', {
+      clave: 'DP' + ctx.sufijo,
+      nombre: 'Ciclo curricular',
+      fechaInicio: '2061-01-01',
+      fechaFin: '2061-12-31',
+    });
+    const periodo = await post('/academico/catalogos/periodos', {
+      plantelId,
+      carreraId: carrera.id,
+      cicloId: ciclo.id,
+      clave: 'S1',
+      nombre: 'Primero',
+      tipo: 'SEMESTRAL',
+      numero: 1,
+    });
+    expect(await ctx.dataSource.manager.countBy(MateriaContexto, { periodoAcademicoId: periodo.id })).toBe(2);
+    expect(
+      (await guardar({ ...plan, revision: 1, materias: [{ ...obligatoria, periodo: 2 }] })).response.status,
+    ).toBe(200);
+    const previstas = await ctx.api('/academico/catalogos/periodos/' + periodo.id + '/materias-previstas', {
+      token,
+    });
+    expect(previstas.data.map((m: { id: number }) => m.id)).toEqual([materia.id]);
+    const grupo = await post('/academico/grupos', {
+      plantelId,
+      cicloId: ciclo.id,
+      nivelId: nivel.id,
+      carreraId: carrera.id,
+      periodoAcademicoId: periodo.id,
+      nombre: 'G' + ctx.sufijo,
+    });
+    expect(await ctx.dataSource.manager.countBy(GrupoMateria, { grupoId: grupo.id })).toBe(1);
+    expect(
+      await ctx.dataSource.manager.findOneBy(GrupoMateria, { grupoId: grupo.id, materiaId: materia.id }),
+    ).toBeTruthy();
+    const correo = 'curriculo'+ctx.sufijo+'@example.invalid';
+    const alumno = await post('/alumnos', {
+      plantelId, email:correo, matricula:'DP'+ctx.sufijo, curp:curpFicticia(), nombre:'Alumno', apellidoPaterno:'Curricular',
+    });
+    await ctx.dataSource.manager.save(Inscripcion, {
+      alumnoId: alumno.id,
+      grupoId: grupo.id,
+      estatus: 'ACTIVA',
+    });
+    const filtro =
+      '/alumnos?plantelId=' +
+      plantelId +
+      '&grupoId=' +
+      grupo.id +
+      '&periodoAcademicoId=' +
+      periodo.id +
+      '&nivelId=' +
+      nivel.id;
+    expect((await ctx.api(filtro + '&carreraId=' + carrera.id, { token })).data.total).toBe(1);
+    expect((await ctx.api(filtro + '&carreraId=' + (carrera.id + 1), { token })).data.total).toBe(0);
+    expect(
+      (await ctx.api('/alumnos?plantelId=' + ctx.otroPlantelId + '&grupoId=' + grupo.id, { token })).response
+        .status,
+    ).toBe(403);
+    const control = '/academico/control-curricular';
+    const rutaPlan = control + '/planes/' + carrera.id;
+    const rvoe = { numero: 'RVOE-QA', desde: '2060-01-01', evidencia: 'Acuerdo sintético de prueba' };
+    await post(rutaPlan + '/rvoe', rvoe);
+    expect((await ctx.api(rutaPlan + '/rvoe', { token })).data.versiones[0].numero).toBe('RVOE-QA');
+    const resolucion = {
+      alumnoId: alumno.id,
+      materiaId: materia.id,
+      tipo: 'EQUIVALENCIA',
+      folio: 'QA-001',
+      fecha: '2026-01-01',
+      procedencia: 'Institución de prueba',
+    };
+    await post(rutaPlan + '/resoluciones', resolucion);
+    const segunda = await post(rutaPlan + '/resoluciones', resolucion);
+    expect(segunda.folio).toBe('QA-001');
+    await post(rutaPlan + '/certificacion', {
+      revision: 0,
+      evidencia: 'Catálogo institucional de prueba',
+      decimalesPromedio: 2,
+      asignaturas: [{ clave: materia.clave, idAsignatura: '100', idTipoAsignatura: '1', creditos: '4' }],
+    });
+    const alumnoToken = await ctx.emitirToken(correo);
+    expect((await ctx.api(control + '/mi-avance', { token: alumnoToken })).data).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          version: 'v1',
+          materias: expect.arrayContaining([expect.objectContaining({ estado: 'Resolución registrada' })]),
+        }),
+      ]),
+    );
+    expect(
+      (await ctx.api(control + '/planteles/' + plantelId + '/resumen', { token })).data.resoluciones,
+    ).toBeGreaterThan(0);
+    expect(
+      (await ctx.api(control + '/planteles/' + ctx.otroPlantelId + '/exportacion', { token })).response
+        .status,
+    ).toBe(403);
+    const descarga = await fetch(ctx.baseUrl + control + '/planteles/' + plantelId + '/exportacion', {
+      headers: { Authorization: 'Bearer ' + token },
+    });
+    expect(descarga.status).toBe(200);
+    const libro = new Workbook();
+    await libro.xlsx.load(Buffer.from(await descarga.arrayBuffer()) as never);
+    expect(libro.getWorksheet('Planes')?.getColumn(1).values).toContain(carrera.id);
+    expect(libro.getWorksheet('RVOE')?.getColumn(2).values).toContain(rvoe.numero);
+    expect(libro.getWorksheet('Resoluciones')?.getColumn(5).values).toContain(resolucion.folio);
+  });
+}

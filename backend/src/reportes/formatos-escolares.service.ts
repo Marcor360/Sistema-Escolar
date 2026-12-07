@@ -1,3 +1,5 @@
+import { DistribucionPeriodo, Materia } from '../entities';
+import { rvoeDeGrupo } from '../catalogos-academicos/rvoe-vigente';
 import { versionAcademicaBoleta } from '../boletas/version-boleta';
 import { BoletaRespuesta } from '../entities/boleta-respuesta.entity';
 import { basename, join } from 'path';
@@ -89,13 +91,20 @@ export class FormatosEscolaresService {
       this.ds.getRepository(PeriodoCalificacion).find({ where: { grupoMateria: { grupoId: grupo.id } } }),
       this.marca.obtener(),
     ]);
+    const distribucion = grupo.periodoAcademicoId ? await this.ds.manager.findOneBy(DistribucionPeriodo,{periodoAcademicoId:grupo.periodoAcademicoId}) : null;
+    const curriculo = new Map(distribucion?.materias.map(f=>[f.materiaId,f]));
+    const requisitos = [...new Set(distribucion?.materias.flatMap(f=>f.requisitos))];
+    const previas = requisitos.length ? await this.ds.manager.findBy(Materia,{id:In(requisitos)}) : [];
+    const claves = new Map(previas.map(m=>[m.id,m.clave]));
     const filas = clases.map(gm => {
+      const asignatura=curriculo.get(gm.materiaId);
       const registros = notas.filter(n => n.grupoMateriaId === gm.id);
-      return { clave: gm.materia.clave, asignatura: gm.materia.nombre, creditos: Number(gm.materia.creditos),
-        seriacion: '', ciclo: grupo.ciclo.clave, promedioFinal: resultadoEvaluacion(registros, gm),
+      return { clave: gm.materia.clave, asignatura: gm.materia.nombre, creditos: asignatura?.creditos ?? Number(gm.materia.creditos),
+        seriacion: asignatura?.requisitos.map(id=>claves.get(id)).join(', ') ?? '', ciclo: grupo.ciclo.clave, promedioFinal: resultadoEvaluacion(registros, gm),
         observaciones: (registros.find(n=>n.parcial === 0) ?? registros.find(n=>n.parcial === (esRegimenNuevo(gm) ? 4 : 3)))?.observaciones ?? '' };
     });
-    const version = versionAcademicaBoleta(inscripcion.id, clases, notas).hash;
+    const rvoe=await rvoeDeGrupo(this.ds.manager,grupo);
+    const version = versionAcademicaBoleta(inscripcion.id, clases, notas,rvoe).hash;
     const comentarios = await this.ds.getRepository(BoletaRespuesta).find({where:{inscripcionId:inscripcion.id,versionHash:version,estado:'COMENTARIO'},order:{id:'DESC'}});
     for (let index=0;index<filas.length;index++) {
       const comentario=comentarios.find(c=>c.grupoMateriaId===clases[index].id);
@@ -106,7 +115,7 @@ export class FormatosEscolaresService {
     const media = filas.reduce((s,f)=>s + Number(f.promedioFinal),0) / filas.length;
     const promedioGeneral = disponible ? (clases.some(esRegimenNuevo) ? media : Math.round(media * 10) / 10) : null;
     const ocultar = user.roles.includes('ALUMNO') && !disponible;
-    return { institucion: marca.nombreInstitucion, alumno: alumno.usuario.nombreCompleto, matricula: alumno.matricula,
+    return { rvoe, institucion: marca.nombreInstitucion, alumno: alumno.usuario.nombreCompleto, matricula: alumno.matricula,
       alumnoId, inscripcionId: inscripcion.id, plantel: grupo.plantel.nombre, plan: grupo.carrera?.nombre ?? '',
       periodo: grupo.periodoAcademico?.nombre ?? grupo.grado ?? '', ciclo: grupo.ciclo.clave, grupo: grupo.nombre,
       disponible, estado: disponible ? 'DISPONIBLE' : 'PENDIENTE', escala: clases.every(c=>esRegimenNuevo(c)) ? '0–10' : clases.every(c=>!esRegimenNuevo(c)) ? '0–100 (histórica)' : 'Según régimen de cada asignatura',
@@ -137,7 +146,7 @@ export class FormatosEscolaresService {
     doc.fontSize(12).text('BOLETA INFORMATIVA DE CALIFICACIONES FINALES',{ align:'center' });
     doc.y=Math.max(doc.y,100);doc.x=36;
     doc.moveDown().font('Escolar').fontSize(10);
-    for (const linea of [`PLANTEL: ${datos.plantel}`,`PLAN DE ESTUDIOS: ${datos.plan}`,`NOMBRE DEL ALUMNO: ${datos.alumno}`,`MATRÍCULA: ${datos.matricula}`,`CUATRIMESTRE/PERIODO: ${datos.periodo} · CICLO ESCOLAR: ${datos.ciclo}`,`GRUPO: ${datos.grupo} · ESCALA: ${datos.escala}`, ...(datos.disponible ? [] : ['BORRADOR — CAPTURA O CIERRE PENDIENTE'])]) doc.text(linea);
+    for (const linea of [`PLANTEL: ${datos.plantel}`,`PLAN DE ESTUDIOS: ${datos.plan}`, ...(datos.rvoe ? ['RVOE: '+datos.rvoe] : []),`NOMBRE DEL ALUMNO: ${datos.alumno}`,`MATRÍCULA: ${datos.matricula}`,`CUATRIMESTRE/PERIODO: ${datos.periodo} · CICLO ESCOLAR: ${datos.ciclo}`,`GRUPO: ${datos.grupo} · ESCALA: ${datos.escala}`, ...(datos.disponible ? [] : ['BORRADOR — CAPTURA O CIERRE PENDIENTE'])]) doc.text(linea);
     doc.moveDown();
     const widths = [24,43,170,48,43,62,55,95], headers=['N°','Clave','Asignatura','Créditos','Seriación','Ciclo escolar','Prom. final','Observaciones'];
     // 540 puntos disponibles en carta; la tabla no se recorta al imprimir.

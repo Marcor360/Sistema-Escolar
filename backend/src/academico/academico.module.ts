@@ -1,4 +1,7 @@
 import { AvanceIuaController } from '../catalogos-academicos/avance-iua.controller';
+import { ControlCurricularController } from '../catalogos-academicos/control-curricular.controller';
+import { ControlCurricularService } from '../catalogos-academicos/control-curricular.service';
+import { DistribucionService } from '../catalogos-academicos/distribucion.service';
 import { InstitucionalIuaController } from '../importaciones/institucional-iua.controller';
 import { InstitucionalIuaService } from '../importaciones/institucional-iua.service';
 import { PublicacionIuaService } from '../catalogos-academicos/publicacion-iua.service';
@@ -44,8 +47,8 @@ import { PlantelesModule } from '../planteles/planteles.module';
     DocentesModule,
     PlantelesModule,
   ],
-  providers: [InstitucionalIuaService, PublicacionIuaService, ReferenciaIuaService, CicloFichaService, MateriaContextosService, AgrupacionRegularService, ProgramasEspecialesService, CatalogosAcademicosService, AcademicoService, CiclosService, PromocionService, MateriasService, GruposService, InscripcionesService],
-  controllers: [AvanceIuaController, InstitucionalIuaController, PublicacionIuaController, ReferenciaIuaController, MateriaContextosController, ProgramasEspecialesController, CatalogosAcademicosController, AcademicoController],
+  providers: [ControlCurricularService, DistribucionService, InstitucionalIuaService, PublicacionIuaService, ReferenciaIuaService, CicloFichaService, MateriaContextosService, AgrupacionRegularService, ProgramasEspecialesService, CatalogosAcademicosService, AcademicoService, CiclosService, PromocionService, MateriasService, GruposService, InscripcionesService],
+  controllers: [AvanceIuaController, ControlCurricularController, InstitucionalIuaController, PublicacionIuaController, ReferenciaIuaController, MateriaContextosController, ProgramasEspecialesController, CatalogosAcademicosController, AcademicoController],
   exports: [AcademicoService, AgrupacionRegularService],
 })
 export class AcademicoModule {}

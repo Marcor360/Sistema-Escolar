@@ -1,3 +1,5 @@
+import { DistribucionService } from './distribucion.service';
+import { DistribucionDto } from './distribucion.dto';
 import { Body, Controller, Get, Param, ParseIntPipe, Patch, Post, Query, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { JwtAuthGuard } from '../common/jwt-auth.guard';
@@ -9,7 +11,13 @@ import { CrearNivelDto, CrearCarreraDto, CrearPeriodoDto, EditarCatalogoDto, Edi
 @ApiTags('catalogos-academicos') @ApiBearerAuth() @UseGuards(JwtAuthGuard, RolesGuard) @Roles('ADMINISTRATIVO')
 @Controller('academico/catalogos')
 export class CatalogosAcademicosController {
-  constructor(private readonly service: CatalogosAcademicosService) {}
+  constructor(private readonly service: CatalogosAcademicosService, private readonly distribucion: DistribucionService) {}
+  @Get('carreras/:id/distribucion')
+  plan(@Param('id', ParseIntPipe) id: number, @CurrentUser() u: JwtUser) { return this.distribucion.obtener(id,u); }
+  @Patch('carreras/:id/distribucion')
+  guardarPlan(@Param('id', ParseIntPipe) id: number, @Body() dto: DistribucionDto, @CurrentUser() u: JwtUser) { return this.distribucion.guardar(id,dto,u); }
+  @Get('periodos/:id/materias-previstas')
+  previstas(@Param('id', ParseIntPipe) id:number, @CurrentUser() u:JwtUser) { return this.distribucion.previstas(id,u); }
   @Get('niveles') @Roles('ADMINISTRATIVO', 'FINANZAS', 'MAESTRO')
   listarniveles(@Query() q: ListarCatalogosDto, @CurrentUser() u: JwtUser) { return this.service.listar('niveles', q, u); }
   @Get('niveles/:id') @Roles('ADMINISTRATIVO', 'FINANZAS', 'MAESTRO')

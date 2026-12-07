@@ -1,0 +1,64 @@
+import type { Response } from 'express';
+import { Body, Controller, Get, Param, ParseIntPipe, Post, Query, Res, UseGuards } from '@nestjs/common';
+import { Roles } from '../common/roles.decorator';
+import { JwtAuthGuard } from '../common/jwt-auth.guard';
+import { RolesGuard } from '../common/roles.guard';
+import { CurrentUser, JwtUser } from '../common/current-user.decorator';
+import { PaginacionDto } from '../common/paginacion.dto';
+import { ControlCurricularService } from './control-curricular.service';
+import { ResolucionDto, RvoeDto, CertificacionDto } from './control-curricular.dto';
+
+@Controller('academico/control-curricular')
+@UseGuards(JwtAuthGuard, RolesGuard)
+@Roles('ADMINISTRATIVO')
+export class ControlCurricularController {
+  constructor(private readonly servicio: ControlCurricularService) {}
+  @Get('planes/:id/rvoe') versiones(@Param('id', ParseIntPipe) id: number, @CurrentUser() u: JwtUser) {
+    return this.servicio.versiones(id, u);
+  }
+  @Post('planes/:id/rvoe') registrarRvoe(
+    @Param('id', ParseIntPipe) id: number,
+    @Body() d: RvoeDto,
+    @CurrentUser() u: JwtUser,
+  ) {
+    return this.servicio.registrarRvoe(id, d, u);
+  }
+  @Get('planes/:id/certificacion') certificacion(
+    @Param('id', ParseIntPipe) id: number,
+    @CurrentUser() u: JwtUser,
+  ) {
+    return this.servicio.certificacion(id, u);
+  }
+  @Post('planes/:id/certificacion') guardarCertificacion(
+    @Param('id', ParseIntPipe) id: number,
+    @Body() d: CertificacionDto,
+    @CurrentUser() u: JwtUser,
+  ) {
+    return this.servicio.guardarCertificacion(id, d, u);
+  }
+  @Post('planes/:id/resoluciones') resolucion(
+    @Param('id', ParseIntPipe) id: number,
+    @Body() d: ResolucionDto,
+    @CurrentUser() u: JwtUser,
+  ) {
+    return this.servicio.registrarResolucion(id, d, u);
+  }
+  @Get('mi-avance') @Roles('ALUMNO') avance(@CurrentUser() u: JwtUser) {
+    return this.servicio.avance(u);
+  }
+  @Get('planteles/:id/exportacion') async exportar(
+    @Param('id', ParseIntPipe) id: number,
+    @CurrentUser() u: JwtUser,
+    @Res() res: Response,
+  ) {
+    const archivo = await this.servicio.exportar(id, u);
+    res.setHeader('Cache-Control', 'no-store');
+    res.attachment('academico-plantel-' + id + '.xlsx').send(archivo);
+  }
+  @Get('planteles/:id/resumen') resumen(@Param('id', ParseIntPipe) id: number, @CurrentUser() u: JwtUser) {
+    return this.servicio.resumen(id, u);
+  }
+  @Get('auditoria') @Roles('SUPERADMIN') auditoria(@Query() q: PaginacionDto) {
+    return this.servicio.auditoria(q);
+  }
+}
