@@ -60,7 +60,7 @@ export class ReferenciaIuaService {
       const campos = config.buscar.map(c => 'r.' + c);
       if (tipo === CatalogoIua.PROGRAMAS) campos.push('a.descripcion','a.clave_asignatura','c.descripcion','cp.descripcion');
       if (tipo === CatalogoIua.PROPUESTAS) campos.push('c.descripcion','cp.descripcion');
-      qb.andWhere('(' + campos.map(c => "LOWER(" + c + ") LIKE :termino ESCAPE '!'").join(' OR ') + ')', { termino });
+      qb.andWhere('(' + campos.map(c => 'LOWER(' + c + ') LIKE :termino ESCAPE \'!\'').join(' OR ') + ')', { termino });
     }
     for (const c of config.orden) qb.addOrderBy('r.' + c, 'ASC');
     return this.paginar(qb, q);
