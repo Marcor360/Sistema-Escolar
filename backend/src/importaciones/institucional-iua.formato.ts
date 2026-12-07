@@ -34,7 +34,7 @@ const llave=(f:FilaIua,cols:string[])=>JSON.stringify(cols.map(c=>f[c]));
 function convertir(v:ExcelJS.CellValue,c:Campo):Valor {
   if(v===null||v===undefined||v==='') {if(c.opcional)return null;throw new Error('es obligatorio');}
   if(c.tipo==='texto') {
-    if(typeof v!=='string'||!v.trim()||v.length>(c.max??4000)||/[\x00-\x08\x0B\x0C\x0E-\x1F]/.test(v))throw new Error('debe ser texto válido; conserva ceros iniciales');
+    if(typeof v!=='string'||!v.trim()||v.length>(c.max??4000)||Array.from(v).some(c=>{const n=c.charCodeAt(0);return n<32&&n!==9&&n!==10&&n!==13;}))throw new Error('debe ser texto válido; conserva ceros iniciales');
     return v;
   }
   if(c.tipo==='fecha') {
