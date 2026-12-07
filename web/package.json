@@ -1,6 +1,6 @@
 {
   "name": "escolar-web",
-  "version": "1.42.3",
+  "version": "1.42.4",
   "private": true,
   "type": "module",
   "scripts": {

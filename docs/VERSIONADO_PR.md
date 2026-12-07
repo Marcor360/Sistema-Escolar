@@ -10,6 +10,10 @@ Cada entrega deberá actualizar **backend, web y mobile** en sus `package.json`,
 
 En título/cuerpo del PR, especificar versión, propósito, archivos/módulos, validaciones ejecutadas, impacto de base de datos, migraciones, riesgos, alcance por rol y limitaciones de despliegue. Un merge no cambia IIS, el Windows Server ni una app móvil instalada.
 
+## Preparar la versión coordinada
+
+Desde la raíz, ejecutar `node scripts/sync-release-version.cjs 1.42.4 "Descripción de la entrega."` con una versión superior a la actual. El comando actualiza los diez archivos exigidos sin instalar dependencias ni publicar; reinicia la aceptación de la candidata y conserva confirmaciones históricas. Revisar `git diff` y ejecutar CI antes de integrar. Android `versionCode` e iOS `buildNumber` identifican compilaciones distribuidas, no PR. Verificar el último código utilizado en la tienda; EAS producción conserva su incremento automático y el APK local exige código explícito.
+
 ## Controles
 
 `scripts/check-project-consistency.cjs` comprueba que todas las versiones del monorepo coincidan. Adicionalmente `scripts/check-pr-version.cjs` compara la versión candidata con la de la rama base en CI; exige **mayor versión semántica sin sufijos**. El backend de GitHub Actions descarga historial (`fetch-depth: 0`) para disponer de `origin/<rama-base>`. El comparador dispone de pruebas `scripts/check-pr-version.test.cjs`.

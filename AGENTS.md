@@ -11,6 +11,10 @@ La zona horaria está documentada en `docs/ARQUITECTURA.md`; las sesiones usan a
 
 La identidad visual se configura en `configuracion_marca` y los clientes la consumen de `GET /api/configuracion/marca`.
 
+## Versionado coordinado
+
+- Cada PR incrementa una versión compartida mediante `node scripts/sync-release-version.cjs X.Y.Z "Alcance de la entrega"`; revisar cambios y ejecutar CI. No editar versiones individuales ni reutilizar códigos de compilación de tiendas.
+
 ## Skills locales y auditorías
 
 - Para explorar módulos usar `$iua-arquitectura-contexto`; para seguridad, UX, recorridos y revisión previa al PR usar las skills de `.agents/skills/` descritas en `docs/AGENTES_Y_SKILLS.md`.
