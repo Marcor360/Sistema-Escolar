@@ -1,3 +1,4 @@
+import { insertarIua } from '../catalogos-academicos/escritura-iua';
 import { BadRequestException, ConflictException, Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { createHash, createHmac, timingSafeEqual } from 'crypto';
@@ -22,8 +23,8 @@ export class InstitucionalIuaService{
       return await this.ds.transaction(async m=>{
         const existe=await m.createQueryBuilder().from('sep_iua_v2_lotes','l').select('l.lote','lote').where('l.lote=:lote',{lote}).getRawOne();
         if(!existe){
-          await m.createQueryBuilder().insert().into('sep_iua_v2_lotes').values({lote,archivo:nombre.replace(/^.*[\\/]/,'').slice(0,255),fecha_carga:new Date()}).execute();
-          for(const t of tablas)for(let i=0;i<datos[t].length;i+=100)await m.createQueryBuilder().insert().into('sep_iua_v2_'+t).values(datos[t].slice(i,i+100).map(f=>({...f,lote}))).execute();
+          await insertarIua(m,'sep_iua_v2_lotes',[{lote,archivo:nombre.replace(/^.*[\\/]/,'').slice(0,255),fecha_carga:new Date()}]);
+          for(const t of tablas)await insertarIua(m,`sep_iua_v2_${t}`,datos[t].map(f=>({...f,lote})));
         }
         for(const t of tablas){
           const conteo=await m.createQueryBuilder().from('sep_iua_v2_'+t,'r').select('COUNT(*)','total').where('r.lote=:lote',{lote}).getRawOne<{total:string|number}>();

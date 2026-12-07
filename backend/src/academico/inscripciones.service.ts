@@ -1,3 +1,4 @@
+import { exigirGrupoCurricularIua } from '../catalogos-academicos/regla-iua';
 import { ParticipacionAsignatura } from '../entities/participacion-asignatura.entity';
 import { limiteRegulares } from '../recursamientos/acceso-recursamiento';
 import { BitacoraAcademica } from '../entities/bitacora-academica.entity';
@@ -48,6 +49,7 @@ async inscribirAlumno(grupoId: number, alumnoId: number, user: JwtUser, correcci
         }
         const duplicada = await inscripciones.findOne({ where: { grupoId, alumnoId } });
         if (!duplicada || duplicada.estatus !== 'BAJA') throw new ConflictException('Las altas ordinarias requieren Apertura de cartera; usa Reinscribir alumno para cambiar de periodo. Esta ruta solo reactiva una inscripción previa en baja del mismo grupo');
+        await exigirGrupoCurricularIua(manager,grupo);
         if (!correccion?.motivo?.trim() || correccion.motivo.trim().length<10 || !correccion.documentoRef?.trim() || correccion.documentoRef.trim().length<5) throw new ConflictException('La reactivación exige motivo detallado y referencia documental; no genera cargos retroactivos');
         if (duplicada) {
           duplicada.estatus = 'ACTIVA';

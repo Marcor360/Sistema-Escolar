@@ -1,6 +1,6 @@
 {
-  "version": "1.41.5",
-  "alcance": "Candidata 1.41.5. Conciliación explícita por identificadores y publicación administrativa de programas IUA.",
+  "version": "1.41.6",
+  "alcance": "Candidata 1.41.6. Integración curricular de planes publicados, inscripción, evaluación por RVOE y avance académico.",
   "escenarios": [
     {
       "id": "UAT-01",

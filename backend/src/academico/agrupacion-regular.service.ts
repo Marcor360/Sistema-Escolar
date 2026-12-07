@@ -1,3 +1,4 @@
+import { exigirGrupoCurricularIua } from '../catalogos-academicos/regla-iua';
 import { limiteRegulares } from '../recursamientos/acceso-recursamiento';
 import { ConflictException, ForbiddenException, Injectable } from '@nestjs/common';
 import { randomUUID } from 'crypto';
@@ -39,7 +40,9 @@ export class AgrupacionRegularService {
     if (d.grupoId && !compatibles.some(g => g.id === d.grupoId)) throw new ConflictException('El grupo seleccionado no es regular compatible');
     const solicitud = await solicitudes.save(solicitudes.create({ ...(previa ? { id: previa.id } : {}), ...contexto, alumnoId: d.alumnoId, grupoId: null, estado: 'PENDIENTE' }));
     const asignadas: number[] = [];
+    const validados=new Set<number>();
     const asignar = async (s: SolicitudGrupoRegular, g: Grupo) => {
+      if(!validados.has(g.id)){await exigirGrupoCurricularIua(m,g);validados.add(g.id);}
       const otra = await inscripciones.findOne({ where: { alumnoId: s.alumnoId, estatus: 'ACTIVA', grupo: { cicloId: s.cicloId, tipo: 'REGULAR' } } });
       if (otra && otra.grupoId !== g.id) throw new ConflictException('La inscripción regular cambió; no se trasladan alumnos automáticamente');
       const anterior = await inscripciones.findOneBy({ alumnoId: s.alumnoId, grupoId: g.id });
@@ -92,7 +95,7 @@ export class AgrupacionRegularService {
     const grupos=await m.getRepository(Grupo).find({where:{...contexto,tipo:'REGULAR',activo:true},order:{id:'ASC'},lock:{mode:'pessimistic_write'}});
     grupos.sort((a,b)=>Number(prioritarios.includes(b.id))-Number(prioritarios.includes(a.id))||a.id-b.id);
     const asignadas:number[]=[];
-    for(const g of grupos){let total=await inscripciones.countBy({grupoId:g.id,estatus:'ACTIVA'});const limite=Math.min(50,await limiteRegulares(m,g.id));
+    for(const g of grupos){if(pendientes.length)await exigirGrupoCurricularIua(m,g);let total=await inscripciones.countBy({grupoId:g.id,estatus:'ACTIVA'});const limite=Math.min(50,await limiteRegulares(m,g.id));
       for(let i=0;i<pendientes.length&&total<limite;){const s=pendientes[i];
         if(s.alumno.estatus!=='ACTIVO'||!s.alumno.usuario.activo||s.alumno.plantelId!==s.plantelId){i++;continue;}
         const otra=await inscripciones.findOne({where:{alumnoId:s.alumnoId,estatus:'ACTIVA',grupo:{cicloId:s.cicloId,tipo:'REGULAR'}}});

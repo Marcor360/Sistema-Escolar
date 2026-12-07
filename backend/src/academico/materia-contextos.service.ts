@@ -1,7 +1,8 @@
+import { reglaIua } from '../catalogos-academicos/regla-iua';
 import { exigirMateriaDePlan } from '../catalogos-academicos/publicacion-iua.service';
 import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { DataSource } from 'typeorm';
-import { BitacoraAcademica, Materia, MateriaContexto, PeriodoAcademico } from '../entities';
+import { BitacoraAcademica, GrupoMateria, Materia, MateriaContexto, PeriodoAcademico } from '../entities';
 import { ScopeService } from '../planteles/scope.service';
 import { JwtUser } from '../common/current-user.decorator';
 import { PaginacionDto } from '../common/paginacion.dto';
@@ -43,6 +44,7 @@ export class MateriaContextosService {
       const vinculo = await repo.findOne({ where: { id, materiaId }, relations: { periodoAcademico: true }, lock: { mode: 'pessimistic_write' } });
       if (!vinculo) throw new NotFoundException('Vínculo no encontrado');
       await this.scope.validarGestion(user, vinculo.periodoAcademico.plantelId);
+      if(vinculo.activo&&await reglaIua(m,vinculo.periodoAcademico.carreraId)&&await m.getRepository(GrupoMateria).existsBy({materiaId,grupo:{periodoAcademicoId:vinculo.periodoAcademicoId,activo:true}}))throw new ConflictException('La materia está asignada a un grupo activo de este periodo; conserva el vínculo curricular');
       await repo.update(id, { activo: false });
       if (vinculo.activo) await m.getRepository(BitacoraAcademica).insert({ usuarioId: user.sub, plantelId: vinculo.periodoAcademico.plantelId, accion: 'MATERIA_CONTEXTO_RETIRADO', entidadId: id, detalle: `materia=${materiaId}; periodo=${vinculo.periodoAcademicoId}`, fecha: new Date() });
       return { ok: true };
