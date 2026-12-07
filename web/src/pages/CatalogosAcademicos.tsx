@@ -1,3 +1,5 @@
+import { ReferenciaAcademicaIua } from '../components/ReferenciaAcademicaIua';
+import { useAuth } from '../auth/AuthContext';
 import { FormEvent, useCallback, useEffect, useRef, useState } from 'react';
 import { useBeforeUnload, useBlocker, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { api, mensajeDeError } from '../api/client';
@@ -21,6 +23,8 @@ export default function CatalogosAcademicosPage() {
   return <Directorio />;
 }
 function Directorio() {
+  const auth = useAuth();
+  const [referencia, setReferencia] = useState(false);
   const location = useLocation();
   const navigate = useNavigate(); const [q, setQ] = useSearchParams();
   const tipo = tipos.includes(q.get('tipo') as Tipo) ? q.get('tipo') as Tipo : null;
@@ -39,9 +43,11 @@ function Directorio() {
   }, [tipo, pagina, plantelId, buscar, intento]);
   useEffect(() => { if (termino === buscar) return; const timer = setTimeout(() => setQ((p) => { const n = new URLSearchParams(p); n.set('buscar', termino.trim()); n.delete('pagina'); return n; }, { replace: true }), 300); return () => clearTimeout(timer); }, [termino, buscar, setQ]);
   const cambiar = (campo: string, valor: string) => setQ((p) => { const n = new URLSearchParams(p); n.set(campo, valor); if (campo !== 'pagina') n.delete('pagina'); return n; });
+  if (referencia && auth?.tieneRol("SUPERADMIN")) return <ReferenciaAcademicaIua volver={() => setReferencia(false)} />;
   return <><header className="encabezado"><h1>Catálogos académicos</h1><p>Configuración institucional por plantel; los datos históricos se conservan.</p></header>
     {location.state?.mensaje && <p role="status">{location.state.mensaje}</p>}
     {error && <p role="alert">{error}<button onClick={() => setIntento((n) => n + 1)}>Reintentar</button></p>}
+    {!tipo && auth?.tieneRol('SUPERADMIN') && <button className="boton secundario" onClick={() => setReferencia(true)}>Referencia académica oficial</button>}
     {!tipo ? <PanelAccionesModulo titulo="Selecciona un catálogo" acciones={tipos.map((t) => ({ titulo: etiquetas[t], detalle: explicaciones[t], ejecutar: () => cambiar('tipo', t) }))} /> : <>
       <button onClick={() => setQ({})}>Volver a catálogos</button><h2>{etiquetas[tipo]}</h2><p className="texto-ayuda">{explicaciones[tipo]}</p>
       <button className="boton" onClick={() => navigate(`/catalogos-academicos/${tipo}/nuevo`)}>Registrar</button>

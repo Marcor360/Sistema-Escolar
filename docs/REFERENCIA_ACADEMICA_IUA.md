@@ -15,3 +15,7 @@ Fuente: 20401_ProgramaEstudios_v02_IUA_Actualizado.xlsx. Incluye 3 campus, 22 ca
 ## Aceptación pendiente
 
 Aplicar en MySQL 8.4 y SQL Server 2022 aislados, verificar las once tablas, claves compuestas, referencias, escala de RVOE y rechazo de propuestas activas; comprobar que los catálogos y expedientes anteriores permanecen intactos. No se ha ejecutado CI ni UAT al abrir este PR. Si hubo una carga manual previa, conciliar el esquema con el historial antes de migrar; no adoptar ni borrar tablas automáticamente.
+
+## Consulta administrativa (1.41.1)
+
+Catálogos académicos → Referencia académica oficial. Solo SUPERADMIN puede consultar lotes y catálogos. La API pagina y permite búsquedas parametrizadas; programas muestran sus asignaturas, carreras y campus, y las propuestas muestran su destino sin alterar su estado pendiente. La API no permite edición, importación, publicación ni firma. No se habilita acceso de otros roles hasta implementar vínculos explícitos y filtros de plantel. Las pruebas de integración y web agregadas se deben ejecutar en CI; no se acredita ejecución en este PR.
