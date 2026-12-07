@@ -1,6 +1,6 @@
 {
-  "version": "1.41.0",
-  "alcance": "Candidata 1.41.0. Catálogo oficial de referencia por lote: campus, carreras, RVOE, asignaturas, programas y propuesta de Texcoco, sin activar oferta.",
+  "version": "1.41.1",
+  "alcance": "Candidata 1.41.1. Consulta paginada de referencia académica IUA y revisión web exclusiva de SUPERADMIN.",
   "puertas": [
     {
       "id": "ci_ultimo_sha",
