@@ -1,3 +1,4 @@
+import { exigirMateriaPeriodoIua } from '../catalogos-academicos/regla-iua';
 import { exigirMateriaDePlan } from '../catalogos-academicos/publicacion-iua.service';
 import { preparacionDeGrupos } from './preparacion-grupos';
 import { ParticipacionAsignatura, CupoRecursamiento } from '../entities/participacion-asignatura.entity';
@@ -210,7 +211,6 @@ async asignarMateria(grupoId: number, dto: AsignarMateriaDto, user: JwtUser) {
     exigirGrupoConfigurable(grupo);
     const materia = await this.materias.findOne({ where: { id: dto.materiaId, activo: true } });
     if (!materia) throw new ConflictException('La materia no está activa');
-    await exigirMateriaDePlan(this.dataSource.manager, grupo.carreraId, dto.materiaId);
     const duplicado = await this.grupoMaterias.findOne({
       where: { grupoId, materiaId: dto.materiaId },
     });
@@ -232,6 +232,10 @@ async asignarMateria(grupoId: number, dto: AsignarMateriaDto, user: JwtUser) {
           if (!actual || actual.estatus !== 'ACTIVO' || !actual.usuario.activo) throw new ConflictException('El docente no está activo');
           if (!await manager.getRepository(UsuarioPlantel).findOneBy({ usuarioId: actual.usuarioId, plantelId: grupo.plantelId, activo: true })) throw new ConflictException('El docente ya no está asignado al plantel');
         }
+        const actualGrupo=await manager.getRepository(Grupo).findOne({where:{id:grupoId},loadEagerRelations:false,lock:{mode:'pessimistic_write'}});
+        if(!actualGrupo?.activo||actualGrupo.carreraId!==grupo.carreraId||actualGrupo.periodoAcademicoId!==grupo.periodoAcademicoId||actualGrupo.plantelId!==grupo.plantelId||actualGrupo.cicloId!==grupo.cicloId||actualGrupo.tipo!==grupo.tipo)throw new ConflictException('El contexto del grupo cambió; vuelve a consultar');
+        await exigirMateriaDePlan(manager,actualGrupo.carreraId,dto.materiaId);
+        await exigirMateriaPeriodoIua(manager,actualGrupo,dto.materiaId);
         const repositorio = manager.getRepository(GrupoMateria);
         return repositorio.save(repositorio.create({ grupoId, materiaId: dto.materiaId, docenteId: dto.docenteId ?? null }));
       });

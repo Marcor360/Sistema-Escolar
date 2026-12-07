@@ -6,7 +6,7 @@ import { JwtUser } from '../common/current-user.decorator';
 import { esConflictoUnico, esConflictoTransaccional } from '../academico/conflictos';
 import { PublicarIuaDto } from './publicacion-iua.dto';
 
-type Programa = { id_asignatura: number; clave_asignatura: string; asignatura: string; carrera: string; id_nivel: string; clave_carrera: string | null; clave_plan: string; clave_campus: string | null; fila_campus: number | null; campus: string | null; nivel: string; no_rvoe: string };
+type Programa = { calif_maxima:number;  id_asignatura: number; clave_asignatura: string; asignatura: string; carrera: string; id_nivel: string; clave_carrera: string | null; clave_plan: string; clave_campus: string | null; fila_campus: number | null; campus: string | null; nivel: string; no_rvoe: string };
 
 export async function exigirMateriaDePlan(m: EntityManager, carreraId: number | null | undefined, materiaId: number) {
   if (!carreraId) return;
@@ -49,7 +49,7 @@ export class PublicacionIuaService {
           .innerJoin('sep_iua_v2_rvoe','r','r.lote=p.lote AND r.no_rvoe=p.no_rvoe AND r.fecha_rvoe=p.fecha_rvoe')
           .innerJoin('sep_iua_v2_catalogos','n',"n.lote=p.lote AND n.tipo='NIVEL' AND n.id_oficial=c.id_nivel")
           .leftJoin('sep_iua_v2_campus','cp','cp.lote=p.lote AND cp.id_institucion=p.id_institucion AND cp.clave_campus=p.clave_campus')
-          .select(['p.id_asignatura AS id_asignatura','a.clave_asignatura AS clave_asignatura','a.descripcion AS asignatura','c.descripcion AS carrera','c.id_nivel AS id_nivel','c.clave_carrera AS clave_carrera','p.clave_plan AS clave_plan','p.clave_campus AS clave_campus','cp.fila_origen AS fila_campus','cp.descripcion AS campus','n.descripcion AS nivel','p.no_rvoe AS no_rvoe'])
+          .select(['p.id_asignatura AS id_asignatura','a.clave_asignatura AS clave_asignatura','a.descripcion AS asignatura','c.descripcion AS carrera','c.id_nivel AS id_nivel','c.clave_carrera AS clave_carrera','p.clave_plan AS clave_plan','p.clave_campus AS clave_campus','cp.fila_origen AS fila_campus','cp.descripcion AS campus','n.descripcion AS nivel','p.no_rvoe AS no_rvoe','r.calif_maxima AS calif_maxima'])
           .where('p.lote=:lote AND p.id_institucion=:institucion AND p.id_carrera=:id',{lote:dto.lote,institucion:'20401',id:dto.idCarrera})
           .orderBy('p.id_asignatura','ASC').limit(1001).getRawMany<Programa>();
         const total = await m.createQueryBuilder().from('sep_iua_v2_programas','p').select('COUNT(*)','total').where('p.lote=:lote AND p.id_institucion=:institucion AND p.id_carrera=:id',{lote:dto.lote,institucion:'20401',id:dto.idCarrera}).getRawOne<{total:number|string}>();
@@ -60,6 +60,7 @@ export class PublicacionIuaService {
           .innerJoin('sep_iua_nivel_vinculos','n','n.lote=c.lote AND n.fila_campus=c.fila_campus AND n.id_institucion=c.id_institucion')
           .select('n.nivel_id','nivelId').where('c.lote=:lote AND c.fila_campus=:fila AND c.id_institucion=:institucion AND c.plantel_id=:plantel AND n.id_nivel=:idNivel AND n.nivel_id=:nivel',{lote:dto.lote,fila:primero.fila_campus,institucion:'20401',plantel:plantel.id,idNivel:primero.id_nivel,nivel:nivel.id}).getRawOne();
         if(!vinculo)throw new ConflictException('Concilia primero los identificadores del campus y nivel oficiales');
+        if(Number(primero.calif_maxima)!==10)throw new ConflictException('El régimen de cuatro parciales vigente requiere escala máxima oficial de 10; revisa el plan antes de publicar');
         if (dto.evidencia.trim().length < 8) throw new ConflictException('Indica evidencia de autorización');
         const clave = 'IUA-' + dto.idCarrera;
         const repo = m.getRepository(CarreraPlan);

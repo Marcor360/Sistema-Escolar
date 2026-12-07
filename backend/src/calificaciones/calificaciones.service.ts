@@ -1,3 +1,4 @@
+import { reglaIua, validarNotaFinalIua } from '../catalogos-academicos/regla-iua';
 import { createHash } from 'crypto';
 import { esMaestroRestringido, exigirConsultaAcademica } from '../common/politica-acceso';
 import { CicloEscolar } from '../entities/ciclo-escolar.entity';
@@ -89,6 +90,7 @@ export class CalificacionesService {
       if ((esRegimenNuevo(grupoMateria) && dto.escalaMaxima !== 10) || (dto.escalaMaxima !== undefined && dto.escalaMaxima !== escala)) throw new ConflictException(`Actualiza el cliente o la plantilla: esta clase captura en escala 0 a ${escala}`);
       const factor = dto.parcial === 0 && esRegimenNuevo(grupoMateria) ? 1e8 : 1e6;
       if (dto.items.some(i => !Number.isFinite(i.calificacion) || i.calificacion < 0 || i.calificacion > escala || Math.abs(i.calificacion * factor - Math.round(i.calificacion * factor)) > 1e-6)) throw new BadRequestException(`La nota debe estar entre 0 y ${escala}, con hasta ${factor === 1e8 ? 'ocho' : 'seis'} decimales`);
+      if(dto.parcial===0){const regla=await reglaIua(manager,grupoMateria.grupo.carreraId);for(const item of dto.items)validarNotaFinalIua(regla,grupoMateria,item.calificacion);}
       const periodo = await manager.getRepository(PeriodoCalificacion).findOne({
         where: { grupoMateriaId: gm.id, parcial: dto.parcial },
       });

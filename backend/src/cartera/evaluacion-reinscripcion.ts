@@ -1,3 +1,5 @@
+import { acreditaIua, reglaIua } from '../catalogos-academicos/regla-iua';
+import { escalaDe } from '../common/regimen-evaluacion';
 import { createHash } from 'crypto';
 import { EntityManager, In } from 'typeorm';
 import { GrupoMateria, Calificacion, PeriodoCalificacion, ParticipacionAsignatura, Inscripcion } from '../entities';
@@ -27,12 +29,13 @@ export async function evaluarOrigenReinscripcion(m: EntityManager, origen: Inscr
   const periodos = ids.length
     ? await m.getRepository(PeriodoCalificacion).find({ where: { grupoMateriaId: In(ids) }, order: { id: 'ASC' } })
     : [];
+  const regla=await reglaIua(m,origen.grupo.carreraId);
   const pendientes: MateriaPendiente[] = [];
   for (const c of clases) {
     const propias = notas.filter((n) => n.grupoMateriaId === c.id),
       calificacion = resultadoEvaluacion(propias, c),
       publicada = boletaPublicable([c], propias, periodos);
-    if (calificacion === null || !publicada || calificacion < (esRegimenNuevo(c) ? 6 : 60))
+    if (calificacion === null || !publicada || (regla ? !acreditaIua(regla,calificacion,escalaDe(c)) : calificacion < (esRegimenNuevo(c) ? 6 : 60)))
       pendientes.push({ grupoMateriaId: c.id, materia: c.materia.nombre, calificacion, publicada });
   }
   const recursamientos = await m.getRepository(ParticipacionAsignatura).find({
@@ -58,6 +61,7 @@ export async function evaluarOrigenReinscripcion(m: EntityManager, origen: Inscr
     sinMaterias: !clases.length,
     academicoHash: hash({
       recursamientos: recursamientos.map((r) => [r.id, r.grupoMateriaId, r.intento]),
+      ...(regla?{reglaIua:regla}:{}),
       origen: origen.id,
       grupo: origen.grupoId,
       clases: clases.map((c) => [c.id, c.regimenEvaluacion]),
