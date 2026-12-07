@@ -6,6 +6,7 @@ import { RolesGuard } from '../common/roles.guard';
 import { Roles } from '../common/roles.decorator';
 import { CurrentUser, JwtUser } from '../common/current-user.decorator';
 import { PaginacionDto } from '../common/paginacion.dto';
+import { ListarMateriasDto } from '../academico/listar-materias.dto';
 import { ScopeService } from '../planteles/scope.service';
 import { Alumno, CarreraPlan, Inscripcion } from '../entities';
 import { avanceIua } from './avance-iua';
@@ -19,11 +20,15 @@ export class AvanceIuaController{
     await this.scope.validarGestion(u,a.plantelId);return a;
   }
   @Get(':id/planes') @Header('Cache-Control','private, no-store') @ApiOperation({summary:'Listar planes publicados presentes en el historial autorizado del alumno'})
-  async planes(@Param('id',ParseIntPipe) id:number,@Query() q:PaginacionDto,@CurrentUser() u:JwtUser){
+  async planes(@Param('id',ParseIntPipe) id:number,@Query() q:ListarMateriasDto,@CurrentUser() u:JwtUser){
     await this.alumno(id,u);const ids=await this.scope.resolverFiltro(u);
     const qb=this.ds.getRepository(CarreraPlan).createQueryBuilder('c').innerJoin('sep_iua_publicaciones','pub','pub.carrera_id=c.id')
       .where('EXISTS (SELECT 1 FROM inscripciones i INNER JOIN grupos g ON g.id=i.grupo_id WHERE i.alumno_id=:id AND g.carrera_id=c.id AND g.plantel_id=c.plantel_id)',{id});
     if(ids!==null)qb.andWhere('c.plantel_id IN (:...ids)',{ids});
+    if(q.buscar?.trim()){
+      const buscar='%'+q.buscar.trim().toLowerCase().replace(/[!%_[]/g,c=>'!'+c)+'%';
+      qb.andWhere('(LOWER(c.nombre) LIKE :buscar ESCAPE \'!\' OR LOWER(c.clave) LIKE :buscar ESCAPE \'!\')',{buscar});
+    }
     const [datos,total]=await qb.orderBy('c.id','ASC').skip((q.pagina-1)*q.porPagina).take(q.porPagina).getManyAndCount();
     return {datos:datos.map(c=>({id:c.id,nombre:c.nombre,version:c.versionPlan})),total,pagina:q.pagina,porPagina:q.porPagina};
   }
