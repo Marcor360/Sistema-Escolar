@@ -36,6 +36,26 @@ export class ReferenciaIuaService {
     return this.paginar(qb, q);
   }
 
+  async ofertas(q:ReferenciaIuaQueryDto) {
+    if(!q.lote)throw new BadRequestException('Selecciona un lote');
+    const qb=this.ds.createQueryBuilder().from<Fila>('sep_iua_v2_carreras','c')
+      .innerJoin('sep_iua_v2_programas','p','p.lote=c.lote AND p.id_institucion=c.id_institucion AND p.id_carrera=c.id_carrera')
+      .innerJoin('sep_iua_v2_catalogos','n','n.lote=c.lote AND n.tipo=:tipo AND n.id_oficial=c.id_nivel',{tipo:'NIVEL'})
+      .leftJoin('sep_iua_v2_campus','cp','cp.lote=p.lote AND cp.id_institucion=p.id_institucion AND cp.clave_campus=p.clave_campus')
+      .leftJoin('sep_iua_campus_vinculos','vc','vc.lote=cp.lote AND vc.fila_campus=cp.fila_origen AND vc.id_institucion=cp.id_institucion')
+      .leftJoin('sep_iua_nivel_vinculos','vn','vn.lote=vc.lote AND vn.fila_campus=vc.fila_campus AND vn.id_institucion=vc.id_institucion AND vn.id_nivel=c.id_nivel')
+      .leftJoin('sep_iua_publicaciones','pub','pub.lote=c.lote AND pub.id_institucion=c.id_institucion AND pub.id_carrera=c.id_carrera')
+      .where('c.lote=:lote AND c.id_institucion=:institucion',{lote:q.lote,institucion:'20401'});
+    if(q.idCarrera)qb.andWhere('c.id_carrera=:idCarrera',{idCarrera:q.idCarrera});
+    if(q.buscar?.trim())qb.andWhere('LOWER(c.descripcion) LIKE :buscar ESCAPE \'!\'',{buscar:'%'+q.buscar.trim().toLowerCase().replace(/[!%_]/g,c=>'!'+c)+'%'});
+    const total=await qb.clone().select('COUNT(DISTINCT c.id_carrera)','total').getRawOne<{total:string|number}>();
+    const campos=['c.id_carrera','c.descripcion','c.clave_carrera','c.id_nivel','n.descripcion','cp.fila_origen','cp.descripcion','p.clave_campus','p.no_rvoe','p.clave_plan','vc.plantel_id','vn.nivel_id','pub.carrera_id'];
+    const alias=['id_carrera','carrera','clave_carrera','id_nivel','nivel','fila_campus','campus','clave_campus','no_rvoe','clave_plan','plantel_id','nivel_id','carrera_id'];
+    qb.select(campos.map((c,i)=>c+' AS '+alias[i])).addSelect('COUNT(*)','materias');
+    campos.forEach(c=>qb.addGroupBy(c));
+    const datos=await qb.orderBy('c.id_carrera','ASC').offset((q.pagina-1)*q.porPagina).limit(q.porPagina).getRawMany<Fila>();
+    return {datos,total:Number(total?.total??0),pagina:q.pagina,porPagina:q.porPagina};
+  }
   listar(tipo: CatalogoIua, q: ReferenciaIuaQueryDto) {
     const config = catalogos[tipo];
     if (!config || !q.lote) throw new BadRequestException('Selecciona un lote de referencia');
