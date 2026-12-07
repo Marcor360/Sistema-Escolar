@@ -1,3 +1,4 @@
+import { AvanceIuaController } from '../catalogos-academicos/avance-iua.controller';
 import { InstitucionalIuaController } from '../importaciones/institucional-iua.controller';
 import { InstitucionalIuaService } from '../importaciones/institucional-iua.service';
 import { PublicacionIuaService } from '../catalogos-academicos/publicacion-iua.service';
@@ -44,7 +45,7 @@ import { PlantelesModule } from '../planteles/planteles.module';
     PlantelesModule,
   ],
   providers: [InstitucionalIuaService, PublicacionIuaService, ReferenciaIuaService, CicloFichaService, MateriaContextosService, AgrupacionRegularService, ProgramasEspecialesService, CatalogosAcademicosService, AcademicoService, CiclosService, PromocionService, MateriasService, GruposService, InscripcionesService],
-  controllers: [InstitucionalIuaController, PublicacionIuaController, ReferenciaIuaController, MateriaContextosController, ProgramasEspecialesController, CatalogosAcademicosController, AcademicoController],
+  controllers: [AvanceIuaController, InstitucionalIuaController, PublicacionIuaController, ReferenciaIuaController, MateriaContextosController, ProgramasEspecialesController, CatalogosAcademicosController, AcademicoController],
   exports: [AcademicoService, AgrupacionRegularService],
 })
 export class AcademicoModule {}

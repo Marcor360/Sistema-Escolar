@@ -1,3 +1,4 @@
+import { exigirGrupoCurricularIua } from '../catalogos-academicos/regla-iua';
 import { evaluarOrigenReinscripcion, MateriaPendiente } from './evaluacion-reinscripcion';
 import { cotizarCuotasReinscripcion, Cuota } from './cuotas-reinscripcion';
 import { resumenCarteraAlumno } from './resumen-cartera';
@@ -606,6 +607,7 @@ export class ReinscripcionPeriodoService {
       tipo: 'REGULAR',
       activo: true,
     });
+    await exigirGrupoCurricularIua(m,grupo);
     for (const r of validas) await this.asignar(m, r, grupo, u);
     const asignadas = await this.agrupacion.completarCompatibles(m, d, u, [grupo.id]);
     await materializarAperturas(m, asignadas, u);
@@ -655,6 +657,7 @@ export class ReinscripcionPeriodoService {
         throw new ConflictException(
           'El grupo seleccionado ya no tiene cupo manual (máximo 50 y reservas por recursamiento)',
         );
+      await exigirGrupoCurricularIua(m,g);
       await this.asignar(m, actual, g, u);
       return;
     }
@@ -674,7 +677,9 @@ export class ReinscripcionPeriodoService {
         });
       }
     }
+    const validados=new Set<number>();
     const llenar = async (g: Grupo, limite: number) => {
+      if(validas.length&&!validados.has(g.id)){await exigirGrupoCurricularIua(m,g);validados.add(g.id);}
       let total = await m.getRepository(Inscripcion).countBy({ grupoId: g.id, estatus: 'ACTIVA' });
       for (let i = 0; i < validas.length && total < limite;) {
         const r = validas[i];
@@ -705,6 +710,7 @@ export class ReinscripcionPeriodoService {
           cupoManual: null,
         }),
       );
+      await exigirGrupoCurricularIua(m,g);
       for (let n = 0; n < cantidad; n++) await this.asignar(m, validas.shift()!, g, u);
     }
     if (validas.length < 5)

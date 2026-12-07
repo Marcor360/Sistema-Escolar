@@ -1,3 +1,4 @@
+import { avanceIua, validarPerfilIua } from '../catalogos-academicos/avance-iua';
 import {
   BadRequestException,
   ConflictException,
@@ -276,6 +277,8 @@ export class DocumentosEgresoService {
         if (!d.carreraPlanId || !h.materias.some((f) => f.carreraPlanId === d.carreraPlanId))
           throw new ConflictException('El plan no figura en el historial');
         const perfil = perfilSep(e.alumno.plantelId, d.carreraPlanId, actor.sub);
+        const avance=await avanceIua(m,e.alumnoId,d.carreraPlanId,h);
+        if(avance){if(!avance.completo)throw new ConflictException('El plan oficial tiene asignaturas no acreditadas, pendientes o sin conciliar');validarPerfilIua(avance.regla,avance.datos,perfil);}
         const firmante = await m.findOneBy(TitulacionFirmante, {
           id: perfil.firmanteId,
           plantelId: e.alumno.plantelId,

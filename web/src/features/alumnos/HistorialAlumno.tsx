@@ -1,3 +1,4 @@
+import { AvanceCurricularIua } from './AvanceCurricularIua';
 import { ConservacionAlumno } from './ConservacionAlumno';
 import { useState } from 'react';
 import { BoletaEscolar } from '../../components/BoletaEscolar';
@@ -55,6 +56,7 @@ export function HistorialAlumno({
           )}
         </div>
       )}
+      <AvanceCurricularIua key={historial.alumno.id} alumnoId={historial.alumno.id} />
       <ConservacionAlumno
         key={historial.alumno.id}
         alumnoId={historial.alumno.id}
