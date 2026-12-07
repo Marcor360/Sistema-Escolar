@@ -1,67 +1,111 @@
-import { useState } from 'react';
-import { View, TouchableOpacity } from 'react-native';
+import { useCallback, useRef, useState } from 'react';
+import { ActivityIndicator, ScrollView, TouchableOpacity, View } from 'react-native';
+import { useFocusEffect } from '@react-navigation/native';
 import { api, mensajeDeError } from '../api/client';
+import { crearControlLectura } from '../api/lectura-vigente';
+import { useSesion } from '../sesion';
+import { useTemaAlumno } from '../tema-alumno';
 import { Text } from './Texto';
-import { useBase } from '../screens/comunes';
+import { Paginador } from './Paginador';
+import { BannerAlumno, ErrorCarga, useBase, Vacio } from '../screens/comunes';
+import { useDisenoAlumno } from '../use-diseno-alumno';
 
+type Estado = 'ACREDITADA'|'EN_CURSO'|'NO_ACREDITADA'|'POR_CURSAR'|'PENDIENTE'|'POR_CONCILIAR'|'SIN_REGLA';
+type Materia = {id:number;periodo:number|null;nombre:string;estado:string;codigoEstado:Estado;creditos:number|null;tipo:string|null;resolucionRegistrada:boolean};
 type Plan = {
-  carrera: string;
-  version: string;
-  acreditadas: number | null;
-  materias: {
-    periodo: number | null;
-    nombre: string;
-    estado: string;
-    creditos: number | null;
-    resolucionRegistrada: boolean;
-  }[];
+  id:number;carrera:string;version:string;plantel:string;nivel:string;rvoeReferencia:string|null;acreditadas:number|null;
+  resumen:{total:number;conteos:Record<Estado,number>|null;porcentaje:number|null;creditosPlan:number|null;creditosAcreditados:number|null;conclusionCurricular:boolean|null};
+  materias:Materia[];
 };
-export function AvancePlan() {
-  const base = useBase();
-  const [planes, setPlanes] = useState<Plan[] | null>(null),
-    [error, setError] = useState(''),
-    [ocupado, setOcupado] = useState(false);
-  async function cargar() {
-    setOcupado(true);
-    setError('');
-    try {
-      const { data } = await api.get<Plan[]>('/academico/control-curricular/mi-avance');
-      setPlanes(data);
-    } catch (e) {
-      setError(mensajeDeError(e));
-    } finally {
-      setOcupado(false);
-    }
-  }
-  return (
-    <View style={base.tarjeta}>
-      <TouchableOpacity accessibilityRole="button" disabled={ocupado} onPress={cargar}>
-        <Text style={base.tituloTarjeta}>{ocupado ? 'Consultando…' : 'Consultar avance del plan'}</Text>
-      </TouchableOpacity>
-      {error && <Text>{error}</Text>}
-      {planes?.length === 0 && <Text>Sin distribución curricular disponible.</Text>}
-      {planes?.map((p) => (
-        <View key={p.carrera + p.version}>
-          <Text>
-            {p.carrera} · {p.version}
-          </Text>
-          <Text>
-            {p.acreditadas ?? p.materias.filter((m) => m.estado === 'Evaluación final publicada').length} de{' '}
-            {p.materias.length} materias{' '}
-            {p.acreditadas === null ? 'con evaluación final publicada' : 'acreditadas'}
-          </Text>
-          {p.materias.map((m, i) => (
-            <Text key={i}>
-              {m.periodo ? 'Periodo ' + m.periodo + ' · ' : ''}
-              {m.nombre}
-              {m.creditos !== null ? ' · ' + m.creditos + ' créditos' : ''} · {m.estado}
-              {m.resolucionRegistrada && m.estado !== 'Resolución registrada'
-                ? ' · Resolución registrada'
-                : ''}
-            </Text>
-          ))}
-        </View>
-      ))}
-    </View>
+const filtros: {codigo:Estado;nombre:string}[] = [
+  {codigo:'ACREDITADA',nombre:'Acreditadas'},{codigo:'EN_CURSO',nombre:'En curso'},
+  {codigo:'NO_ACREDITADA',nombre:'No acreditadas'},{codigo:'POR_CURSAR',nombre:'Por cursar'},
+  {codigo:'PENDIENTE',nombre:'Pendientes'},{codigo:'POR_CONCILIAR',nombre:'Por conciliar'},
+];
+type Seccion='plan'|'creditos'|'egreso';
+
+export function AvancePlan({abrirHistorial,abrirDocumentos}:{abrirHistorial?:()=>void;abrirDocumentos?:()=>void}={}) {
+  const base=useBase(),diseno=useDisenoAlumno();
+  const {colores}=useTemaAlumno(),{sesion}=useSesion();
+  const control=useRef(crearControlLectura());
+  const [respuesta,setRespuesta]=useState<{usuario:number;planes:Plan[]}|null>(null);
+  const [seleccion,setSeleccion]=useState<number|null>(null),[seccion,setSeccion]=useState<Seccion>('plan');
+  const [filtro,setFiltro]=useState<Estado|'TODAS'>('TODAS'),[pagina,setPagina]=useState(1);
+  const [error,setError]=useState(''),[ocupado,setOcupado]=useState(false);
+  const sub=sesion?.sub;
+  const cargar=useCallback(()=>{
+    if(!sub)return;
+    setRespuesta(null);setError('');setOcupado(true);
+    void control.current.cargar(
+      ()=>api.get<Plan[]>('/academico/control-curricular/mi-avance'),
+      ({data})=>{setRespuesta({usuario:sub,planes:data});setSeleccion(prev=>data.some(p=>p.id===prev)?prev:data[0]?.id??null);setPagina(1);setFiltro('TODAS');},
+      e=>setError(mensajeDeError(e)),()=>setOcupado(false),
+    );
+  },[sub]);
+  useFocusEffect(useCallback(()=>{cargar();return ()=>{control.current.invalidar();setRespuesta(null);setOcupado(false);setError('');};},[cargar]));
+  const planes=respuesta&&respuesta.usuario===sub?respuesta.planes:null;
+  const plan=planes?.find(p=>p.id===seleccion);
+  const cambiarFiltro=(f:Estado|'TODAS')=>{setFiltro(f);setPagina(1);setSeccion('plan');};
+  const materias=(plan?.materias??[]).filter(m=>filtro==='TODAS'||m.codigoEstado===filtro).sort((a,b)=>(a.periodo??Infinity)-(b.periodo??Infinity)||a.nombre.localeCompare(b.nombre,'es')||a.id-b.id);
+  const enlace=(texto:string,onPress:()=>void,activo=false)=>(
+    <TouchableOpacity accessibilityRole="button" accessibilityState={{selected:activo}} onPress={onPress} style={[base.botonAccesible,{borderColor:activo?colores.enlace:colores.linea,borderWidth:1,borderRadius:8,paddingHorizontal:12}]}>
+      <Text style={{color:colores.enlace,fontWeight:'600'}}>{texto}</Text>
+    </TouchableOpacity>
   );
+  const tono=(e:Estado)=>e==='ACREDITADA'?colores.exito:e==='NO_ACREDITADA'?colores.peligro:e==='POR_CONCILIAR'||e==='PENDIENTE'?colores.avisoTexto:colores.tinta;
+  return <ScrollView style={[base.pantalla,diseno.pantallaScroll]} contentContainerStyle={[base.contenidoLista,diseno.contenidoScroll]}>
+    <BannerAlumno titulo="Mi carrera" detalle="Consulta tu programa, avance curricular y créditos documentados." icono="chart"/>
+    {ocupado&&<ActivityIndicator accessibilityLabel="Cargando mi carrera"/>}
+    {!!error&&<ErrorCarga mensaje={error} reintentar={cargar}/>}
+    {!ocupado&&!error&&planes?.length===0&&<Vacio mensaje="Todavía no hay un plan de estudios disponible en tu expediente. Consulta a Control Escolar."/>}
+    {planes&&planes.length>1&&<View style={base.tarjeta}><Text accessibilityRole="header" style={base.tituloTarjeta}>Mis programas</Text>
+      {planes.map(p=><View key={p.id}>{enlace(p.carrera+' · '+p.plantel+' · '+p.version,()=>{setSeleccion(p.id);cambiarFiltro('TODAS');},seleccion===p.id)}</View>)}
+    </View>}
+    {plan&&<><View style={base.tarjeta}>
+      <Text accessibilityRole="header" style={[base.tituloPantalla,{fontSize:24}]}>{plan.carrera}</Text>
+      <Text style={base.secundario}>{plan.plantel} · {plan.nivel} · Plan {plan.version}</Text>
+      {!!plan.rvoeReferencia&&<Text style={base.secundario}>RVOE de referencia del plan: {plan.rvoeReferencia}</Text>}
+      {plan.resumen.porcentaje!==null?<><Text style={[base.tituloPantalla,{fontSize:36,color:colores.exito}]}>{plan.resumen.porcentaje}%</Text>
+      <View accessible accessibilityLabel={'Avance curricular '+plan.resumen.porcentaje+' por ciento'} style={{height:10,borderRadius:5,backgroundColor:colores.suave,overflow:'hidden'}}>
+        <View style={{width:(plan.resumen.porcentaje+'%') as `${number}%`,height:10,backgroundColor:colores.exito,borderRadius:5}}/>
+      </View>
+      <Text style={base.secundario}>{plan.acreditadas} de {plan.resumen.total} materias acreditadas</Text></>:<Text style={base.secundario}>El porcentaje de acreditación aún no está disponible para este plan.</Text>}
+      {plan.resumen.conteos&&<View style={{flexDirection:'row',flexWrap:'wrap',gap:8}}>
+        {filtros.map(f=><TouchableOpacity key={f.codigo} accessibilityRole="button" accessibilityLabel={f.nombre+': '+plan.resumen.conteos?.[f.codigo]} accessibilityState={{selected:filtro===f.codigo}} onPress={()=>cambiarFiltro(f.codigo)} style={{flexBasis:'46%',flexGrow:1,minHeight:64,padding:10,borderWidth:1,borderRadius:10,borderColor:filtro===f.codigo?colores.enlace:colores.linea}}>
+          <Text style={{fontSize:24,fontWeight:'700',color:tono(f.codigo)}}>{plan.resumen.conteos?.[f.codigo]}</Text><Text style={base.secundario}>{f.nombre}</Text>
+        </TouchableOpacity>)}
+      </View>}
+      {enlace('Actualizar mi carrera',cargar)}
+    </View>
+    <View style={base.tarjeta}><Text accessibilityRole="header" style={base.tituloTarjeta}>Consulta académica</Text>
+      {enlace('Mi plan de estudios',()=>cambiarFiltro('TODAS'),seccion==='plan')}
+      {enlace('Mis créditos',()=>setSeccion('creditos'),seccion==='creditos')}
+      {enlace('Requisitos de egreso',()=>setSeccion('egreso'),seccion==='egreso')}
+      {abrirHistorial&&enlace('Historial de calificaciones y boletas',abrirHistorial)}
+      {abrirDocumentos&&enlace('Mis documentos',abrirDocumentos)}
+    </View>
+    {seccion==='plan'&&<View style={base.tarjeta}>
+      <Text accessibilityRole="header" style={base.tituloTarjeta}>{filtro==='TODAS'?'Mi plan de estudios':filtros.find(f=>f.codigo===filtro)?.nombre}</Text>
+      {filtro!=='TODAS'&&enlace('Ver todas las materias',()=>cambiarFiltro('TODAS'))}
+      {materias.length===0&&<Text style={base.secundario}>No hay materias en esta categoría.</Text>}
+      {materias.slice((pagina-1)*10,pagina*10).map(m=><View key={m.id} style={{paddingVertical:12,borderBottomWidth:1,borderBottomColor:colores.linea,gap:4}}>
+        <Text style={base.tituloTarjeta}>{m.nombre}</Text>
+        <Text style={{color:tono(m.codigoEstado)}}>{m.estado}</Text>
+        <Text style={base.secundario}>{m.periodo===null?'Periodo sin confirmar':'Periodo '+m.periodo} · {m.creditos===null?'Créditos sin confirmar':m.creditos+' créditos'}{m.tipo?' · '+m.tipo.toLowerCase():''}</Text>
+        {m.resolucionRegistrada&&<Text style={base.secundario}>Resolución registrada; no concede acreditación por sí sola.</Text>}
+      </View>)}
+      <Paginador pagina={pagina} total={materias.length} ocupado={ocupado} cambiar={setPagina}/>
+    </View>}
+    {seccion==='creditos'&&<View style={base.tarjeta}><Text accessibilityRole="header" style={base.tituloTarjeta}>Mis créditos</Text>
+      <Text>Créditos de asignaturas del plan: {plan.resumen.creditosPlan??'Sin confirmar'}</Text>
+      <Text>Créditos de materias acreditadas: {plan.resumen.creditosAcreditados??'Sin confirmar'}</Text>
+      <Text style={base.secundario}>Solo se suman datos documentados de la distribución. No representan por sí solos el requisito de egreso ni incluyen créditos por una resolución sin conciliar.</Text>
+    </View>}
+    {seccion==='egreso'&&<View style={base.tarjeta}><Text accessibilityRole="header" style={base.tituloTarjeta}>Requisitos de egreso</Text>
+      <Text>Avance curricular: {plan.resumen.conclusionCurricular===null?'Por verificar':plan.resumen.conclusionCurricular?'Malla acreditada':'Asignaturas pendientes de acreditar o conciliar'}</Text>
+      <Text style={base.secundario}>Servicio social, liberación financiera, conclusión académica y demás requisitos: consulta su aplicabilidad y validación con Control Escolar. Esta pantalla no acredita elegibilidad para expedir certificados o títulos.</Text>
+      {abrirDocumentos&&enlace('Consultar mis documentos',abrirDocumentos)}
+    </View>}
+    </>}
+  </ScrollView>;
 }

@@ -1,4 +1,3 @@
-import { AvancePlan } from '../components/AvancePlan';
 import { useDisenoAlumno } from "../use-diseno-alumno";
 import { BoletaInformativa } from "./BoletaInformativa";
 import { Paginador } from "../components/Paginador";
@@ -42,7 +41,7 @@ interface Calificacion {
   };
 }
 
-export default function CalificacionesScreen() {
+export default function CalificacionesScreen({ abrirCarrera }: { abrirCarrera?: () => void } = {}) {
   const base = useBase();
   const diseno = useDisenoAlumno();
   const { sesion } = useSesion();
@@ -232,7 +231,7 @@ export default function CalificacionesScreen() {
                 <Text>Descargar boleta del ciclo vigente</Text>
               </TouchableOpacity>
             )}
-            <AvancePlan key={sesion?.sub}/>
+            {abrirCarrera && <TouchableOpacity style={[base.tarjeta, { minHeight: 44 }]} accessibilityRole="button" accessibilityLabel="Consultar mi carrera" onPress={abrirCarrera}><Text style={base.tituloTarjeta}>Mi carrera</Text><Text style={base.secundario}>Avance por materia, créditos y requisitos de egreso.</Text></TouchableOpacity>}
             <Paginador
               pagina={pagina}
               total={total}
