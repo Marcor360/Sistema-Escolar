@@ -142,11 +142,17 @@ export function registrarDistribucionPlan(ctx: ContextoIntegracion) {
       asignaturas: [{ clave: materia.clave, idAsignatura: '100', idTipoAsignatura: '1', creditos: '4' }],
     });
     const alumnoToken = await ctx.emitirToken(correo);
-    expect((await ctx.api(control + '/mi-avance', { token: alumnoToken })).data).toEqual(
+    expect((await ctx.api(control + '/mi-avance', { token: root })).response.status).toBe(403);
+    expect((await ctx.api(control + '/mi-avance', { token })).response.status).toBe(403);
+    const propio=await ctx.api(control + '/mi-avance', { token: alumnoToken });
+    expect(propio.response.status).toBe(200);
+    expect(propio.response.headers.get('cache-control')).toContain('no-store');
+    expect(propio.data).toEqual(
       expect.arrayContaining([
         expect.objectContaining({
-          version: 'v1',
-          materias: expect.arrayContaining([expect.objectContaining({ estado: 'Resolución registrada' })]),
+          id: carrera.id, version: 'v1',
+          resumen: expect.objectContaining({porcentaje:null,creditosAcreditados:null,conclusionCurricular:null}),
+          materias: expect.arrayContaining([expect.objectContaining({ estado: 'Resolución registrada',codigoEstado:'SIN_REGLA' })]),
         }),
       ]),
     );

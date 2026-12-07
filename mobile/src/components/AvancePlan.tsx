@@ -43,7 +43,7 @@ export function AvancePlan({abrirHistorial,abrirDocumentos}:{abrirHistorial?:()=
     );
   },[sub]);
   useFocusEffect(useCallback(()=>{cargar();return ()=>{control.current.invalidar();setRespuesta(null);setOcupado(false);setError('');};},[cargar]));
-  const planes=respuesta?.usuario===sub?respuesta.planes:null;
+  const planes=respuesta&&respuesta.usuario===sub?respuesta.planes:null;
   const plan=planes?.find(p=>p.id===seleccion);
   const cambiarFiltro=(f:Estado|'TODAS')=>{setFiltro(f);setPagina(1);setSeccion('plan');};
   const materias=(plan?.materias??[]).filter(m=>filtro==='TODAS'||m.codigoEstado===filtro).sort((a,b)=>(a.periodo??Infinity)-(b.periodo??Infinity)||a.nombre.localeCompare(b.nombre,'es')||a.id-b.id);
@@ -67,7 +67,7 @@ export function AvancePlan({abrirHistorial,abrirDocumentos}:{abrirHistorial?:()=
       {!!plan.rvoeReferencia&&<Text style={base.secundario}>RVOE de referencia del plan: {plan.rvoeReferencia}</Text>}
       {plan.resumen.porcentaje!==null?<><Text style={[base.tituloPantalla,{fontSize:36,color:colores.exito}]}>{plan.resumen.porcentaje}%</Text>
       <View accessible accessibilityLabel={'Avance curricular '+plan.resumen.porcentaje+' por ciento'} style={{height:10,borderRadius:5,backgroundColor:colores.suave,overflow:'hidden'}}>
-        <View style={{width:plan.resumen.porcentaje+'%',height:10,backgroundColor:colores.exito,borderRadius:5}}/>
+        <View style={{width:(plan.resumen.porcentaje+'%') as `${number}%`,height:10,backgroundColor:colores.exito,borderRadius:5}}/>
       </View>
       <Text style={base.secundario}>{plan.acreditadas} de {plan.resumen.total} materias acreditadas</Text></>:<Text style={base.secundario}>El porcentaje de acreditación aún no está disponible para este plan.</Text>}
       {plan.resumen.conteos&&<View style={{flexDirection:'row',flexWrap:'wrap',gap:8}}>

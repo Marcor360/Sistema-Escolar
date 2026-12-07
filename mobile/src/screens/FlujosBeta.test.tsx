@@ -1,3 +1,4 @@
+import { AvancePlan } from '../components/AvancePlan';
 import { PendientesBoletas } from '../components/PendientesBoletas';
 vi.mock("react-native-safe-area-context", () => ({
   useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
@@ -1357,4 +1358,30 @@ it("explica que la nota de tareas es distinta de la calificación oficial y mues
   await montar(<Tareas />);
   expect(texto()).toContain("Una entrega evaluada ya no puede sustituirse");
   expect(texto()).toContain("No hay tareas disponibles en esta consulta");
+});
+
+function planAlumnoPrueba(id:number,nombre:string){
+  return {id,carrera:nombre,version:'2020',plantel:'Campus QA',nivel:'Licenciatura',rvoeReferencia:'QA',acreditadas:1,
+    resumen:{total:2,conteos:{ACREDITADA:1,EN_CURSO:0,NO_ACREDITADA:0,POR_CURSAR:1,PENDIENTE:0,POR_CONCILIAR:0,SIN_REGLA:0},porcentaje:50,creditosPlan:null,creditosAcreditados:null,conclusionCurricular:false},
+    materias:[{id:1,nombre:'Materia aprobada',periodo:1,estado:'Acreditada',codigoEstado:'ACREDITADA',creditos:null,tipo:null,resolucionRegistrada:false},{id:2,nombre:'Materia futura',periodo:2,estado:'Sin cursar',codigoEstado:'POR_CURSAR',creditos:null,tipo:null,resolucionRegistrada:true}]};
+}
+it('Mi carrera consulta avance, filtra materias y distingue créditos sin confirmar',async()=>{
+  vi.mocked(api.get).mockResolvedValue({data:[planAlumnoPrueba(1,'Carrera QA')]});
+  await montar(<AvancePlan/>);
+  expect(api.get).toHaveBeenCalledWith('/academico/control-curricular/mi-avance');
+  expect(texto()).toContain('Carrera QA');expect(texto()).toContain('50');
+  await act(async()=>vista.root.findByProps({accessibilityLabel:'Por cursar: 1'}).props.onPress());
+  expect(texto()).toContain('Materia futura');expect(texto()).not.toContain('Materia aprobada');
+  expect(texto()).toContain('no concede acreditación');
+  const creditos=vista.root.findAllByType(TouchableOpacity).find(b=>b.findAll(n=>n.children.some(c=>c==='Mis créditos')).length>0)!;
+  await act(async()=>creditos.props.onPress());
+  expect(texto()).toContain('Sin confirmar');
+});
+it('Mi carrera no muestra una respuesta tardía de otra sesión',async()=>{
+  let resolver!: (r:{data:ReturnType<typeof planAlumnoPrueba>[]})=>void;
+  vi.mocked(api.get).mockImplementation(()=>sesion.sub===1?new Promise(r=>{resolver=r;}):Promise.resolve({data:[planAlumnoPrueba(2,'Carrera nueva')]}));
+  await montar(<AvancePlan/>);
+  sesion.sub=2;await act(async()=>vista.update(<AvancePlan/>));
+  await act(async()=>resolver({data:[planAlumnoPrueba(1,'Carrera anterior')]}));
+  expect(texto()).toContain('Carrera nueva');expect(texto()).not.toContain('Carrera anterior');
 });
