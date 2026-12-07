@@ -117,8 +117,17 @@ export class ControlCurricularService {
       return fila;
     });
   }
+  async resoluciones(id:number,q:PaginacionDto,u:JwtUser) {
+    await this.carrera(id,u);
+    const [datos,total]=await this.ds.manager.findAndCount(ResolucionEstudios,{where:{carreraId:id},order:{id:'DESC'},skip:(q.pagina-1)*q.porPagina,take:q.porPagina});
+    return {datos:datos.map(r=>({...r,estado:'PENDIENTE_CONCILIACION'})),total,pagina:q.pagina,porPagina:q.porPagina};
+  }
   async registrarResolucion(id: number, d: ResolucionDto, u: JwtUser) {
     const c = await this.carrera(id, u);
+    if(u.portal==='MOVIL')throw new ForbiddenException('Registra resoluciones desde Control Escolar');
+    const autoridadEmisora=d.autoridadEmisora.trim(),referenciaDocumental=d.referenciaDocumental.trim(),procedencia=d.procedencia.trim(),folio=d.folio.trim();
+    if(autoridadEmisora.length<3||referenciaDocumental.length<8||procedencia.length<3||!folio)throw new ConflictException('Identifica la autoridad, el folio, los estudios de origen y la referencia documental oficial');
+    if(d.fecha>new Date().toISOString().slice(0,10))throw new ConflictException('La fecha de resolución no puede estar en el futuro');
     return this.ds.transaction(async (m) => {
       const a = await m.findOne(Alumno, {
         where: { id: d.alumnoId },
@@ -131,16 +140,14 @@ export class ControlCurricularService {
       if (!plan?.materias.some((f) => f.materiaId === d.materiaId))
         throw new ConflictException('La materia debe pertenecer a la distribución del plan');
       const clave = { alumnoId: a.id, carreraId: id, materiaId: d.materiaId, folio: d.folio.trim() };
-      const previa = await m.findOneBy(ResolucionEstudios, clave);
-      if (previa) {
-        if (previa.fecha === d.fecha && previa.tipo === d.tipo && previa.procedencia === d.procedencia.trim())
-          return previa;
-        throw new ConflictException('El folio ya identifica otra resolución');
-      }
+      const folios=await m.findBy(ResolucionEstudios,{alumnoId:a.id,carreraId:id,folio});
+      if(folios.some(r=>r.fecha!==d.fecha||r.tipo!==d.tipo||r.autoridadEmisora!==autoridadEmisora||r.referenciaDocumental!==referenciaDocumental||r.procedencia!==procedencia))throw new ConflictException('El folio identifica datos diferentes o un registro histórico sin evidencia; requiere conciliación documental');
+      const previa=folios.find(r=>r.materiaId===d.materiaId);
+      if(previa)return previa;
       const fila = await m.save(ResolucionEstudios, {
         ...d,
         ...clave,
-        procedencia: d.procedencia.trim(),
+        procedencia, autoridadEmisora, referenciaDocumental,
         usuarioId: u.sub,
       });
       await m.insert(BitacoraAcademica, {
@@ -202,7 +209,7 @@ export class ControlCurricularService {
       const activas = new Set(h.materias.filter(f=>f.carreraPlanId===carrera.id&&f.estado==='ACTIVA'&&(!f.publicada||f.resultado===null||f.intento>0)).map(f=>f.materia));
       const filas: {id:number;nombre:string;estado:string;codigoEstado:EstadoMateriaAlumno}[] = oficial
         ? oficial.datos.map(f=>{
-            const codigoEstado:EstadoMateriaAlumno = f.estado==='NO_CURSADA'?'POR_CURSAR':f.estado==='PENDIENTE'&&activas.has(f.clave)?'EN_CURSO':f.estado;
+            const codigoEstado:EstadoMateriaAlumno = reconocidas.has(f.materia_id)&&f.estado!=='ACREDITADA'?'POR_CONCILIAR':f.estado==='NO_CURSADA'?'POR_CURSAR':f.estado==='PENDIENTE'&&activas.has(f.clave)?'EN_CURSO':f.estado;
             return {id:f.materia_id,nombre:f.nombre,estado:etiquetas[codigoEstado],codigoEstado};
           })
         : (plan?.materias??[]).map(f=>{

@@ -1,3 +1,4 @@
+import { ListadoResolucionesPlan } from './ListadoResolucionesPlan';
 import { FormEvent, useEffect, useState } from 'react';
 import { api, mensajeDeError } from '../api/client';
 import { SelectorBuscable } from './SelectorBuscable';
@@ -14,6 +15,7 @@ export function ControlDocumentalPlan({
   materias: Materia[];
 }) {
   const ruta = '/academico/control-curricular/planes/' + id;
+  const [recargaResoluciones,setRecargaResoluciones]=useState(0);
   const [vista, setVista] = useState(''),
     [error, setError] = useState(''),
     [mensaje, setMensaje] = useState(''),
@@ -85,6 +87,7 @@ export function ControlDocumentalPlan({
         });
         form.reset();
         setAlumno('');
+        setRecargaResoluciones(n=>n+1);
       }
       if (vista === 'certificacion') {
         const asignaturas = catalogo
@@ -134,6 +137,7 @@ export function ControlDocumentalPlan({
       </div>
       {error && <p role="alert">{error}</p>}
       {mensaje && <p role="status">{mensaje}</p>}
+      {vista==='resoluciones' && <ListadoResolucionesPlan key={id} ruta={ruta} recarga={recargaResoluciones} materias={materias}/>}
       {vista && listo && (
         <form key={vista} onSubmit={guardar}>
           <fieldset disabled={ocupado}>
@@ -174,7 +178,7 @@ export function ControlDocumentalPlan({
                   texto={(a) => a.matricula}
                 />
                 <label>
-                  Materia reconocida
+                  Materia incluida en la resolución
                   <select name="materiaId" required defaultValue="">
                     <option value="">Seleccionar</option>
                     {materias.map((m) => (
@@ -201,8 +205,11 @@ export function ControlDocumentalPlan({
                 </label>
                 <label>
                   Institución y estudios de procedencia
-                  <input required name="procedencia" maxLength={300} />
+                  <input required name="procedencia" minLength={3} maxLength={300} />
                 </label>
+                <label>Autoridad emisora<input required name="autoridadEmisora" minLength={3} maxLength={300}/></label>
+                <label>Referencia del documento oficial en el expediente<input required name="referenciaDocumental" minLength={8} maxLength={300}/></label>
+                <p>Registra la referencia verificable del documento resguardado; no pegues datos personales ni claves privadas. No se otorgan créditos automáticamente.</p>
               </>
             )}
             {vista === 'certificacion' && (

@@ -26,6 +26,8 @@ export class ResolucionDto {
   @IsString() @Length(1, 80) @Matches(/\S/) folio!: string;
   @IsDateString({ strict: true }) @Matches(/^\d{4}-\d{2}-\d{2}$/) fecha!: string;
   @IsString() @Length(3, 300) @Matches(/\S/) procedencia!: string;
+  @IsString() @Length(3, 300) @Matches(/\S/) autoridadEmisora!: string;
+  @IsString() @Length(8, 300) @Matches(/\S/) referenciaDocumental!: string;
 }
 
 export class AsignaturaCertificacionDto {

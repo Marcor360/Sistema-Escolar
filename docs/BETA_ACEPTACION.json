@@ -1,6 +1,6 @@
 {
-  "version": "1.42.1",
-  "alcance": "Candidata 1.42.1. Mi carrera: avance propio, créditos documentados y navegación accesible en Expo y portal alumno.",
+  "version": "1.42.2",
+  "alcance": "Candidata 1.42.2. Resoluciones documentadas sin efectos automáticos y conciliación del catálogo de certificación con el perfil autorizado.",
   "puertas": [
     {
       "id": "ci_ultimo_sha",

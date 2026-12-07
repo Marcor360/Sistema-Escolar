@@ -25,9 +25,9 @@ export async function leerRutaAlumno(usuarioId: number): Promise<InitialState | 
           },
         ],
       };
-    if (nombre === "Perfil" && subruta === "MisDocumentos")
+    if (nombre === "Perfil" && (subruta === "MisDocumentos" || subruta === "MiCarrera"))
       return {
-        routes: [{ name: nombre, state: { routes: [{ name: "MiPerfil" }, { name: "MisDocumentos" }], index: 1 } }],
+        routes: [{ name: nombre, state: { routes: [{ name: "MiPerfil" }, { name: subruta }], index: 1 } }],
       };
     return {
       routes: [
