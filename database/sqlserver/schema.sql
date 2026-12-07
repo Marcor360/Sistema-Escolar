@@ -1318,6 +1318,7 @@ CREATE TABLE resoluciones_estudios (
  id INT IDENTITY(1,1) PRIMARY KEY, alumno_id INT NOT NULL, carrera_id INT NOT NULL, materia_id INT NOT NULL,
  tipo NVARCHAR(20) NOT NULL, folio NVARCHAR(80) NOT NULL, fecha DATE NOT NULL,
  procedencia NVARCHAR(300) NOT NULL, usuario_id INT NOT NULL,
+ autoridad_emisora NVARCHAR(300) NULL, referencia_documental NVARCHAR(300) NULL,
  UNIQUE (alumno_id,carrera_id,materia_id,folio), FOREIGN KEY (carrera_id) REFERENCES carreras_planes(id),
  FOREIGN KEY (alumno_id) REFERENCES alumnos(id), FOREIGN KEY (materia_id) REFERENCES materias(id),
  FOREIGN KEY (usuario_id) REFERENCES usuarios(id)

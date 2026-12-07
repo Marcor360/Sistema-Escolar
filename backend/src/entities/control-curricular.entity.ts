@@ -27,6 +27,8 @@ export class ResolucionEstudios {
   @Column({ length: 80 }) folio!: string;
   @Column({ type: 'date' }) fecha!: string;
   @Column({ length: 300 }) procedencia!: string;
+  @Column({ length: 300, type: String, nullable: true }) autoridadEmisora!: string | null;
+  @Column({ length: 300, type: String, nullable: true }) referenciaDocumental!: string | null;
   @Column() usuarioId!: number;
 }
 

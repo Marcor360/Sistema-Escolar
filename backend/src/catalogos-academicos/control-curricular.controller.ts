@@ -36,6 +36,10 @@ export class ControlCurricularController {
   ) {
     return this.servicio.guardarCertificacion(id, d, u);
   }
+  @Get('planes/:id/resoluciones') @Header('Cache-Control','private, no-store') @Roles('ADMINISTRATIVO','DIRECTOR')
+  resoluciones(@Param('id',ParseIntPipe) id:number,@Query() q:PaginacionDto,@CurrentUser() u:JwtUser) {
+    return this.servicio.resoluciones(id,q,u);
+  }
   @Post('planes/:id/resoluciones') resolucion(
     @Param('id', ParseIntPipe) id: number,
     @Body() d: ResolucionDto,
