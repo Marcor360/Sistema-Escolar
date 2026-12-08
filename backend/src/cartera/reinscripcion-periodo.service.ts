@@ -1,3 +1,4 @@
+import { cargarMateriasDelGrupo } from '../catalogos-academicos/materias-del-periodo';
 import { exigirGrupoCurricularIua } from '../catalogos-academicos/regla-iua';
 import { evaluarOrigenReinscripcion, MateriaPendiente } from './evaluacion-reinscripcion';
 import { cotizarCuotasReinscripcion, Cuota } from './cuotas-reinscripcion';
@@ -607,6 +608,7 @@ export class ReinscripcionPeriodoService {
       tipo: 'REGULAR',
       activo: true,
     });
+    await cargarMateriasDelGrupo(m, grupo.id, d.periodoAcademicoId);
     await exigirGrupoCurricularIua(m,grupo);
     for (const r of validas) await this.asignar(m, r, grupo, u);
     const asignadas = await this.agrupacion.completarCompatibles(m, d, u, [grupo.id]);
@@ -710,6 +712,7 @@ export class ReinscripcionPeriodoService {
           cupoManual: null,
         }),
       );
+      await cargarMateriasDelGrupo(m, g.id, actual.periodoAcademicoId);
       await exigirGrupoCurricularIua(m,g);
       for (let n = 0; n < cantidad; n++) await this.asignar(m, validas.shift()!, g, u);
     }

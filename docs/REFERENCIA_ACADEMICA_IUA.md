@@ -83,3 +83,8 @@ Cada guardado de distribución crea una instantánea inmutable en la misma trans
 ## Revisión curricular vinculada al expediente (1.43.2)
 
 Control Escolar puede vincular una revisión conservada por alumno y carrera, con referencia documental, actor y fecha, únicamente si existe una inscripción del plan y ambos pertenecen al plantel autorizado. La clave única impide sustituirla por otra mediante este flujo; la repetición exacta es idempotente. No hay asignación masiva ni retroactiva por inferencia. Mi carrera consulta la copia vinculada para periodos, tipo y créditos; en expedientes sin vinculación, la distribución vigente se identifica como referencia y los créditos se dejan sin confirmar. No altera calificaciones, cuotas, criterios de acreditación, malla SEP ni expedición. La fijación automática en altas futuras y los cambios autorizados entre revisiones requieren un flujo adicional de conciliación. Migración espejo sin eliminar datos; CI y UAT pendientes.
+
+
+## Grupos automáticos en reinscripción (1.43.3)
+
+Los grupos regulares creados automáticamente al completar reinscripciones o cohortes mixtas reutilizan la carga de asignaturas obligatorias del periodo ya existente en altas ordinarias. Las optativas no se asignan automáticamente y las clases quedan sin docente hasta su asignación. Se conserva la apertura flexible cuando no hay distribución, las copias de periodos, los cupos y las transacciones de cartera; no se modifican grupos previos ni se duplican cargos. Las pruebas de integración cubren reinscripción automática y ambos órdenes de completar una cohorte mixta. Sin nuevas migraciones ni dependencias.

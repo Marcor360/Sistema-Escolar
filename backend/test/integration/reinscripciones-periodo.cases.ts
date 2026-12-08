@@ -134,6 +134,22 @@ export function registrarReinscripcionesPeriodo(ctx: ContextoIntegracion) {
       .getRepository(Materia)
       .save({ clave: `RP${n}${ctx.sufijo}`, nombre: 'Asignatura fixture', creditos: 5 });
     const clase = await ds.getRepository(GrupoMateria).save({ grupoId: origenGrupo.id, materiaId: materia.id });
+    const prepararDistribucionDestino = async () => {
+      const optativa = await ds.getRepository(Materia).save({
+        clave: `OP${n}${ctx.sufijo}`, nombre: 'Optativa fixture', creditos: 2,
+      });
+      const r = await ctx.api('/academico/catalogos/carreras/' + carrera.id + '/distribucion', {
+        method: 'PATCH', token: root, body: {
+          revision: 0, duracion: Math.max(numeroOrigen, numeroDestino), periodicidad: tipo,
+          modalidad: 'Mixta', fuente: 'Distribución sintética de pruebas',
+          materias: [
+            { materiaId: materia.id, periodo: numeroDestino, tipo: 'OBLIGATORIA', creditos: 5, horas: 40, requisitos: [] },
+            { materiaId: optativa.id, periodo: numeroDestino, tipo: 'OPTATIVA', creditos: 2, horas: 20, requisitos: [] },
+          ],
+        },
+      });
+      expect(r.response.status).toBe(200);
+    };
     await ds.getRepository(PeriodoCalificacion).save({
       grupoMateriaId: clase.id,
       parcial: 0,
@@ -217,6 +233,7 @@ export function registrarReinscripcionesPeriodo(ctx: ContextoIntegracion) {
       destinoPeriodo,
       origenGrupo,
       destinoGrupo,
+      prepararDistribucionDestino,
       clase,
       concepto,
       alumno,
@@ -377,6 +394,7 @@ export function registrarReinscripcionesPeriodo(ctx: ContextoIntegracion) {
   it('reinscripción por periodo: 1–4 pendientes, quinto asigna, fallo de cargo revierte y no duplica', async () => {
     const f = await preparar('CUATRIMESTRAL', 3, 4, false),
       alumnos = [];
+    await f.prepararDistribucionDestino();
     for (let n = 0; n < 5; n++) alumnos.push(await f.alumno());
     const confirmaciones: ConfirmarPeriodoDto[] = [];
     for (const a of alumnos) confirmaciones.push(await f.autorizar(a.payload));
@@ -407,6 +425,9 @@ export function registrarReinscripcionesPeriodo(ctx: ContextoIntegracion) {
     const r = await f.post('/cartera/reinscripciones/confirmar', confirmaciones[4], f.admin);
     expect(r.response.status).toBe(201);
     expect(r.data.estado).toBe('CONFIRMADA');
+    const clasesDestino = await f.ds.getRepository(GrupoMateria).findBy({ grupoId: r.data.grupoId });
+    expect(clasesDestino.map(c => c.materiaId)).toEqual([f.clase.materiaId]);
+    expect(clasesDestino[0].docenteId).toBeNull();
     expect(await f.ds.getRepository(ReinscripcionPeriodo).countBy({ cicloId: f.ciclo.id, estado: 'CONFIRMADA' })).toBe(
       5,
     );
@@ -516,6 +537,7 @@ export function registrarReinscripcionesPeriodo(ctx: ContextoIntegracion) {
     async (ultimo) => {
       const f = await preparar('CUATRIMESTRAL', 3, 4, false),
         reinscritos = [];
+      await f.prepararDistribucionDestino();
       for (let n = 0; n < (ultimo === 'ORDINARIA' ? 2 : 3); n++) reinscritos.push(await f.alumno());
       const ordinarias: ConfirmarCarteraDto[] = [];
       for (let n = 0; n < (ultimo === 'ORDINARIA' ? 3 : 2); n++) {
@@ -566,6 +588,7 @@ export function registrarReinscripcionesPeriodo(ctx: ContextoIntegracion) {
       }
       const grupos = await f.ds.getRepository(Grupo).findBy({ periodoAcademicoId: f.destinoPeriodo.id });
       expect(grupos).toHaveLength(1);
+      expect((await f.ds.getRepository(GrupoMateria).findBy({ grupoId: grupos[0].id })).map(c => c.materiaId)).toEqual([f.clase.materiaId]);
       expect(await f.ds.getRepository(Inscripcion).countBy({ grupoId: grupos[0].id, estatus: 'ACTIVA' })).toBe(5);
       expect(await f.ds.getRepository(Cargo).countBy({ cicloId: f.ciclo.id })).toBe(5);
       expect(
