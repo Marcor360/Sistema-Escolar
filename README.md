@@ -1,6 +1,6 @@
 # Sistema Escolar Multiplataforma · IUA
 
-**Versión candidata: `1.43.5`** · Preparación curricular de grupos basada en materias obligatorias de la copia histórica, sin contabilizar optativas no asignadas. CI, UAT y despliegue pendientes.
+**Versión candidata: `1.43.6`** · Conciliación documentada de materias obligatorias en grupos regulares vacíos con copia curricular conservada. CI, UAT y despliegue pendientes.
 
 Sistema escolar multiplataforma para operación académica, administrativa y financiera. Monorepo TypeScript con una API NestJS como única fuente de reglas de negocio; frontend web React/Vite y aplicación Expo **exclusiva para ALUMNO**. Las funciones de gestión, docentes, finanzas y superadministración solo están en web.
 

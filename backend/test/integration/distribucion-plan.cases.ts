@@ -105,6 +105,21 @@ export function registrarDistribucionPlan(ctx: ContextoIntegracion) {
     expect(
       await ctx.dataSource.manager.findOneBy(GrupoMateria, { grupoId: grupo.id, materiaId: materia.id }),
     ).toBeTruthy();
+    // Reproduce el defecto histórico de un grupo creado sin sus clases, en datos sintéticos.
+    await ctx.dataSource.manager.delete(GrupoMateria, { grupoId: grupo.id });
+    const rutaConciliar = '/academico/grupos/'+grupo.id+'/conciliacion-materias';
+    const preview = await ctx.api(rutaConciliar, { token });
+    expect(preview.response.status).toBe(200);
+    expect(preview.data).toMatchObject({ revision: 1, materias: [{ id: materia.id }], inscritos: 0 });
+    expect(await ctx.dataSource.manager.countBy(GrupoMateria, { grupoId: grupo.id })).toBe(0);
+    const finanzasAjeno = await ctx.emitirFinanzasB();
+    expect((await ctx.api(rutaConciliar, { token: finanzasAjeno })).response.status).toBe(403);
+    const confirmar = { revision: 1, materiaIds: [materia.id], confirmado: true, evidencia: 'Autorización sintética QA' };
+    expect((await ctx.api(rutaConciliar, { method: 'POST', token, body: { ...confirmar, revision: 2 } })).response.status).toBe(409);
+    expect((await ctx.api(rutaConciliar, { method: 'POST', token, body: { ...confirmar, materiaIds: [optativa.id] } })).response.status).toBe(409);
+    expect((await ctx.api(rutaConciliar, { method: 'POST', token, body: confirmar })).response.status).toBe(201);
+    expect((await ctx.api(rutaConciliar, { method: 'POST', token, body: confirmar })).response.status).toBe(409);
+    expect(await ctx.dataSource.manager.countBy(GrupoMateria, { grupoId: grupo.id })).toBe(1);
     const preparacion = await ctx.api('/academico/grupos/preparacion?cicloId='+ciclo.id+'&plantelId='+plantelId, { token });
     expect(preparacion.response.status).toBe(200);
     expect(preparacion.data.datos.find((g: { id: number }) => g.id === grupo.id).preparacion).toMatchObject({
