@@ -8,6 +8,9 @@ if ($rules[0].match.url -ne '^(api|uploads)(/.*)?$' -or $rules[0].action.url -ne
   throw 'El proxy de mismo origen para API y logos no coincide con el contrato.'
 }
 if ($rules[1].action.url -ne '/index.html') { throw 'Falta fallback de Expo Web.' }
+$cache = @($config.configuration.'system.webServer'.rewrite.outboundRules.rule)
+if ($cache.Count -ne 1 -or $cache[0].match.serverVariable -ne 'RESPONSE_Cache_Control' -or $cache[0].action.value -ne 'public, max-age=31536000, immutable') { throw 'Falta política selectiva de bundles Expo.' }
+if ($config.configuration.'system.webServer'.staticContent.clientCache.cacheControlMode -ne 'DisableCache') { throw 'El HTML y los recursos sin hash no deben recibir caché larga.' }
 $deploy = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'Deploy-PortalAlumno-Staging.ps1') -Raw
 $configure = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'Configure-IIS-PortalAlumno-Staging.ps1') -Raw
 foreach ($marker in @(
