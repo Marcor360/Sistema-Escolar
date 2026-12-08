@@ -146,8 +146,8 @@ export async function exportacionAcademica(m: EntityManager, plantelId: number) 
   const resoluciones = await m.findBy(ResolucionEstudios, { carrera: { plantelId } });
   hoja(
     'Resoluciones',
-    ['Plan', 'Alumno', 'Materia', 'Tipo', 'Folio', 'Fecha', 'Procedencia','Autoridad emisora','Referencia documental','Estado'],
-    resoluciones.map((r) => [r.carreraId, r.alumnoId, r.materiaId, r.tipo, r.folio, r.fecha, r.procedencia,r.autoridadEmisora,r.referenciaDocumental,'Pendiente de conciliación']),
+    ['Plan', 'Alumno', 'Materia', 'Tipo', 'Folio', 'Fecha', 'Procedencia','Autoridad emisora','Referencia documental','Estado académico','Revisión documental','Revisión','Responsable de revisión','Fecha de revisión'],
+    resoluciones.map((r) => [r.carreraId, r.alumnoId, r.materiaId, r.tipo, r.folio, r.fecha, r.procedencia,r.autoridadEmisora,r.referenciaDocumental,'Pendiente de conciliación',r.revisionDocumental??'Pendiente',r.revisionNumero,r.revisionUsuarioId??'',r.revisionFecha?.toISOString()??'']),
   );
   return Buffer.from(await libro.xlsx.writeBuffer());
 }

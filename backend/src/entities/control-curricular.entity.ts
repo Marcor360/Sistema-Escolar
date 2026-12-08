@@ -29,6 +29,11 @@ export class ResolucionEstudios {
   @Column({ length: 300 }) procedencia!: string;
   @Column({ length: 300, type: String, nullable: true }) autoridadEmisora!: string | null;
   @Column({ length: 300, type: String, nullable: true }) referenciaDocumental!: string | null;
+  @Column({ type: String, length: 20, nullable: true }) revisionDocumental!: 'VALIDADA' | 'OBSERVADA' | null;
+  @Column({ default: 0 }) revisionNumero!: number;
+  @Column({ type: String, length: 300, nullable: true }) revisionEvidencia!: string | null;
+  @Column({ type: 'int', nullable: true }) revisionUsuarioId!: number | null;
+  @Column({ type: Date, nullable: true }) revisionFecha!: Date | null;
   @Column() usuarioId!: number;
 }
 

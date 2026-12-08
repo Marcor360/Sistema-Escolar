@@ -10,6 +10,17 @@ import {
 import { resultadoEvaluacion, escalaDe } from '../common/regimen-evaluacion';
 import { boletaPublicable } from '../reportes/publicacion-boleta';
 
+function indexar<T>(filas: readonly T[], clave: (fila: T) => number): Map<number, T[]> {
+  const mapa = new Map<number, T[]>();
+  for (const fila of filas) {
+    const id = clave(fila);
+    const grupo = mapa.get(id) ?? [];
+    grupo.push(fila);
+    mapa.set(id, grupo);
+  }
+  return mapa;
+}
+
 export async function historialEgreso(m: EntityManager, alumnoId: number) {
   const inscripciones = await m.find(Inscripcion, { where: { alumnoId }, order: { id: 'ASC' } });
   const intentos = await m.find(ParticipacionAsignatura, { where: { alumnoId }, order: { id: 'ASC' } });
@@ -31,6 +42,11 @@ export async function historialEgreso(m: EntityManager, alumnoId: number) {
     where: { grupoMateriaId: In(clases.map((c) => c.id)) },
     loadEagerRelations: false,
   });
+  const inscripcionesPorGrupo = indexar(inscripciones, i => i.grupoId);
+  const notasPorClase = indexar(notas, n => n.grupoMateriaId);
+  const intentosPorClase = indexar(intentos, p => p.grupoMateriaId);
+  const recuperacionesPorIntento = indexar(recuperaciones, n => n.participacionId);
+  const periodosPorClase = indexar(periodos, p => p.grupoMateriaId);
   const fila = (
     c: GrupoMateria,
     registros: typeof notas | typeof recuperaciones,
@@ -51,27 +67,27 @@ export async function historialEgreso(m: EntityManager, alumnoId: number) {
     publicada: boletaPublicable(
       [c],
       registros.map((n) => ({ grupoMateriaId: c.id, parcial: n.parcial })),
-      periodos,
+      periodosPorClase.get(c.id) ?? [],
     ),
     notas: registros.map((n) => ({ parcial: n.parcial, calificacion: n.calificacion, escala: n.escalaMaxima })),
   });
   const materias = clases.flatMap((c) => {
-    const inscripcion = inscripciones.find((i) => i.grupoId === c.grupoId);
+    const inscripcion = inscripcionesPorGrupo.get(c.grupoId)?.[0];
     const filas = inscripcion
       ? [
           fila(
             c,
-            notas.filter((n) => n.grupoMateriaId === c.id),
+            notasPorClase.get(c.id) ?? [],
             0,
             inscripcion.estatus,
           ),
         ]
       : [];
-    for (const p of intentos.filter((p) => p.grupoMateriaId === c.id))
+    for (const p of intentosPorClase.get(c.id) ?? [])
       filas.push(
         fila(
           c,
-          recuperaciones.filter((n) => n.participacionId === p.id),
+          recuperacionesPorIntento.get(p.id) ?? [],
           p.intento,
           p.estado,
         ),

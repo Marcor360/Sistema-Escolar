@@ -1,6 +1,6 @@
 {
-  "version": "1.42.6",
-  "alcance": "Candidata 1.42.6. Versiones visibles en administrativo, portal y app, con aviso opcional de actualización móvil publicada.",
+  "version": "1.43.0",
+  "alcance": "Candidata 1.43.0. Revisión documental independiente de equivalencias y seguimiento propio de egreso, con desglose de optativas.",
   "puertas": [
     {
       "id": "ci_ultimo_sha",

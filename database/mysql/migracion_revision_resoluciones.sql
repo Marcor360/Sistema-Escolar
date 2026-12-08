@@ -1,0 +1,1 @@
+ALTER TABLE resoluciones_estudios ADD COLUMN revision_documental VARCHAR(20) NULL, ADD COLUMN revision_numero INT NOT NULL DEFAULT 0, ADD COLUMN revision_evidencia VARCHAR(300) NULL, ADD COLUMN revision_usuario_id INT NULL, ADD COLUMN revision_fecha DATETIME NULL;

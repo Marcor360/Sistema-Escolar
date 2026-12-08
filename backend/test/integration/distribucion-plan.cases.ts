@@ -140,6 +140,14 @@ export function registrarDistribucionPlan(ctx: ContextoIntegracion) {
     expect((await ctx.api(rutaPlan+'/resoluciones',{method:'POST',token:root,body:{...resolucion,referenciaDocumental:'Otro expediente oficial'}})).response.status).toBe(409);
     const registradas=await ctx.api(rutaPlan+'/resoluciones',{token});
     expect(registradas.response.status).toBe(200);expect(registradas.data.datos).toEqual(expect.arrayContaining([expect.objectContaining({folio:'QA-001',estado:'PENDIENTE_CONCILIACION',autoridadEmisora:resolucion.autoridadEmisora})]));
+    const rutaRevision = rutaPlan + '/resoluciones/' + segunda.id + '/revision';
+    const revision = { revision: 0, estado: 'VALIDADA', evidencia: 'Revisión documental sintética QA' };
+    expect((await ctx.api(rutaRevision, { method: 'PATCH', token: root, body: revision })).response.status).toBe(403);
+    expect((await ctx.api(rutaRevision, { method: 'PATCH', token, body: revision })).response.status).toBe(200);
+    expect((await ctx.api(rutaRevision, { method: 'PATCH', token, body: revision })).response.status).toBe(409);
+    expect((await ctx.api(rutaPlan+'/resoluciones',{token})).data.datos).toEqual(expect.arrayContaining([
+      expect.objectContaining({id:segunda.id,revisionDocumental:'VALIDADA',revisionNumero:1,estado:'PENDIENTE_CONCILIACION'}),
+    ]));
     await post(rutaPlan + '/certificacion', {
       revision: 0,
       evidencia: 'Catálogo institucional de prueba',
