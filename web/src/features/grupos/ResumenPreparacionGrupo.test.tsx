@@ -13,3 +13,8 @@ it('distingue las materias del periodo de las asignaciones existentes',()=>{
   expect(screen.getByText('2 de 4 materias del periodo por revisar')).toBeTruthy();
   expect(screen.getByText('1 sin docente activo')).toBeTruthy();
 });
+
+it('distingue las materias obligatorias de las optativas',()=>{
+  render(<ResumenPreparacionGrupo resumen={{asignadas:1,sinDocente:0,inscritos:5,esperadas:1,pendientes:0,criterio:'OBLIGATORIAS'}}/>);
+  expect(screen.getByText('0 de 1 materias obligatorias por asignar o conciliar')).toBeTruthy();
+});

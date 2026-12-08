@@ -92,3 +92,7 @@ Los grupos regulares creados automáticamente al completar reinscripciones o coh
 ## Ingreso ordinario y revisión curricular (1.43.4)
 
 La primera inscripción ordinaria de un alumno sin inscripciones ni resoluciones previas puede vincular automáticamente la revisión histórica de la copia conservada del primer periodo académico. La evidencia identifica la solicitud ordinaria y el periodo; la bitácora registra al ejecutor. La vinculación se realiza dentro de la misma transacción que la inscripción y los cargos, incluso en cohortes mixtas. No se anticipa al estado pendiente de agrupación ni se modifica una vinculación existente. Si no existe copia histórica verificable, hay antecedentes o se ingresa en un periodo posterior, se mantiene la conciliación documental de Control Escolar. No supone aprobación de equivalencias ni modifica calificaciones, RVOE o certificación.
+
+## Preparación de grupos (1.43.5)
+
+Con una copia conservada del periodo, el indicador de preparación compara exclusivamente las materias obligatorias con las clases asignadas que tienen materia y contexto activos. Las optativas no asignadas no cuentan como faltantes obligatorios. Una obligatoria sin contexto activo sigue pendiente de conciliación. Para periodos sin copia se conserva el indicador informativo anterior de contextos activos; no se infiere obligatoriedad. No se crean clases retroactivamente, no se cambia el ciclo de vida de los grupos ni se modifica el cálculo de créditos o la selección de optativas.
