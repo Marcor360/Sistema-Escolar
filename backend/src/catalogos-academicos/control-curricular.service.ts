@@ -1,3 +1,4 @@
+import { prepararIndicadores } from './preparacion-curricular';
 import { resumenAvanceAlumno, EstadoMateriaAlumno } from './resumen-avance-alumno';
 import { avanceIua } from './avance-iua';
 import { exportacionAcademica } from './exportacion-academica';
@@ -242,8 +243,8 @@ export class ControlCurricularService {
     await this.scope.validarGestion(u, plantelId);
     const m = this.ds.manager;
     const carreras = await m.findBy(CarreraPlan, { plantelId, activo: true });
-    const [planes, grupos, clasesSinDocente, resoluciones] = await Promise.all([
-      m.countBy(DistribucionPlan, { carreraId: In(carreras.map((c) => c.id)) }),
+    const [distribuciones, grupos, clasesSinDocente, resoluciones, malla] = await Promise.all([
+      m.findBy(DistribucionPlan, { carreraId: In(carreras.map((c) => c.id)) }),
       m.countBy(Grupo, { plantelId, activo: true }),
       m
         .getRepository(GrupoMateria)
@@ -255,10 +256,20 @@ export class ControlCurricularService {
         })
         .getCount(),
       m.countBy(ResolucionEstudios, { carrera: { plantelId } }),
+      m.createQueryBuilder().from('sep_iua_malla', 'v')
+        .innerJoin(CarreraPlan, 'c', 'c.id=v.carrera_id')
+        .innerJoin(Materia, 'ma', 'ma.id=v.materia_id')
+        .select('v.carrera_id', 'carreraId').addSelect('v.materia_id', 'materiaId').addSelect('ma.activo', 'activa')
+        .where('c.plantel_id=:plantelId AND c.activo=:activo', { plantelId, activo: true })
+        .getRawMany<{ carreraId: number | string; materiaId: number | string; activa: boolean | number | string }>(),
     ]);
+    const preparacion = prepararIndicadores(carreras, malla.map(f => ({
+      carreraId: Number(f.carreraId), materiaId: Number(f.materiaId), activa: Number(f.activa) === 1,
+    })), distribuciones);
     return {
       planes: carreras.length,
-      conDistribucion: planes,
+      conDistribucion: distribuciones.length,
+      preparacion,
       gruposActivos: grupos,
       clasesSinDocente,
       resoluciones,
@@ -272,6 +283,10 @@ export class ControlCurricularService {
           'IUA_LOTE_VERIFICADO',
           'IUA_CONTEXTO_CONCILIADO',
           'IUA_PROGRAMA_PUBLICADO',
+          'DISTRIBUCION_PLAN',
+          'RVOE_REGISTRADO',
+          'CERTIFICACION_CONFIGURADA',
+          'RESOLUCION_ESTUDIOS',
         ]),
       },
       order: { id: 'DESC' },

@@ -51,3 +51,18 @@ Control Escolar conserva folio, fecha, estudios de origen, autoridad y referenci
 ## Distribución curricular desde Excel (1.42.3)
 
 En Carreras y planes → Distribución curricular, descarga XLSX vinculado al ID del plan y revisión. Las dos hojas contienen datos autorizados del plan y materias con ID/clave, periodo, tipo, créditos, horas y requisitos (IDs separados por comas). No se deducen créditos, horas o periodicidad. El servidor comprueba identidad del plan, revisión, alcance, formato, claves, malla oficial completa en la previsualización y seriación; no escribe registros al validar. Aplicar al formulario sustituye su borrador local; el guardado ordinario vuelve a comprobar revisión y materias dentro de transacción. Los periodos históricos mantienen su copia. Sin dependencias nuevas ni migraciones. CI, integración y UAT pendientes.
+
+
+## Integridad y preparación curricular (1.42.5)
+
+El guardado definitivo y la previsualización comparten la obligación de incluir todas las materias de la malla publicada. No cambia los planes no publicados ni las copias históricas de periodos. Control Escolar muestra por plantel y plan las asignaturas distribuidas, faltantes, inactivas y ajenas; la bitácora incorpora las acciones de distribución, RVOE, certificación y resolución. No certifica aprobación institucional ni egreso.
+
+### Carga por consola
+
+Compilar el backend con sus dependencias instaladas y ejecutar desde la raíz:
+
+```powershell
+node scripts/cargar-referencia-iua.cjs "C:\ruta\plantilla_iua.xlsx"
+```
+
+Sin opciones solo valida localmente, calcula SHA-256 e imprime conteos. Usa el mismo parser de diez hojas que la API. El formato original SEP todavía requiere normalización explícita; no se deducen campos ni se publican planes. Para una previsualización remota, configurar IUA_API_URL (HTTPS /api) y un token temporal SUPERADMIN en IUA_ACCESS_TOKEN fuera de Git; añadir `--preview`. Solo después de revisar el SHA-256, entorno, respaldo y autorización institucional, usar `--confirmar SHA256` para reenviar la previsualización y confirmar el mismo archivo en la API. No registrar el token ni persistir datos personales en Git. La carga solo crea referencia, no publica planes. CI y validación con archivo real pendientes.

@@ -18,6 +18,12 @@ export function validarDistribucion(dto: DistribucionDto) {
   }
 }
 
+export function exigirMallaCompleta(oficiales: readonly { id: number }[], ids: readonly number[]) {
+  const seleccion = new Set(ids);
+  if (oficiales.some(m => !seleccion.has(m.id)))
+    throw new ConflictException('La distribución debe incluir todas las materias de la malla publicada');
+}
+
 @Injectable()
 export class DistribucionService {
   constructor(
@@ -80,7 +86,7 @@ export class DistribucionService {
     const errores=referencias.filter(r=>!mapa.get(r.materiaId)?.activo||mapa.get(r.materiaId)?.clave!==r.clave);
     if(errores.length)throw new ConflictException(errores.slice(0,100).map(r=>'Materias fila '+r.fila+': clave o ID no corresponde al plan activo'));
     const ids=new Set(dto.materias.map(m=>m.materiaId));
-    if(oficiales.some(m=>!ids.has(m.id)))throw new ConflictException('La distribución debe incluir todas las materias de la malla publicada');
+    exigirMallaCompleta(oficiales, [...ids]);
     return {plan:dto,catalogo:catalogo.filter(m=>ids.has(m.id)).map(m=>({id:m.id,clave:m.clave,nombre:m.nombre})),total:dto.materias.length};
   }
   async guardar(id: number, dto: DistribucionDto, user: JwtUser) {
@@ -92,6 +98,7 @@ export class DistribucionService {
         throw new ConflictException('El plan está inactivo o cambió. Vuelve a cargarlo');
       const oficiales = await this.publicadas(m, id);
       const ids = dto.materias.map((a) => a.materiaId);
+      exigirMallaCompleta(oficiales, ids);
       const permitidas = oficiales.length ? oficiales : await m.findBy(Materia, { id: In(ids) });
       const activas = new Set(permitidas.filter((a) => a.activo).map((a) => a.id));
       if (ids.some((materia) => !activas.has(materia)))

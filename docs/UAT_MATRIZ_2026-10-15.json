@@ -1,6 +1,6 @@
 {
-  "version": "1.42.4",
-  "alcance": "Candidata 1.42.4. Versionado coordinado del monorepo y compilación Android local sin reutilizar una versión visible anterior.",
+  "version": "1.42.5",
+  "alcance": "Candidata 1.42.5. Integridad de mallas publicadas, preparación curricular por plantel, auditoría académica y validación/carga institucional por consola.",
   "escenarios": [
     {
       "id": "UAT-01",

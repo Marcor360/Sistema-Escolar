@@ -28,7 +28,7 @@ export function AuditoriaInstitucional() {
   }, [pagina]);
   return (
     <section>
-      <button onClick={() => setPagina(pagina ? 0 : 1)}>Auditoría de importaciones</button>
+      <button onClick={() => setPagina(pagina ? 0 : 1)}>Auditoría de importaciones y Control Escolar</button>
       {pagina > 0 && (
         <>
           {error && <p role="alert">{error}</p>}
@@ -38,7 +38,7 @@ export function AuditoriaInstitucional() {
                 <th>Fecha</th>
                 <th>Usuario</th>
                 <th>Acción</th>
-                <th>Detalle del lote</th>
+                <th>Detalle del evento</th>
               </tr>
             </thead>
             <tbody>
