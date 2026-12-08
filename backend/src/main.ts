@@ -31,6 +31,12 @@ async function bootstrap() {
 
   // Encabezados de seguridad
   app.use(helmet({ contentSecurityPolicy: false }));
+  // Los controladores públicos pueden definir una política explícita; los datos
+  // autenticados no se conservan en caché HTTP por defecto.
+  app.use((req: Request, res: Response, next: NextFunction) => {
+    if (req.path === '/api' || req.path.startsWith('/api/')) res.setHeader('Cache-Control', 'private, no-store');
+    next();
+  });
 
   // CORS: en producción, restringir con CORS_ORIGINS=https://portal.midominio.mx,https://otro
   const origenes = process.env.CORS_ORIGINS?.split(',').map((o) => o.trim());

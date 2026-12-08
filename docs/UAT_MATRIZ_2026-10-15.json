@@ -1,6 +1,6 @@
 {
-  "version": "1.43.8",
-  "alcance": "Candidata 1.43.8. Corrección del parser JSON global y del acceso web/móvil, conservando el límite especial de distribución curricular.",
+  "version": "1.43.9",
+  "alcance": "Candidata 1.43.9. Rutas navegables del Portal Alumno, enlaces directos, historial web y caché selectiva de recursos estáticos.",
   "escenarios": [
     {
       "id": "UAT-01",

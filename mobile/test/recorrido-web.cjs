@@ -16,7 +16,10 @@ const server = http.createServer((req, res) => {
     res.end();
     return;
   }
-  fs.readFile(file, (e, data) => {
+  const url = new URL(req.url, "http://localhost");
+  const rutaPortal = !/^\/(api|uploads|_expo|assets)(\/|$)/.test(url.pathname) && !path.extname(url.pathname);
+  const destino = rutaPortal && !fs.existsSync(file) ? path.join(root, "index.html") : file;
+  fs.readFile(destino, (e, data) => {
     if (e) {
       res.writeHead(404);
       res.end();
@@ -24,11 +27,11 @@ const server = http.createServer((req, res) => {
     }
     res.setHeader(
       "Content-Type",
-      file.endsWith(".js")
+      destino.endsWith(".js")
         ? "application/javascript"
-        : file.endsWith(".html")
+        : destino.endsWith(".html")
           ? "text/html"
-          : file.endsWith(".ttf")
+          : destino.endsWith(".ttf")
             ? "font/ttf"
             : "application/octet-stream",
     );
@@ -102,7 +105,7 @@ const server = http.createServer((req, res) => {
           }
           data = { pendiente: false };
         }
-        if (p.endsWith("/calendario/opciones")) data = { ciclos: [{ id: 1, nombre: "Octubre QA", activo: true, fechaInicio: "2026-10-01", fechaFin: "2026-10-31" }] };
+        if (p.endsWith("/calendario/opciones")) data = { ciclos: [{ id: 1, nombre: "Octubre QA", activo: true, fechaInicio: "2026-10-01", fechaFin: "2026-11-30" }] };
         if (p.endsWith("/calendario")) {
           const global = { id: 1, titulo: "Evento institucional QA", fechaInicio: "2026-10-15T12:00:00Z", fechaFin: null, imagenNombre: null };
           const plantel = { ...global, id: 2, titulo: "Evento del plantel QA" };
@@ -281,6 +284,15 @@ const server = http.createServer((req, res) => {
       expect(renovaciones).toBe(1);
       await expect(page.getByLabel("Logo de Instituto Universitario · Demo")).toBeVisible();
       await captura('inicio-alumno');
+      await expect(page).toHaveURL(/\/$/);
+      await page.getByRole('tab', { name: /calificaciones/i }).click();
+      await expect(page).toHaveURL(/\/calificaciones$/);
+      await page.goBack();
+      await expect(page).toHaveURL(/\/$/);
+      await page.goForward();
+      await expect(page).toHaveURL(/\/calificaciones$/);
+      await page.getByRole('tab', { name: 'Inicio del alumno', exact: true }).click();
+      await expect(page).toHaveURL(/\/$/);
       await page.getByRole('button', { name: 'Abrir menú principal', exact: true }).click();
       await expect(page.getByTestId('menu-lateral-alumno').getByRole('tab', { name: 'Ventanilla de trámites', exact: true })).toBeVisible();
       await captura('menu-alumno');
@@ -295,6 +307,7 @@ const server = http.createServer((req, res) => {
       await page.getByTestId('menu-lateral-alumno').getByRole('tab', { name: 'Ventanilla de trámites', exact: true }).click();
       await expect(page.getByRole('heading', { name: 'Ventanilla de trámites', exact: true })).toBeVisible();
       await page.getByRole('button', {name:'Preferencias de avisos',exact:true}).click();
+      await expect(page).toHaveURL(/\/tramites\/preferencias$/);
       const dispositivo = page.getByRole('switch', {name:'Dispositivo · General'});
       const correo = page.getByRole('switch', {name:'Correo opcional · General'});
       await dispositivo.click();
@@ -334,6 +347,7 @@ const server = http.createServer((req, res) => {
         await expect(page.getByRole('heading', { name: 'Mis tareas', exact: true })).toBeVisible();
       }
       const antesDeRecargar = renovaciones;
+      await expect(page).toHaveURL(/\/materias\/tareas(?:\?.*)?$/);
       await page.reload();
       await expect(page.getByRole('heading', { name: 'Mis tareas', exact: true })).toBeVisible();
       expect(renovaciones).toBe(antesDeRecargar + 1);
@@ -363,6 +377,27 @@ const server = http.createServer((req, res) => {
       await page.getByRole("button", { name: "2026-10-15: 2 evento(s)", exact: true }).click();
       await expect(page.getByRole("heading", { name: "Actividades del 2026-10-15", exact: true })).toBeVisible();
       await captura("calendario-escolar");
+      if (width === 1280) {
+        await expect(page).toHaveURL(/\/calendario\?.*mes=2026-10/);
+        await page.getByRole("tab", { name: "Inicio del alumno", exact: true }).click();
+        await expect(page).toHaveURL(/\/$/);
+        await page.getByRole("button", { name: "Abrir menú principal", exact: true }).click();
+        await page.getByTestId("menu-lateral-alumno").getByRole("tab", { name: "Calendario escolar", exact: true }).click();
+        await page.getByRole("button", { name: "Cerrar menú principal", exact: true }).click();
+        await page.getByRole("button", { name: "Mes siguiente", exact: true }).click();
+        await expect(page.getByRole("heading", { name: /Noviembre.*2026/i })).toBeVisible();
+        await expect(page).toHaveURL(/\/calendario\?.*mes=2026-11/);
+        await page.goBack();
+        await expect(page).toHaveURL(/\/$/);
+        await page.goBack();
+        await expect(page).toHaveURL(/\/calendario\?.*mes=2026-10/);
+        await expect(page.getByRole("heading", { name: /Octubre.*2026/i })).toBeVisible();
+        await page.goForward();
+        await expect(page).toHaveURL(/\/$/);
+        await page.goForward();
+        await expect(page).toHaveURL(/\/calendario\?.*mes=2026-11/);
+        await expect(page.getByRole("heading", { name: /Noviembre.*2026/i })).toBeVisible();
+      }
       for (const name of [
         /materias/i,
         /calificaciones/i,
@@ -536,6 +571,8 @@ const server = http.createServer((req, res) => {
       ).toBeVisible();
       await expect(page.getByTestId("cabecera-alumno")).toHaveCount(0);
       await expect(page.getByTestId("menu-lateral-alumno")).toHaveCount(0);
+      await page.goto("http://127.0.0.1:5190/perfil");
+      await expect(page.getByLabel("Correo institucional", { exact: true })).toBeVisible();
       await page.getByLabel("Correo institucional", { exact: true }).fill("qa@example.invalid");
       await page.getByLabel("Contraseña", { exact: true }).fill("Qa-password12");
       await page.getByRole("button", { name: "Entrar", exact: true }).click();
