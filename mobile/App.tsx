@@ -686,7 +686,7 @@ function AppInterna({ marca, setMarca }: { marca: Marca; setMarca: (marca: Marca
                 />
                 <AnchoPortalContext.Provider value={escritorio ? width - (menuAbierto ? 264 : 88) : width}>
                   <Tab.Navigator
-                    backBehavior={Platform.OS === "web" ? "history" : "firstRoute"}
+                    backBehavior={Platform.OS === "web" ? "fullHistory" : "firstRoute"}
                     tabBar={props => (
                       <NavegacionAlumno
                         {...props}

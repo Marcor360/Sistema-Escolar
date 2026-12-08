@@ -380,6 +380,7 @@ const server = http.createServer((req, res) => {
       if (width === 1280) {
         await expect(page).toHaveURL(/\/calendario\?.*mes=2026-10/);
         await page.getByRole("tab", { name: "Inicio del alumno", exact: true }).click();
+        await expect(page).toHaveURL(/\/$/);
         await page.getByRole("button", { name: "Abrir menú principal", exact: true }).click();
         await page.getByTestId("menu-lateral-alumno").getByRole("tab", { name: "Calendario escolar", exact: true }).click();
         await page.getByRole("button", { name: "Cerrar menú principal", exact: true }).click();
@@ -391,6 +392,11 @@ const server = http.createServer((req, res) => {
         await page.goBack();
         await expect(page).toHaveURL(/\/calendario\?.*mes=2026-10/);
         await expect(page.getByRole("heading", { name: /Octubre.*2026/i })).toBeVisible();
+        await page.goForward();
+        await expect(page).toHaveURL(/\/$/);
+        await page.goForward();
+        await expect(page).toHaveURL(/\/calendario\?.*mes=2026-11/);
+        await expect(page.getByRole("heading", { name: /Noviembre.*2026/i })).toBeVisible();
       }
       for (const name of [
         /materias/i,

@@ -1,6 +1,6 @@
 # Navegación web del Portal Alumno
 
-Candidata 1.43.9. Solo el portal web sincroniza React Navigation con History API; Android/iOS conservan la navegación y la restauración local existente. No hay dependencias ni migraciones nuevas.
+Candidata 1.43.9. Solo el portal web sincroniza React Navigation con History API y usa `fullHistory` para conservar visitas repetidas a una pestaña; Android/iOS conservan la navegación y la restauración local existente. No hay dependencias ni migraciones nuevas.
 
 | URL | Pantalla |
 | --- | --- |
