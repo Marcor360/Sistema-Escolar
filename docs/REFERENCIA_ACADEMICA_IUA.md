@@ -66,3 +66,10 @@ node scripts/cargar-referencia-iua.cjs "C:\ruta\plantilla_iua.xlsx"
 ```
 
 Sin opciones solo valida localmente, calcula SHA-256 e imprime conteos. Usa el mismo parser de diez hojas que la API. El formato original SEP todavía requiere normalización explícita; no se deducen campos ni se publican planes. Para una previsualización remota, configurar IUA_API_URL (HTTPS /api) y un token temporal SUPERADMIN en IUA_ACCESS_TOKEN fuera de Git; añadir `--preview`. Solo después de revisar el SHA-256, entorno, respaldo y autorización institucional, usar `--confirmar SHA256` para reenviar la previsualización y confirmar el mismo archivo en la API. No registrar el token ni persistir datos personales en Git. La carga solo crea referencia, no publica planes. CI y validación con archivo real pendientes.
+
+
+## Revisión documental y seguimiento propio (1.43.0)
+
+Control Escolar permite validar u observar la evidencia de una resolución mediante otro usuario autorizado, con alcance del plantel del plan y del expediente, referencia de revisión, versión concurrente y bitácora. La revisión no autoriza equivalencias, revalidaciones, créditos, notas ni expedición: el estado académico continúa pendiente de conciliación. Los registros históricos no se completan por inferencia. Migración incremental espejo sin eliminación de datos. No se añade flujo de gestión en Expo.
+
+Mi carrera muestra el desglose de asignaturas obligatorias/optativas y el estado documental de no adeudo, servicio social y conclusión según el expediente propio, sin detalles privados ni firma. Una evidencia registrada puede requerir revalidación; no supone que todos los requisitos sean aplicables o estén cumplidos. Las reglas de elección de optativas y los efectos académicos de resoluciones requieren programas y resoluciones autorizados; no se relaja el bloqueo de emisión existente. El historial de egreso indexa registros por clase e intento antes de proyectarlos, sin cambiar sus reglas. CI y UAT pendientes.

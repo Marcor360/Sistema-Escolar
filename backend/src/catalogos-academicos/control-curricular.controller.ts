@@ -1,13 +1,15 @@
 import type { Response } from 'express';
-import { Body, Controller, Get, Header, Param, ParseIntPipe, Post, Query, Res, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Header, Param, ParseIntPipe, Patch, Post, Query, Res, UseGuards } from '@nestjs/common';
+import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Roles } from '../common/roles.decorator';
 import { JwtAuthGuard } from '../common/jwt-auth.guard';
 import { RolesGuard } from '../common/roles.guard';
 import { CurrentUser, JwtUser } from '../common/current-user.decorator';
 import { PaginacionDto } from '../common/paginacion.dto';
 import { ControlCurricularService } from './control-curricular.service';
-import { ResolucionDto, RvoeDto, CertificacionDto } from './control-curricular.dto';
+import { ResolucionDto, RvoeDto, CertificacionDto, RevisionResolucionDto } from './control-curricular.dto';
 
+@ApiTags('control-curricular') @ApiBearerAuth()
 @Controller('academico/control-curricular')
 @UseGuards(JwtAuthGuard, RolesGuard)
 @Roles('ADMINISTRATIVO')
@@ -46,6 +48,13 @@ export class ControlCurricularController {
     @CurrentUser() u: JwtUser,
   ) {
     return this.servicio.registrarResolucion(id, d, u);
+  }
+  @Patch('planes/:id/resoluciones/:resolucionId/revision')
+  @Roles('ADMINISTRATIVO','DIRECTOR')
+  @ApiOperation({ summary: 'Validar u observar una resolución documental sin efectos académicos' })
+  revisarResolucion(@Param('id', ParseIntPipe) id: number, @Param('resolucionId', ParseIntPipe) resolucionId: number,
+    @Body() d: RevisionResolucionDto, @CurrentUser() u: JwtUser) {
+    return this.servicio.revisarResolucion(id, resolucionId, d, u);
   }
   @Get('mi-avance') @Header('Cache-Control', 'private, no-store') @Roles('ALUMNO') avance(@CurrentUser() u: JwtUser) {
     return this.servicio.avance(u);

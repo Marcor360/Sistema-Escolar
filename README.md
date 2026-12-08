@@ -1,6 +1,6 @@
 # Sistema Escolar Multiplataforma · IUA
 
-**Versión candidata: `1.42.6`** · Versiones visibles en administrativo, portal y app, con aviso opcional de actualización móvil publicada. CI, UAT y despliegue pendientes.
+**Versión candidata: `1.43.0`** · Revisión documental independiente de equivalencias y seguimiento propio de egreso, con desglose de optativas. CI, UAT y despliegue pendientes.
 
 Sistema escolar multiplataforma para operación académica, administrativa y financiera. Monorepo TypeScript con una API NestJS como única fuente de reglas de negocio; frontend web React/Vite y aplicación Expo **exclusiva para ALUMNO**. Las funciones de gestión, docentes, finanzas y superadministración solo están en web.
 

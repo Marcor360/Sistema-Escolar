@@ -1,0 +1,1 @@
+ALTER TABLE resoluciones_estudios ADD revision_documental NVARCHAR(20) NULL, revision_numero INT NOT NULL DEFAULT 0, revision_evidencia NVARCHAR(300) NULL, revision_usuario_id INT NULL, revision_fecha DATETIME2 NULL;

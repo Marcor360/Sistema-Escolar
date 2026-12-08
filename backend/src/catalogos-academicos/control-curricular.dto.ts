@@ -30,6 +30,12 @@ export class ResolucionDto {
   @IsString() @Length(8, 300) @Matches(/\S/) referenciaDocumental!: string;
 }
 
+export class RevisionResolucionDto {
+  @IsInt() @Min(0) revision!: number;
+  @IsIn(['VALIDADA', 'OBSERVADA']) estado!: 'VALIDADA' | 'OBSERVADA';
+  @IsString() @Length(8, 300) @Matches(/\S/) evidencia!: string;
+}
+
 export class AsignaturaCertificacionDto {
   @IsString() @Length(1, 20) clave!: string;
   @IsString() @Length(1, 40) idAsignatura!: string;

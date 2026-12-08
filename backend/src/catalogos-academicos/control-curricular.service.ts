@@ -1,3 +1,4 @@
+import { desgloseOptativas, seguimientoDocumentalEgreso } from './seguimiento-egreso';
 import { prepararIndicadores } from './preparacion-curricular';
 import { resumenAvanceAlumno, EstadoMateriaAlumno } from './resumen-avance-alumno';
 import { avanceIua } from './avance-iua';
@@ -10,6 +11,8 @@ import {
   CertificacionPlan,
   CarreraPlan,
   DistribucionPlan,
+  EgresoAlumno,
+  EgresoDocumento,
   Grupo,
   GrupoMateria,
   Inscripcion,
@@ -19,7 +22,7 @@ import {
 } from '../entities';
 import { ScopeService } from '../planteles/scope.service';
 import { JwtUser } from '../common/current-user.decorator';
-import { RvoeDto, ResolucionDto, CertificacionDto } from './control-curricular.dto';
+import { RvoeDto, ResolucionDto, CertificacionDto, RevisionResolucionDto } from './control-curricular.dto';
 import { historialEgreso, materiaCursada } from '../titulacion/historial-egreso';
 import { PaginacionDto } from '../common/paginacion.dto';
 
@@ -162,15 +165,51 @@ export class ControlCurricularService {
       return fila;
     });
   }
+  async revisarResolucion(id: number, resolucionId: number, d: RevisionResolucionDto, u: JwtUser) {
+    if (u.portal === 'MOVIL' || !u.roles.some(rol => ['ADMINISTRATIVO', 'DIRECTOR', 'SUPERADMIN'].includes(rol)))
+      throw new ForbiddenException('La revisión documental se realiza desde Control Escolar');
+    const carrera = await this.carrera(id, u);
+    const evidencia = d.evidencia.trim();
+    if (evidencia.length < 8) throw new ConflictException('Indica la referencia verificable de la revisión');
+    return this.ds.transaction(async m => {
+      const fila = await m.findOne(ResolucionEstudios, {
+        where: { id: resolucionId, carreraId: id }, lock: { mode: 'pessimistic_write' }, loadEagerRelations: false,
+      });
+      if (!fila) throw new NotFoundException('Resolución no encontrada');
+      const alumno = await m.findOne(Alumno, { where: { id: fila.alumnoId }, loadEagerRelations: false });
+      if (!alumno) throw new NotFoundException('Expediente no disponible');
+      await this.scope.validarGestion(u, alumno.plantelId);
+      if (fila.usuarioId === u.sub) throw new ForbiddenException('La revisión debe realizarla otro usuario autorizado');
+      if (fila.revisionNumero !== d.revision) throw new ConflictException('La revisión cambió. Vuelve a consultar la resolución');
+      if (d.estado === 'VALIDADA' && (!fila.autoridadEmisora?.trim() || !fila.referenciaDocumental?.trim()))
+        throw new ConflictException('El registro histórico no tiene autoridad o referencia documental; no puede validarse');
+      const fecha = new Date();
+      const revisionNumero = fila.revisionNumero + 1;
+      await m.update(ResolucionEstudios, fila.id, {
+        revisionDocumental: d.estado, revisionNumero, revisionEvidencia: evidencia,
+        revisionUsuarioId: u.sub, revisionFecha: fecha,
+      });
+      await m.insert(BitacoraAcademica, {
+        plantelId: carrera.plantelId, usuarioId: u.sub, entidadId: fila.id,
+        accion: 'RESOLUCION_REVISADA', detalle: d.estado + ' · revisión ' + revisionNumero, fecha,
+      });
+      return { id: fila.id, revisionDocumental: d.estado, revisionNumero, estado: 'PENDIENTE_CONCILIACION' };
+    });
+  }
   async avance(u: JwtUser) {
     if (!u.roles.includes('ALUMNO')) throw new ForbiddenException('Consulta disponible únicamente para el titular del expediente');
     const alumno = await this.ds.manager.findOneBy(Alumno, { usuarioId: u.sub });
     if (!alumno) throw new NotFoundException('Expediente no disponible');
-    const [h, inscripciones, resoluciones] = await Promise.all([
+    const [h, inscripciones, resoluciones, egreso] = await Promise.all([
       historialEgreso(this.ds.manager, alumno.id),
       this.ds.manager.findBy(Inscripcion, { alumnoId: alumno.id }),
       this.ds.manager.findBy(ResolucionEstudios, { alumnoId: alumno.id }),
+      this.ds.manager.findOne(EgresoAlumno, { where: { alumnoId: alumno.id }, select: { id: true }, loadEagerRelations: false }),
     ]);
+    const documentos = egreso ? await this.ds.manager.find(EgresoDocumento, {
+      where: { egresoId: egreso.id }, select: { id: true, tipo: true, createdAt: true }, order: { id: 'DESC' },
+    }) : [];
+    const egresoDocumental = seguimientoDocumentalEgreso(!!egreso, documentos);
     const ids = [
       ...new Set(
         [...inscripciones.map((i) => i.grupo.carreraId), ...resoluciones.map((r) => r.carreraId)].filter(
@@ -231,6 +270,7 @@ export class ControlCurricularService {
         rvoeReferencia:oficial?.regla.no_rvoe??null,
         acreditadas:oficial?.acreditadas??null,
         resumen:resumenAvanceAlumno(materiasPlan,!!oficial),materias:materiasPlan,
+         egresoDocumental, desglose: desgloseOptativas(materiasPlan, !!oficial),
       });
     }
     return resultados;
@@ -287,6 +327,7 @@ export class ControlCurricularService {
           'RVOE_REGISTRADO',
           'CERTIFICACION_CONFIGURADA',
           'RESOLUCION_ESTUDIOS',
+          'RESOLUCION_REVISADA',
         ]),
       },
       order: { id: 'DESC' },

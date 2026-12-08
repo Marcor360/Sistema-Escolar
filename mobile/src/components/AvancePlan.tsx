@@ -16,6 +16,8 @@ type Plan = {
   id:number;carrera:string;version:string;plantel:string;nivel:string;rvoeReferencia:string|null;acreditadas:number|null;
   resumen:{total:number;conteos:Record<Estado,number>|null;porcentaje:number|null;creditosPlan:number|null;creditosAcreditados:number|null;conclusionCurricular:boolean|null};
   materias:Materia[];
+  egresoDocumental?:{tipo:'NO_ADEUDO'|'SERVICIO_SOCIAL'|'CONCLUSION';estado:string;fecha:string|null}[];
+  desglose?:{obligatorias:{total:number;acreditadas:number|null};optativas:{total:number;acreditadas:number|null};sinTipo:number};
 };
 const filtros: {codigo:Estado;nombre:string}[] = [
   {codigo:'ACREDITADA',nombre:'Acreditadas'},{codigo:'EN_CURSO',nombre:'En curso'},
@@ -99,11 +101,17 @@ export function AvancePlan({abrirHistorial,abrirDocumentos}:{abrirHistorial?:()=
     {seccion==='creditos'&&<View style={base.tarjeta}><Text accessibilityRole="header" style={base.tituloTarjeta}>Mis créditos</Text>
       <Text>Créditos de asignaturas del plan: {plan.resumen.creditosPlan??'Sin confirmar'}</Text>
       <Text>Créditos de materias acreditadas: {plan.resumen.creditosAcreditados??'Sin confirmar'}</Text>
-      <Text style={base.secundario}>Solo se suman datos documentados de la distribución. No representan por sí solos el requisito de egreso ni incluyen créditos por una resolución sin conciliar.</Text>
+      {plan.desglose&&<><Text>Obligatorias acreditadas: {plan.desglose.obligatorias.acreditadas??'Sin confirmar'} / {plan.desglose.obligatorias.total}</Text><Text>Optativas acreditadas: {plan.desglose.optativas.acreditadas??'Sin confirmar'} / {plan.desglose.optativas.total}</Text>{plan.desglose.sinTipo>0&&<Text>Asignaturas sin tipo confirmado: {plan.desglose.sinTipo}</Text>}<Text style={base.secundario}>El mínimo exigido de optativas debe verificarse con el programa autorizado.</Text></>}
+      <Text style={base.secundario}>Solo se suman datos documentados de la distribución vigente. No representan por sí solos el requisito de egreso ni incluyen créditos por una resolución sin conciliar.</Text>
     </View>}
     {seccion==='egreso'&&<View style={base.tarjeta}><Text accessibilityRole="header" style={base.tituloTarjeta}>Requisitos de egreso</Text>
       <Text>Avance curricular: {plan.resumen.conclusionCurricular===null?'Por verificar':plan.resumen.conclusionCurricular?'Malla acreditada':'Asignaturas pendientes de acreditar o conciliar'}</Text>
-      <Text style={base.secundario}>Servicio social, liberación financiera, conclusión académica y demás requisitos: consulta su aplicabilidad y validación con Control Escolar. Esta pantalla no acredita elegibilidad para expedir certificados o títulos.</Text>
+      {!!plan.egresoDocumental?.length&&<><Text style={base.tituloTarjeta}>Documentos del expediente institucional</Text>
+        {plan.egresoDocumental.map(d=><View key={d.tipo} style={{paddingVertical:8}}>
+          <Text>{d.tipo==='NO_ADEUDO'?'Carta de no adeudo':d.tipo==='SERVICIO_SOCIAL'?'Servicio social':'Conclusión académica'}</Text>
+          <Text style={base.secundario}>{d.estado==='DOCUMENTADO'?'Evidencia registrada':d.estado==='SIN_EXPEDIENTE'?'Aún sin expediente de egreso':'Pendiente de documentar'}{d.fecha?' · '+d.fecha.slice(0,10):''}</Text>
+        </View>)}</>}
+      <Text style={base.secundario}>Los documentos pertenecen al expediente institucional y pueden requerir revalidación. Su aplicabilidad y los requisitos específicos del programa deben confirmarse con Control Escolar. Esta pantalla no acredita elegibilidad para expedir certificados o títulos.</Text>
       {abrirDocumentos&&enlace('Consultar mis documentos',abrirDocumentos)}
     </View>}
     </>}
