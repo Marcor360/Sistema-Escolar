@@ -1,3 +1,4 @@
+import { evaluarDestinoReinscripcion, SeriacionPendiente } from './seriacion-reinscripcion';
 import { cargarMateriasDelGrupo } from '../catalogos-academicos/materias-del-periodo';
 import { exigirGrupoCurricularIua } from '../catalogos-academicos/regla-iua';
 import { evaluarOrigenReinscripcion, MateriaPendiente } from './evaluacion-reinscripcion';
@@ -55,6 +56,7 @@ interface Cotizacion {
   movimiento: string;
   pendientes: MateriaPendiente[];
   sinMaterias: boolean;
+  seriaciones?: SeriacionPendiente[];
   ventana: [string, string];
   destino: { periodo: string; tipo: string; numero: number; ciclo: string; grupoId: number | null };
 }
@@ -220,7 +222,7 @@ export class ReinscripcionPeriodoService {
         );
     }
     if(d.grupoId && await m.getRepository(ParticipacionAsignatura).existsBy({alumnoId:d.alumnoId,estado:'ACTIVA',grupoMateria:{grupoId:d.grupoId}}))throw new ConflictException('El alumno ya recursa en el grupo destino; selecciona otro grupo para no duplicar el intento');
-    const academico = await evaluarOrigenReinscripcion(m, origen),
+    const academico = await evaluarDestinoReinscripcion(m, origen, destino),
       movimiento =
         destino.numero === anterior.numero + 1
           ? 'AVANCE'
@@ -230,15 +232,15 @@ export class ReinscripcionPeriodoService {
               ? 'REPETICION'
               : 'SALTO';
     if (
-      (movimiento !== 'AVANCE' || academico.pendientes.length || academico.sinMaterias) &&
+      (movimiento !== 'AVANCE' || academico.pendientes.length || academico.sinMaterias || academico.seriaciones.length) &&
       (!d.motivo?.trim() || d.motivo.trim().length < 10 || !d.documentoRef?.trim() || d.documentoRef.trim().length < 5)
     )
       throw new ConflictException(
-        'El movimiento excepcional o con materias pendientes exige motivo y referencia documental de Control Escolar',
+        'El movimiento excepcional o con materias pendientes o seriaciones exige motivo y referencia documental de Control Escolar',
       );
-    if ((academico.pendientes.length || academico.sinMaterias) && d.condicion !== 'CONDICIONAL')
+    if ((academico.pendientes.length || academico.sinMaterias || academico.seriaciones.length) && d.condicion !== 'CONDICIONAL')
       throw new ConflictException(
-        'Faltan resultados definitivos aprobatorios publicados; Control Escolar debe autorizar expresamente el avance condicional',
+        'Faltan resultados definitivos aprobatorios publicados o requisitos de seriación; Control Escolar debe autorizar expresamente el avance condicional',
       );
     const conceptos = await m.getRepository(ConceptoPago).find({
       where: { id: In(d.conceptoIds), activo: true },
@@ -295,11 +297,11 @@ export class ReinscripcionPeriodoService {
     };
   }
   private visible(c: Cotizacion, u: JwtUser) {
-    const { academicoHash, pendientes, sinMaterias, ...resto } = c;
+    const { academicoHash, pendientes, sinMaterias, seriaciones, ...resto } = c;
     void academicoHash;
     return {
       ...resto,
-      ...(u.roles.some((r) => ['ADMINISTRATIVO', 'SUPERADMIN'].includes(r)) ? { pendientes, sinMaterias } : {}),
+      ...(u.roles.some((r) => ['ADMINISTRATIVO', 'SUPERADMIN'].includes(r)) ? { pendientes, sinMaterias, seriaciones: seriaciones ?? [] } : {}),
     };
   }
   preview(d: ReinscripcionPeriodoDto, u: JwtUser) {
@@ -489,7 +491,7 @@ export class ReinscripcionPeriodoService {
       ['ACTIVO', 'PREPARACION'].includes(ciclo.estado) &&
       hash([p.fechaInicio ?? ciclo.fechaInicio, p.fechaFin ?? ciclo.fechaFin]) === hash(c.ventana) &&
       !otras.some((i) => i.id !== r.origenInscripcionId) &&
-      (await evaluarOrigenReinscripcion(m, origen)).academicoHash === r.academicoHash
+      (await evaluarDestinoReinscripcion(m, origen, p)).academicoHash === r.academicoHash
     );
   }
   private async asignar(m: EntityManager, r: ReinscripcionPeriodo, g: Grupo, u: JwtUser) {

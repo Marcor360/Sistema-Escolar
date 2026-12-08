@@ -1,6 +1,6 @@
 {
-  "version": "1.43.6",
-  "alcance": "Candidata 1.43.6. Conciliación documentada de materias obligatorias en grupos regulares vacíos con copia curricular conservada.",
+  "version": "1.43.7",
+  "alcance": "Candidata 1.43.7. Validación de seriaciones documentadas de materias obligatorias en reinscripción y avance condicional.",
   "puertas": [
     {
       "id": "ci_ultimo_sha",

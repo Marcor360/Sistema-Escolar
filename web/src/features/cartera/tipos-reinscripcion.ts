@@ -51,6 +51,7 @@ export interface Concepto {
   activo: boolean;
 }
 export interface Cotizacion {
+  seriaciones?: { materiaId: number; materia: string; requisitoId: number; requisito: string }[];
   cotizacion: string;
   total: number;
   conceptos: { conceptoId: number; nombre: string; monto: number; descuento?: number }[];

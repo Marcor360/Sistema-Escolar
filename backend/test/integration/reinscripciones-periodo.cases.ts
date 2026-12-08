@@ -240,6 +240,29 @@ export function registrarReinscripcionesPeriodo(ctx: ContextoIntegracion) {
       autorizar,
     };
   };
+  it('reinscripción: seriación de un periodo previo sin acreditar exige excepción y no expone detalles a Finanzas', async () => {
+    const f = await preparar(), a = await f.alumno();
+    const requisito = await f.ds.getRepository(Materia).save({ clave: 'SR'+ctx.sufijo, nombre: 'Requisito previo QA', creditos: 4 });
+    const destino = await f.ds.getRepository(Materia).save({ clave: 'SD'+ctx.sufijo, nombre: 'Materia destino QA', creditos: 4 });
+    const plan = await ctx.api('/academico/catalogos/carreras/'+f.carrera.id+'/distribucion', {
+      method: 'PATCH', token: f.root, body: { revision: 0, duracion: 4, periodicidad: 'CUATRIMESTRAL', modalidad: 'Mixta', fuente: 'Programa sintético seriación QA',
+        materias: [
+          { materiaId: requisito.id, periodo: 2, tipo: 'OBLIGATORIA', creditos: 4, horas: 40, requisitos: [] },
+          { materiaId: f.clase.materiaId, periodo: 3, tipo: 'OBLIGATORIA', creditos: 5, horas: 40, requisitos: [] },
+          { materiaId: destino.id, periodo: 4, tipo: 'OBLIGATORIA', creditos: 4, horas: 40, requisitos: [requisito.id] },
+        ] },
+    });
+    expect(plan.response.status).toBe(200);
+    const ruta = '/cartera/reinscripciones/previsualizar';
+    expect((await f.post(ruta, a.payload, f.admin)).response.status).toBe(409);
+    const excepcion = { ...a.payload, condicion: 'CONDICIONAL', motivo: 'Excepción documentada de seriación', documentoRef: 'ACTA-QA-001' };
+    const previa = await f.post(ruta, excepcion, f.admin);
+    expect(previa.response.status).toBe(201);
+    expect(previa.data.seriaciones).toEqual([{ materiaId: destino.id, materia: destino.nombre, requisitoId: requisito.id, requisito: requisito.nombre }]);
+    const fin = await f.post(ruta, excepcion, f.fin);
+    expect(fin.response.status).toBe(201);
+    expect(fin.data.seriaciones).toBeUndefined();
+  });
   it('reinscripción por periodo: precio autorizado, cuotas sin doble total, idempotencia e historial intacto', async () => {
     const f = await preparar(),
       a = await f.alumno(),
