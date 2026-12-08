@@ -1,8 +1,9 @@
 import type { Response } from 'express';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { DistribucionService } from './distribucion.service';
+import { PaginacionDto } from '../common/paginacion.dto';
 import { DistribucionDto } from './distribucion.dto';
-import { BadRequestException, Body, Controller, Get, Param, ParseIntPipe, Patch, Post, Query, Res, UploadedFile, UseGuards, UseInterceptors } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Get, Header, Param, ParseIntPipe, Patch, Post, Query, Res, UploadedFile, UseGuards, UseInterceptors } from '@nestjs/common';
 import { ApiBearerAuth, ApiBody, ApiConsumes, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { JwtAuthGuard } from '../common/jwt-auth.guard';
 import { RolesGuard } from '../common/roles.guard';
@@ -29,6 +30,18 @@ export class CatalogosAcademicosController {
   previewExcel(@Param('id',ParseIntPipe) id:number,@UploadedFile() archivo:Express.Multer.File,@CurrentUser() u:JwtUser){
     if(!archivo?.buffer)throw new BadRequestException('Adjunta la plantilla XLSX');
     return this.distribucion.previewExcel(id,archivo.buffer,archivo.originalname,u);
+  }
+  @Get('carreras/:id/distribucion/historial')
+  @Header('Cache-Control', 'private, no-store')
+  @ApiOperation({ summary: 'Listar revisiones conservadas de la distribución curricular' })
+  historial(@Param('id', ParseIntPipe) id: number, @Query() q: PaginacionDto, @CurrentUser() u: JwtUser) {
+    return this.distribucion.historial(id, q, u);
+  }
+  @Get('carreras/:id/distribucion/historial/:revision')
+  @Header('Cache-Control', 'private, no-store')
+  @ApiOperation({ summary: 'Consultar una revisión curricular histórica sin modificarla' })
+  revision(@Param('id', ParseIntPipe) id: number, @Param('revision', ParseIntPipe) revision: number, @CurrentUser() u: JwtUser) {
+    return this.distribucion.revision(id, revision, u);
   }
   @Get('carreras/:id/distribucion')
   plan(@Param('id', ParseIntPipe) id: number, @CurrentUser() u: JwtUser) { return this.distribucion.obtener(id,u); }
