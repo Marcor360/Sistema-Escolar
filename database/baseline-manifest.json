@@ -77,7 +77,8 @@
         "migracion_distribucion_plan.sql",
         "migracion_resoluciones_documentadas.sql",
         "migracion_revision_resoluciones.sql",
-        "migracion_historial_distribucion.sql"
+        "migracion_historial_distribucion.sql",
+        "migracion_revision_curricular_alumno.sql"
       ]
     },
     "sqlserver": {
@@ -155,7 +156,8 @@
         "migracion_distribucion_plan.sql",
         "migracion_resoluciones_documentadas.sql",
         "migracion_revision_resoluciones.sql",
-        "migracion_historial_distribucion.sql"
+        "migracion_historial_distribucion.sql",
+        "migracion_revision_curricular_alumno.sql"
       ]
     }
   }

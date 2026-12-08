@@ -11,6 +11,8 @@ import {
   CertificacionPlan,
   CarreraPlan,
   DistribucionPlan,
+  DistribucionPlanHistorial,
+  RevisionCurricularAlumno,
   EgresoAlumno,
   EgresoDocumento,
   Grupo,
@@ -22,7 +24,7 @@ import {
 } from '../entities';
 import { ScopeService } from '../planteles/scope.service';
 import { JwtUser } from '../common/current-user.decorator';
-import { RvoeDto, ResolucionDto, CertificacionDto, RevisionResolucionDto } from './control-curricular.dto';
+import { RvoeDto, ResolucionDto, CertificacionDto, RevisionResolucionDto, VincularRevisionDto } from './control-curricular.dto';
 import { historialEgreso, materiaCursada } from '../titulacion/historial-egreso';
 import { PaginacionDto } from '../common/paginacion.dto';
 
@@ -196,6 +198,43 @@ export class ControlCurricularService {
       return { id: fila.id, revisionDocumental: d.estado, revisionNumero, estado: 'PENDIENTE_CONCILIACION' };
     });
   }
+  async revisionAlumno(id: number, alumnoId: number, u: JwtUser) {
+    if (u.portal === 'MOVIL') throw new ForbiddenException('Consulta administrativa');
+    const carrera = await this.carrera(id, u);
+    if (!await this.ds.manager.existsBy(Inscripcion, { alumnoId, grupo: { carreraId: id, plantelId: carrera.plantelId } }))
+      throw new NotFoundException('El alumno no tiene historial en este plan');
+    const alumno = await this.ds.manager.findOneBy(Alumno, { id: alumnoId });
+    if (!alumno || alumno.plantelId !== carrera.plantelId) throw new NotFoundException('Expediente no disponible en el plantel');
+    return { vinculacion: await this.ds.manager.findOneBy(RevisionCurricularAlumno, { alumnoId, carreraId: id }) };
+  }
+  async vincularRevision(id: number, alumnoId: number, d: VincularRevisionDto, u: JwtUser) {
+    if (u.portal === 'MOVIL') throw new ForbiddenException('Operación administrativa');
+    const carrera = await this.carrera(id, u);
+    const evidencia = d.evidencia.trim();
+    if (evidencia.length < 8) throw new ConflictException('Indica la autorización documental de la revisión');
+    return this.ds.transaction(async m => {
+      const alumno = await m.findOne(Alumno, { where: { id: alumnoId }, loadEagerRelations: false, lock: { mode: 'pessimistic_write' } });
+      if (!alumno || alumno.plantelId !== carrera.plantelId ||
+          !await m.existsBy(Inscripcion, { alumnoId, grupo: { carreraId: id, plantelId: carrera.plantelId } }))
+        throw new NotFoundException('Expediente sin historial autorizado en este plan');
+      const anterior = await m.findOneBy(RevisionCurricularAlumno, { alumnoId, carreraId: id });
+      if (anterior) {
+        if (anterior.revision === d.revision && anterior.evidencia === evidencia) return anterior;
+        throw new ConflictException('El expediente ya tiene una revisión vinculada. Requiere conciliación institucional');
+      }
+      if (!await m.existsBy(DistribucionPlanHistorial, { carreraId: id, revision: d.revision }))
+        throw new NotFoundException('No existe una copia conservada de esa revisión');
+      const fila = m.create(RevisionCurricularAlumno, {
+        alumnoId, carreraId: id, revision: d.revision, evidencia, usuarioId: u.sub, fecha: new Date(),
+      });
+      await m.insert(RevisionCurricularAlumno, fila);
+      await m.insert(BitacoraAcademica, {
+        plantelId: carrera.plantelId, usuarioId: u.sub, entidadId: alumnoId,
+        accion: 'REVISION_CURRICULAR_VINCULADA', detalle: 'Plan ' + id + ' · revisión ' + d.revision, fecha: new Date(),
+      });
+      return fila;
+    });
+  }
   async avance(u: JwtUser) {
     if (!u.roles.includes('ALUMNO')) throw new ForbiddenException('Consulta disponible únicamente para el titular del expediente');
     const alumno = await this.ds.manager.findOneBy(Alumno, { usuarioId: u.sub });
@@ -221,14 +260,19 @@ export class ControlCurricularService {
       where: { carreraId: In(ids) },
       relations: { carrera: true },
     });
+    const vinculaciones = await this.ds.manager.find(RevisionCurricularAlumno, {
+      where: { alumnoId: alumno.id, carreraId: In(ids) }, relations: { distribucion: true },
+    });
+    const vinculada = new Map(vinculaciones.map(v => [v.carreraId, v.distribucion]));
     const materias = await this.ds.manager.findBy(Materia, {
-      id: In([...new Set(planes.flatMap((p) => p.materias.map((f) => f.materiaId)))]),
+      id: In([...new Set([...planes, ...vinculada.values()].flatMap(p => p.materias.map(f => f.materiaId)))]),
     });
     const catalogo = new Map(materias.map((f) => [f.id, f]));
     const carreras = await this.ds.manager.find(CarreraPlan, { where: { id: In(ids) }, relations: { plantel: true, nivel: true }, order: { id: 'ASC' } });
     const resultados = [];
     for (const carrera of carreras) {
-      const plan = planes.find((p) => p.carreraId === carrera.id);
+      const historica = vinculada.get(carrera.id);
+      const plan = historica ?? planes.find((p) => p.carreraId === carrera.id);
       const oficial = await avanceIua(this.ds.manager, alumno.id, carrera.id, h);
       if (!oficial && !plan) continue;
       const distribuidas = new Map(plan?.materias.map((f) => [f.materiaId, f]));
@@ -260,13 +304,15 @@ export class ControlCurricularService {
         const d=distribuidas.get(f.id);
         return {
           id:f.id, periodo:d?.periodo??null, nombre:f.nombre, tipo:d?.tipo??null,
-          creditos:d?.creditos??null, codigoEstado:f.codigoEstado,
+          creditos:historica ? d?.creditos??null : null, codigoEstado:f.codigoEstado,
           estado:reconocidas.has(f.id)&&!oficial?'Resolución registrada':f.estado,
           resolucionRegistrada:reconocidas.has(f.id),
         };
       });
       resultados.push({
         id:carrera.id,carrera:carrera.nombre,version:carrera.versionPlan,plantel:carrera.plantel.nombre,nivel:carrera.nivel.nombre,
+        revisionCurricular: historica?.revision ?? null,
+        revisionReferencia: plan?.revision ?? null,
         rvoeReferencia:oficial?.regla.no_rvoe??null,
         acreditadas:oficial?.acreditadas??null,
         resumen:resumenAvanceAlumno(materiasPlan,!!oficial),materias:materiasPlan,
@@ -328,6 +374,7 @@ export class ControlCurricularService {
           'CERTIFICACION_CONFIGURADA',
           'RESOLUCION_ESTUDIOS',
           'RESOLUCION_REVISADA',
+          'REVISION_CURRICULAR_VINCULADA',
         ]),
       },
       order: { id: 'DESC' },

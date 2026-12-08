@@ -1,3 +1,4 @@
+import { VinculacionCurricular } from './VinculacionCurricular';
 import { ListadoResolucionesPlan } from './ListadoResolucionesPlan';
 import { FormEvent, useEffect, useState } from 'react';
 import { api, mensajeDeError } from '../api/client';
@@ -123,6 +124,7 @@ export function ControlDocumentalPlan({
           ['rvoe', 'Historial de RVOE'],
           ['resoluciones', 'Equivalencias y revalidaciones'],
           ['certificacion', 'Certificación'],
+          ['revisionAlumno', 'Revisión por alumno'],
         ].map(([k, t]) => (
           <button
             type="button"
@@ -138,7 +140,8 @@ export function ControlDocumentalPlan({
       {error && <p role="alert">{error}</p>}
       {mensaje && <p role="status">{mensaje}</p>}
       {vista==='resoluciones' && <ListadoResolucionesPlan key={id} ruta={ruta} recarga={recargaResoluciones} materias={materias}/>}
-      {vista && listo && (
+      {vista === 'revisionAlumno' && <VinculacionCurricular key={id} ruta={ruta} plantelId={plantelId} />}
+      {vista && vista !== 'revisionAlumno' && listo && (
         <form key={vista} onSubmit={guardar}>
           <fieldset disabled={ocupado}>
             {vista === 'rvoe' && (

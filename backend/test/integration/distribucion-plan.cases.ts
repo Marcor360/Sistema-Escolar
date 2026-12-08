@@ -169,7 +169,22 @@ export function registrarDistribucionPlan(ctx: ContextoIntegracion) {
     expect((await ctx.api(ruta + '/historial/1', { token: alumnoToken })).response.status).toBe(403);
     expect((await ctx.api(control + '/mi-avance', { token: root })).response.status).toBe(403);
     expect((await ctx.api(control + '/mi-avance', { token })).response.status).toBe(403);
+    const rutaVinculo = rutaPlan + '/alumnos/' + alumno.id + '/revision';
+    expect((await ctx.api(rutaVinculo, { token })).data.vinculacion).toBeNull();
+    expect((await ctx.api(rutaVinculo, { token: alumnoToken })).response.status).toBe(403);
+    const previo = await ctx.api(control + '/mi-avance', { token: alumnoToken });
+    expect(previo.data).toEqual(expect.arrayContaining([expect.objectContaining({ id:carrera.id, revisionCurricular:null, resumen:expect.objectContaining({creditosPlan:null}) })]));
+    const vinculo = { revision:1, evidencia:'Autorización curricular sintética QA' };
+    expect((await ctx.api(rutaVinculo, { method:'POST', token:alumnoToken, body:vinculo })).response.status).toBe(403);
+    expect((await ctx.api(rutaVinculo, { method:'POST', token, body:{...vinculo,revision:999} })).response.status).toBe(404);
+    expect((await ctx.api(rutaVinculo, { method:'POST', token, body:vinculo })).response.status).toBe(201);
+    expect((await ctx.api(rutaVinculo, { method:'POST', token, body:vinculo })).response.status).toBe(201);
+    expect((await ctx.api(rutaVinculo, { method:'POST', token, body:{...vinculo,revision:2} })).response.status).toBe(409);
     const propio=await ctx.api(control + '/mi-avance', { token: alumnoToken });
+    expect(propio.data).toEqual(expect.arrayContaining([expect.objectContaining({
+      id:carrera.id,revisionCurricular:1,revisionReferencia:1,
+      materias:expect.arrayContaining([expect.objectContaining({id:materia.id,periodo:1,creditos:4}),expect.objectContaining({id:optativa.id,periodo:1})]),
+    })]));
     expect(propio.response.status).toBe(200);
     expect(propio.response.headers.get('cache-control')).toContain('no-store');
     expect(propio.data).toEqual(
