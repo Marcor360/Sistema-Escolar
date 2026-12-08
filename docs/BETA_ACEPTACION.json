@@ -1,6 +1,6 @@
 {
-  "version": "1.43.0",
-  "alcance": "Candidata 1.43.0. Revisión documental independiente de equivalencias y seguimiento propio de egreso, con desglose de optativas.",
+  "version": "1.43.1",
+  "alcance": "Candidata 1.43.1. Historial inmutable y consulta administrativa de revisiones de distribución curricular.",
   "puertas": [
     {
       "id": "ci_ultimo_sha",

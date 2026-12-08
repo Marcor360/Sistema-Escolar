@@ -1,3 +1,4 @@
+import { HistorialDistribucion } from '../components/HistorialDistribucion';
 import { ImportarDistribucion, PreviewDistribucion } from '../components/ImportarDistribucion';
 import { ControlDocumentalPlan } from '../components/ControlDocumentalPlan';
 import { FormEvent, useEffect, useState } from 'react';
@@ -317,6 +318,7 @@ export function DistribucionPlan({ id, volver }: { id: string; volver: () => voi
           </fieldset>
         </form>
       )}
+      {listo && <HistorialDistribucion key={id} ruta={ruta} revisionActual={cabecera.revision} catalogo={catalogo} />}
       {listo && <ControlDocumentalPlan id={id} plantelId={plantelId} materias={catalogo.filter(m=>mapa.has(m.id))}/>}
     </main>
   );

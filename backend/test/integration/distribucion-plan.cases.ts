@@ -79,6 +79,16 @@ export function registrarDistribucionPlan(ctx: ContextoIntegracion) {
     expect(
       (await guardar({ ...plan, revision: 1, materias: [{ ...obligatoria, periodo: 2 }] })).response.status,
     ).toBe(200);
+    const historial = await ctx.api(ruta + '/historial?porPagina=1', { token });
+    expect(historial.response.status).toBe(200);
+    expect(historial.response.headers.get('cache-control')).toContain('no-store');
+    expect(historial.data.total).toBe(2);
+    expect(historial.data.datos).toEqual([expect.objectContaining({ revision: 2, usuarioId: ctx.adminId })]);
+    const primeraRevision = await ctx.api(ruta + '/historial/1', { token });
+    expect(primeraRevision.response.status).toBe(200);
+    expect(primeraRevision.data.materias).toEqual(plan.materias);
+    expect((await ctx.api(ruta + '/historial/2', { token })).data.materias).toEqual([{ ...obligatoria, periodo: 2 }]);
+    expect((await ctx.api(ruta + '/historial/999', { token })).response.status).toBe(404);
     const previstas = await ctx.api('/academico/catalogos/periodos/' + periodo.id + '/materias-previstas', {
       token,
     });
@@ -155,6 +165,8 @@ export function registrarDistribucionPlan(ctx: ContextoIntegracion) {
       asignaturas: [{ clave: materia.clave, idAsignatura: '100', idTipoAsignatura: '1', creditos: '4' }],
     });
     const alumnoToken = await ctx.emitirToken(correo);
+    expect((await ctx.api(ruta + '/historial', { token: alumnoToken })).response.status).toBe(403);
+    expect((await ctx.api(ruta + '/historial/1', { token: alumnoToken })).response.status).toBe(403);
     expect((await ctx.api(control + '/mi-avance', { token: root })).response.status).toBe(403);
     expect((await ctx.api(control + '/mi-avance', { token })).response.status).toBe(403);
     const propio=await ctx.api(control + '/mi-avance', { token: alumnoToken });

@@ -1,11 +1,12 @@
 import { leerDistribucion, plantillaDistribucion } from './distribucion-excel';
-import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import { ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { DataSource, EntityManager, In } from 'typeorm';
-import { BitacoraAcademica, CarreraPlan, DistribucionPlan, Materia } from '../entities';
+import { BitacoraAcademica, CarreraPlan, DistribucionPlan, DistribucionPlanHistorial, Materia } from '../entities';
 import { JwtUser } from '../common/current-user.decorator';
 import { ScopeService } from '../planteles/scope.service';
 import { distribucionDelPeriodo } from './materias-del-periodo';
 import { PeriodoAcademico } from '../entities/periodo-academico.entity';
+import { PaginacionDto } from '../common/paginacion.dto';
 import { DistribucionDto } from './distribucion.dto';
 
 export function validarDistribucion(dto: DistribucionDto) {
@@ -58,6 +59,23 @@ export class DistribucionService {
       oficiales.length || !ids.length ? oficiales : await this.ds.manager.findBy(Materia, { id: In(ids) });
     return { plan, catalogo, publicado: oficiales.length > 0 };
   }
+  async historial(id: number, q: PaginacionDto, user: JwtUser) {
+    if (user.portal === 'MOVIL') throw new ForbiddenException('Consulta administrativa');
+    await this.carrera(this.ds.manager, id, user);
+    const [datos, total] = await this.ds.manager.findAndCount(DistribucionPlanHistorial, {
+      where: { carreraId: id },
+      select: { carreraId: true, revision: true, duracion: true, modalidad: true, periodicidad: true, fuente: true, usuarioId: true, fecha: true },
+      order: { revision: 'DESC' }, skip: (q.pagina - 1) * q.porPagina, take: q.porPagina,
+    });
+    return { datos, total, pagina: q.pagina, porPagina: q.porPagina };
+  }
+  async revision(id: number, revision: number, user: JwtUser) {
+    if (user.portal === 'MOVIL') throw new ForbiddenException('Consulta administrativa');
+    await this.carrera(this.ds.manager, id, user);
+    const fila = await this.ds.manager.findOneBy(DistribucionPlanHistorial, { carreraId: id, revision });
+    if (!fila) throw new NotFoundException('No existe una copia conservada de esta revisión');
+    return fila;
+  }
   async previstas(id: number, user: JwtUser) {
     const periodo = await this.ds.manager.findOneBy(PeriodoAcademico, { id });
     if (!periodo) throw new NotFoundException('Periodo no encontrado');
@@ -104,6 +122,11 @@ export class DistribucionService {
       if (ids.some((materia) => !activas.has(materia)))
         throw new ConflictException('Selecciona materias activas del plan');
       const plan = await m.save(DistribucionPlan, { ...dto, carreraId: id, revision: dto.revision + 1 });
+      await m.insert(DistribucionPlanHistorial, {
+        carreraId: id, revision: plan.revision, duracion: plan.duracion,
+        modalidad: plan.modalidad, periodicidad: plan.periodicidad, fuente: plan.fuente,
+        materias: plan.materias, usuarioId: user.sub, fecha: new Date(),
+      });
       await m.insert(BitacoraAcademica, {
         usuarioId: user.sub,
         plantelId: carrera.plantelId,

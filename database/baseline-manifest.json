@@ -76,7 +76,8 @@
         "migracion_sep_iua_conciliacion.sql",
         "migracion_distribucion_plan.sql",
         "migracion_resoluciones_documentadas.sql",
-        "migracion_revision_resoluciones.sql"
+        "migracion_revision_resoluciones.sql",
+        "migracion_historial_distribucion.sql"
       ]
     },
     "sqlserver": {
@@ -153,7 +154,8 @@
         "migracion_sep_iua_conciliacion.sql",
         "migracion_distribucion_plan.sql",
         "migracion_resoluciones_documentadas.sql",
-        "migracion_revision_resoluciones.sql"
+        "migracion_revision_resoluciones.sql",
+        "migracion_historial_distribucion.sql"
       ]
     }
   }
