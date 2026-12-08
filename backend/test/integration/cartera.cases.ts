@@ -1,6 +1,6 @@
 import { curpFicticia } from './identidad-ficticia';
 import { expect, it } from '@jest/globals';
-import { Cargo, ConceptoPago, AperturaCartera, Grupo, Usuario, Inscripcion } from '../../src/entities';
+import { Cargo, ConceptoPago, AperturaCartera, Grupo, Usuario, Inscripcion, RevisionCurricularAlumno } from '../../src/entities';
 import { ContextoIntegracion } from './contexto';
 import { EntitySubscriberInterface } from 'typeorm';
 import { randomUUID } from 'crypto';
@@ -15,7 +15,13 @@ export function registrarCartera(ctx: ContextoIntegracion) {
     const ciclo = await post('/academico/ciclos', { clave: `AC${ctx.sufijo}`, nombre: 'Ciclo cartera', fechaInicio: '2054-01-01', fechaFin: '2054-12-31' });
     const nivel = await post('/academico/catalogos/niveles', { plantelId: ctx.plantelId, clave: `AC${ctx.sufijo}`, nombre: 'Nivel cartera' });
     const carrera = await post('/academico/catalogos/carreras', { plantelId: ctx.plantelId, nivelId: nivel.id, clave: `AC${ctx.sufijo}`, nombre: 'Plan cartera', versionPlan: 'QA' });
+    const materia = await post('/academico/materias', { clave: 'ACM'+ctx.sufijo, nombre: 'Materia ingreso QA', creditos: 4 });
+    const rutaPlan = '/academico/catalogos/carreras/'+carrera.id+'/distribucion';
+    const plan = { revision: 0, duracion: 2, periodicidad: 'ANUAL', modalidad: 'Mixta', fuente: 'Programa sintético QA',
+      materias: [{ materiaId: materia.id, periodo: 1, tipo: 'OBLIGATORIA', creditos: 4, horas: 40, requisitos: [] }] };
+    expect((await ctx.api(rutaPlan, { method: 'PATCH', token, body: plan })).response.status).toBe(200);
     const periodo = await post('/academico/catalogos/periodos', { plantelId: ctx.plantelId, carreraId: carrera.id, cicloId: ciclo.id, clave: 'P1', nombre: 'Primer periodo', tipo: 'ANUAL', numero: 1 });
+    expect((await ctx.api(rutaPlan, { method: 'PATCH', token, body: { ...plan, revision: 1, materias: [{ ...plan.materias[0], creditos: 6 }] } })).response.status).toBe(200);
     const d = { plantelId: ctx.plantelId, cicloId: ciclo.id, nivelId: nivel.id, carreraId: carrera.id, periodoAcademicoId: periodo.id, turno: 'MATUTINO' as const };
     const alumnos: { id: number }[] = [];
     for (let n = 0; n < 6; n++) alumnos.push(await post('/alumnos', { email: `ac${n}${ctx.sufijo}@example.invalid`, matricula: `AC${n}${ctx.sufijo}`, nombre: 'Alumno', apellidoPaterno: `Cartera ${n}`, curp: curpFicticia(), plantelId: ctx.plantelId }));
@@ -38,6 +44,7 @@ export function registrarCartera(ctx: ContextoIntegracion) {
     expect(dobles[0].data.estado).toBe('PENDIENTE');
     for (let n=1;n<4;n++) expect((await ctx.api('/cartera/confirmar', { method: 'POST', token, body: await confirmado(n) })).data.estado).toBe('PENDIENTE');
     expect(await ctx.dataSource.getRepository(Cargo).countBy({ cicloId: ciclo.id })).toBe(0);
+    expect(await ctx.dataSource.manager.countBy(RevisionCurricularAlumno, { carreraId: carrera.id })).toBe(0);
     const quinta = await confirmado(4);
     const falla: EntitySubscriberInterface<Cargo> = { listenTo: () => Cargo, beforeInsert: e => { if (e.entity.cicloId === ciclo.id) throw Error('Fallo sintético de cargo'); } };
     ctx.dataSource.subscribers.push(falla);
@@ -46,9 +53,13 @@ export function registrarCartera(ctx: ContextoIntegracion) {
     expect(await ctx.dataSource.getRepository(AperturaCartera).countBy({ cicloId: ciclo.id })).toBe(4);
     expect(await ctx.dataSource.getRepository(Grupo).countBy({ cicloId: ciclo.id })).toBe(0);
     expect(await ctx.dataSource.getRepository(Cargo).countBy({ cicloId: ciclo.id })).toBe(0);
+    expect(await ctx.dataSource.manager.countBy(RevisionCurricularAlumno, { carreraId: carrera.id })).toBe(0);
     const abierta = await ctx.api('/cartera/confirmar', { method: 'POST', token, body: quinta }); expect(abierta.response.status).toBe(201); expect(abierta.data.estado).toBe('ABIERTA');
     expect(await ctx.dataSource.getRepository(Cargo).countBy({ cicloId: ciclo.id })).toBe(5);
     expect(await ctx.dataSource.getRepository(AperturaCartera).countBy({ cicloId: ciclo.id, estado: 'ABIERTA' })).toBe(5);
+    const vinculadas = await ctx.dataSource.manager.findBy(RevisionCurricularAlumno, { carreraId: carrera.id });
+    expect(vinculadas).toHaveLength(5);
+    expect(vinculadas.every(v => v.revision === 1 && v.evidencia.includes('Solicitud ordinaria'))).toBe(true);
     const grupoAsignado=await ctx.dataSource.getRepository(Grupo).findOneByOrFail({cicloId:ciclo.id});
     const directa=await ctx.api(`/academico/grupos/${grupoAsignado.id}/alumnos`,{method:'POST',token,body:{alumnoId:alumnos[5].id}});
     expect(directa.response.status).toBe(409);expect(directa.data.message).toContain('requieren Apertura de cartera');
@@ -60,6 +71,7 @@ export function registrarCartera(ctx: ContextoIntegracion) {
     const retry = await ctx.api('/cartera/confirmar', { method: 'POST', token, body: quinta }); expect(retry.data.id).toBe(abierta.data.id);
     expect(await ctx.dataSource.getRepository(Cargo).countBy({ cicloId: ciclo.id })).toBe(5);
     expect((await ctx.api('/cartera/confirmar', { method: 'POST', token, body: { ...quinta, conceptoIds: [999999] } })).response.status).toBe(409);
+    expect(await ctx.dataSource.manager.countBy(RevisionCurricularAlumno, { carreraId: carrera.id })).toBe(5);
     const listado = await ctx.api(`/cartera?buscar=AC0${ctx.sufijo}`, { token }); expect(listado.data).toMatchObject({ porPagina: 10, total: 1 });
     const alumnoToken = await ctx.emitirToken(`ac0${ctx.sufijo}@example.invalid`); expect((await ctx.api(`/cartera/${abierta.data.id}`, { token: alumnoToken })).response.status).toBe(403);
     } finally {

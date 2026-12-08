@@ -8,6 +8,7 @@ jest.mock('../catalogos-academicos/contexto-grupo', () => ({
   validarContextoGrupo: jest.fn().mockResolvedValue(undefined),
 }));
 jest.mock('../catalogos-academicos/regla-iua',()=>({exigirGrupoCurricularIua:jest.fn().mockResolvedValue(undefined)}));
+jest.mock('../catalogos-academicos/vinculo-ingreso', () => ({ vincularRevisionIngreso: jest.fn().mockResolvedValue(undefined) }));
 jest.mock('../recursamientos/acceso-recursamiento', () => ({
   limiteRegulares: jest.fn().mockResolvedValue(54),
 }));
