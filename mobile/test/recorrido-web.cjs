@@ -105,7 +105,7 @@ const server = http.createServer((req, res) => {
           }
           data = { pendiente: false };
         }
-        if (p.endsWith("/calendario/opciones")) data = { ciclos: [{ id: 1, nombre: "Octubre QA", activo: true, fechaInicio: "2026-10-01", fechaFin: "2026-10-31" }] };
+        if (p.endsWith("/calendario/opciones")) data = { ciclos: [{ id: 1, nombre: "Octubre QA", activo: true, fechaInicio: "2026-10-01", fechaFin: "2026-11-30" }] };
         if (p.endsWith("/calendario")) {
           const global = { id: 1, titulo: "Evento institucional QA", fechaInicio: "2026-10-15T12:00:00Z", fechaFin: null, imagenNombre: null };
           const plantel = { ...global, id: 2, titulo: "Evento del plantel QA" };
@@ -377,6 +377,21 @@ const server = http.createServer((req, res) => {
       await page.getByRole("button", { name: "2026-10-15: 2 evento(s)", exact: true }).click();
       await expect(page.getByRole("heading", { name: "Actividades del 2026-10-15", exact: true })).toBeVisible();
       await captura("calendario-escolar");
+      if (width === 1280) {
+        await expect(page).toHaveURL(/\/calendario\?.*mes=2026-10/);
+        await page.getByRole("tab", { name: "Inicio del alumno", exact: true }).click();
+        await page.getByRole("button", { name: "Abrir menú principal", exact: true }).click();
+        await page.getByTestId("menu-lateral-alumno").getByRole("tab", { name: "Calendario escolar", exact: true }).click();
+        await page.getByRole("button", { name: "Cerrar menú principal", exact: true }).click();
+        await page.getByRole("button", { name: "Mes siguiente", exact: true }).click();
+        await expect(page.getByRole("heading", { name: /Noviembre.*2026/i })).toBeVisible();
+        await expect(page).toHaveURL(/\/calendario\?.*mes=2026-11/);
+        await page.goBack();
+        await expect(page).toHaveURL(/\/$/);
+        await page.goBack();
+        await expect(page).toHaveURL(/\/calendario\?.*mes=2026-10/);
+        await expect(page.getByRole("heading", { name: /Octubre.*2026/i })).toBeVisible();
+      }
       for (const name of [
         /materias/i,
         /calificaciones/i,

@@ -1,6 +1,6 @@
 import { useTemaAlumno, useEstilosAlumno, type ColoresAlumno } from "../tema-alumno";
 import { useEffect, useMemo, useState } from "react";
-import { ActivityIndicator, Image, ScrollView, StyleSheet, View, TouchableOpacity } from "react-native";
+import { ActivityIndicator, Image, Platform, ScrollView, StyleSheet, View, TouchableOpacity } from "react-native";
 import { useDisenoAlumno } from "../use-diseno-alumno";
 import { IconoAlumno } from "./IconoAlumno";
 import { Text } from "./Texto";
@@ -124,13 +124,23 @@ function ContenidoCalendario({contexto,recordar}:PropsCalendario) {
       vigente = false;
     };
   }, [revision]);
+  const sincronizarRuta = Platform.OS === "web" && !!recordar;
+  // El navegador puede restaurar otro mes/ciclo sin desmontar la pestaña.
+  useEffect(() => {
+    if (!sincronizarRuta || !ciclos.length) return;
+    const destino = ciclos.find(c => c.id === contexto?.cicloId) ?? ciclos.find(c => c.activo) ?? ciclos[0];
+    const solicitado = contexto?.mes;
+    const valido = solicitado && solicitado >= destino.fechaInicio.slice(0, 7) && solicitado <= destino.fechaFin.slice(0, 7);
+    setSeleccion(destino.id);
+    setMes(valido ? solicitado : mesInicialCalendario(destino.fechaInicio, destino.fechaFin, dia(new Date().toISOString())));
+  }, [sincronizarRuta, ciclos, contexto?.cicloId, contexto?.mes]);
   const ciclo = ciclos.find((c) => c.id === seleccion);
   useEffect(() => {
-    if (!ciclo) return;
+    if (!ciclo || sincronizarRuta) return;
     const hoyEscolar = dia(new Date().toISOString());
     setMes(anterior => anterior >= ciclo.fechaInicio.slice(0, 7) && anterior <= ciclo.fechaFin.slice(0, 7)
       ? anterior : mesInicialCalendario(ciclo.fechaInicio, ciclo.fechaFin, hoyEscolar));
-  },[ciclo]);
+  },[ciclo, sincronizarRuta]);
   useEffect(() => {
     if (!ciclo || !mes) return;
     const hoy = dia(new Date().toISOString());

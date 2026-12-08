@@ -1,4 +1,24 @@
-import { getStateFromPath, type LinkingOptions, type ParamListBase } from "@react-navigation/native";
+import { getStateFromPath, type LinkingOptions, type NavigatorScreenParams } from "@react-navigation/native";
+import type { VistaSeguimientoAlumno } from "../recorrido-alumno";
+
+export type MateriasAlumnoParamList = {
+  MisMaterias: undefined;
+  MisTareas: { pagina?: number; tareaId?: number } | undefined;
+};
+export type PerfilAlumnoParamList = {
+  MiPerfil: undefined;
+  MisDocumentos: undefined;
+  MiCarrera: undefined;
+};
+export type PortalAlumnoParamList = {
+  Inicio: undefined;
+  Materias: NavigatorScreenParams<MateriasAlumnoParamList> | undefined;
+  Calificaciones: undefined;
+  Pagos: undefined;
+  Perfil: NavigatorScreenParams<PerfilAlumnoParamList> | undefined;
+  Calendario: { mes?: string; cicloId?: number } | undefined;
+  Tramites: { vista?: VistaSeguimientoAlumno } | undefined;
+};
 
 const vistas = ["pendientes", "asistencias", "tramites", "preferencias", "sesiones"];
 const positivo = (valor: string) => {
@@ -30,7 +50,7 @@ export function normalizarRutaPortal(ruta: string): string {
   return limpia + (query ? "?" + query : "");
 }
 
-export const enlacesPortalAlumno: LinkingOptions<ParamListBase> = {
+export const enlacesPortalAlumno: LinkingOptions<PortalAlumnoParamList> = {
   prefixes: [],
   config: {
     screens: {

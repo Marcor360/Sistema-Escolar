@@ -42,7 +42,7 @@ import { colores as coloresIniciales, textoSobreFondo } from "./src/theme";
 import { paletaAlumno, TemaAlumnoContext, useTemaAlumno, type ModoAlumno } from "./src/tema-alumno";
 import { guardarPreferencia, leerPreferencia } from "./src/utils/preferencias-web";
 import { guardarRutaAlumno, leerRutaAlumno } from "./src/utils/ruta-alumno";
-import { enlacesPortalAlumno } from "./src/utils/enlaces-portal-alumno";
+import { enlacesPortalAlumno, type PortalAlumnoParamList, type PerfilAlumnoParamList, type MateriasAlumnoParamList } from "./src/utils/enlaces-portal-alumno";
 import { obtenerDispositivoId } from "./src/api/dispositivo";
 import CambioPasswordInicial from "./src/screens/CambioPasswordInicial";
 import LoginScreen from "./src/screens/Login";
@@ -63,17 +63,9 @@ import {
   MarcaContext,
 } from "./src/marca";
 
-const navegacion = createNavigationContainerRef<{
-  Inicio: undefined;
-  Materias: { screen: "MisMaterias" | "MisTareas" } | undefined;
-  Calificaciones: undefined;
-  Pagos: undefined;
-  Perfil: { screen: "MiPerfil" | "MisDocumentos" | "MiCarrera" } | undefined;
-  Calendario: { mes?: string; cicloId?: number } | undefined;
-  Tramites: { vista?: import("./src/recorrido-alumno").VistaSeguimientoAlumno } | undefined;
-}>();
+const navegacion = createNavigationContainerRef<PortalAlumnoParamList>();
 const Tab = createBottomTabNavigator();
-const PerfilStack = createNativeStackNavigator<{ MiPerfil: undefined; MisDocumentos: undefined; MiCarrera: undefined }>();
+const PerfilStack = createNativeStackNavigator<PerfilAlumnoParamList>();
 
 function PerfilConDocumentos() {
   const { colores } = useTemaAlumno();
@@ -93,10 +85,7 @@ function PerfilConDocumentos() {
   );
 }
 
-const MateriasStack = createNativeStackNavigator<{
-  MisMaterias: undefined;
-  MisTareas: { pagina?: number; tareaId?: number } | undefined;
-}>();
+const MateriasStack = createNativeStackNavigator<MateriasAlumnoParamList>();
 function MateriasConTareas() {
   const { colores } = useTemaAlumno();
   return <MateriasStack.Navigator screenOptions={{ headerStyle: { backgroundColor: colores.superficie }, headerTintColor: colores.tinta }}>
@@ -677,7 +666,7 @@ function AppInterna({ marca, setMarca }: { marca: Marca; setMarca: (marca: Marca
           <AlertasWeb />
           <StatusBar style={(sesion ? oscuro : colores.sobrePrimario === "#ffffff") ? "light" : "dark"} />
           {sesion ? (
-            <NavigationContainer
+            <NavigationContainer<PortalAlumnoParamList>
               key={sesion.sub}
               ref={navegacion}
               theme={tema}
