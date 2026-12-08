@@ -1,6 +1,6 @@
 {
-  "version": "1.43.4",
-  "alcance": "Candidata 1.43.4. Vinculación automática de la revisión curricular conservada en primeras inscripciones ordinarias con periodo inicial documentado.",
+  "version": "1.43.5",
+  "alcance": "Candidata 1.43.5. Preparación curricular de grupos basada en materias obligatorias de la copia histórica, sin contabilizar optativas no asignadas.",
   "puertas": [
     {
       "id": "ci_ultimo_sha",

@@ -105,6 +105,11 @@ export function registrarDistribucionPlan(ctx: ContextoIntegracion) {
     expect(
       await ctx.dataSource.manager.findOneBy(GrupoMateria, { grupoId: grupo.id, materiaId: materia.id }),
     ).toBeTruthy();
+    const preparacion = await ctx.api('/academico/grupos/preparacion?cicloId='+ciclo.id+'&plantelId='+plantelId, { token });
+    expect(preparacion.response.status).toBe(200);
+    expect(preparacion.data.datos.find((g: { id: number }) => g.id === grupo.id).preparacion).toMatchObject({
+      asignadas: 1, esperadas: 1, pendientes: 0, criterio: 'OBLIGATORIAS',
+    });
     const correo = 'curriculo'+ctx.sufijo+'@example.invalid';
     const alumno = await post('/alumnos', {
       plantelId, email:correo, matricula:'DP'+ctx.sufijo, curp:curpFicticia(), nombre:'Alumno', apellidoPaterno:'Curricular',

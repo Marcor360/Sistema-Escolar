@@ -12,7 +12,7 @@ export async function pendientesApertura(m: EntityManager, a: AperturaCartera) {
   if (!grupo) { avisos.push('El grupo requiere revisión por Control Escolar.'); return avisos; }
   const resumen = (await preparacionDeGrupos(m, [grupo])).get(grupoId)!;
   if (!resumen.asignadas) avisos.push('El grupo todavía no tiene materias asignadas.');
-  else if (resumen.pendientes) avisos.push(`Faltan ${resumen.pendientes} materias del periodo por asignar al grupo.`);
+  else if (resumen.pendientes) avisos.push(resumen.criterio === 'OBLIGATORIAS' ? `Hay ${resumen.pendientes} materias obligatorias pendientes de asignar o conciliar con el periodo.` : `Faltan ${resumen.pendientes} materias del periodo por asignar al grupo.`);
   if (resumen.sinDocente) avisos.push(`Hay ${resumen.sinDocente} materias del grupo sin profesor activo asignado.`);
   return avisos;
 }
