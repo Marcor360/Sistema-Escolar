@@ -1,14 +1,19 @@
 param(
   [Parameter(Mandatory = $true)]
   [string]$ApiUrl,
+  [Parameter(Mandatory = $true)]
   [ValidateRange(1, 2100000000)]
-  [int]$VersionCode = 1
+  [int]$VersionCode
 )
 
 $ErrorActionPreference = 'Stop'
 $repo = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
 $mobile = Join-Path $repo 'mobile'
 $android = Join-Path $mobile 'android'
+$appConfig = (Get-Content -LiteralPath (Join-Path $mobile 'app.json') -Raw | ConvertFrom-Json).expo
+$packageVersion = (Get-Content -LiteralPath (Join-Path $mobile 'package.json') -Raw | ConvertFrom-Json).version
+if ($appConfig.version -ne $packageVersion -or $packageVersion -notmatch '^\d+\.\d+\.\d+$') { throw 'Versión móvil divergente o inválida. Sincronice antes de compilar.' }
+if ($VersionCode -lt $appConfig.android.versionCode) { throw 'VersionCode inferior al mínimo de app.json. Compruebe el último código distribuido.' }
 $keystore = Join-Path $env:USERPROFILE 'escolar-android\escolar-release.jks'
 $passwordFile = Join-Path $env:USERPROFILE 'escolar-android\escolar-release-password.txt'
 
@@ -76,6 +81,9 @@ try {
     $versionMatch = [regex]::Match($gradle, '(?m)^\s*versionCode\s+\d+')
     if (-not $versionMatch.Success) { throw 'No se encontró versionCode en build.gradle.' }
     $gradle = $gradle.Remove($versionMatch.Index, $versionMatch.Length).Insert($versionMatch.Index, "        versionCode $VersionCode")
+    $nameMatch = [regex]::Match($gradle, '(?m)^\s*versionName\s+["''][^"'']+["'']')
+    if (-not $nameMatch.Success) { throw 'No se encontró versionName en build.gradle.' }
+    $gradle = $gradle.Remove($nameMatch.Index, $nameMatch.Length).Insert($nameMatch.Index, ('        versionName "{0}"' -f $packageVersion))
     [System.IO.File]::WriteAllText($gradlePath, $gradle)
 
     Push-Location $android

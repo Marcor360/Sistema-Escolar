@@ -1,6 +1,6 @@
 {
-  "version": "1.42.3",
-  "alcance": "Candidata 1.42.3. Importación y plantilla XLSX de distribución curricular por plan, con validación previa sin escrituras.",
+  "version": "1.42.4",
+  "alcance": "Candidata 1.42.4. Versionado coordinado del monorepo y compilación Android local sin reutilizar una versión visible anterior.",
   "puertas": [
     {
       "id": "ci_ultimo_sha",

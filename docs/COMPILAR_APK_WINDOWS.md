@@ -54,10 +54,10 @@ Con la clave ya creada en esta computadora, el comando de compilación repetible
 
 ```powershell
 cd A:\Sistema-Escolar
-.\scripts\windows\Build-MobileApk.ps1 -ApiUrl 'https://TU-DOMINIO/api' -VersionCode 1
+.\scripts\windows\Build-MobileApk.ps1 -ApiUrl 'https://TU-DOMINIO/api' -VersionCode 6
 ```
 
-El script genera `android/` si falta y lo reutiliza en las compilaciones siguientes. Configura la firma local, compila, verifica la firma y copia el resultado a `mobile/apk/Sistema-Escolar-vc1.apk` (o el código indicado). Imprime el SHA-256 y la ruta. Cambiar `VersionCode` a 2, 3, etc. en cada actualización distribuida. Las secciones siguientes explican cada paso por si se prefiere ejecutarlo manualmente o usar otra computadora.
+El script genera `android/` si falta y lo reutiliza en las compilaciones siguientes. Configura la firma local, compila, verifica la firma y copia el resultado a `mobile/apk/Sistema-Escolar-vc6.apk` (o el código indicado). Imprime el SHA-256 y la ruta. El código es obligatorio y debe superar al último distribuido; 6 es solo un ejemplo, no evidencia del último código de Google Play. El script sincroniza `versionName` desde `mobile/package.json` y verifica coincidencia con `app.json`, incluso al reutilizar el proyecto nativo. Las secciones siguientes explican cada paso por si se prefiere ejecutarlo manualmente o usar otra computadora.
 
 ## Firma de instalación
 
