@@ -8,7 +8,7 @@ type Resumen = {
   gruposActivos: number;
   clasesSinDocente: number;
   resoluciones: number;
-  preparacion: Preparacion[];
+  preparacion?: Preparacion[];
 };
 export function ResumenControlEscolar({ plantel }: { plantel: string }) {
   const [resumen, setResumen] = useState<Resumen | null>(null),
@@ -72,7 +72,8 @@ export function ResumenControlEscolar({ plantel }: { plantel: string }) {
       )}
       {!resumen && !error && <p role="status">Consultando preparación curricular…</p>}
       {error && <p role="alert">{error} <button type="button" onClick={() => setIntento(n => n + 1)}>Reintentar</button></p>}
-      {resumen && <section aria-label="Preparación curricular">
+      {resumen && !Array.isArray(resumen.preparacion) && <p>La versión del servidor aún no proporciona indicadores curriculares.</p>}
+      {resumen && Array.isArray(resumen.preparacion) && <section aria-label="Preparación curricular">
         <h3>Preparación curricular de planes publicados</h3>
         <p>Solo incluye mallas operativas del plantel. Completa no significa RVOE o egreso autorizados.</p>
         {resumen.preparacion.length === 0 ? <p>No hay planes publicados para revisar.</p> : <>
