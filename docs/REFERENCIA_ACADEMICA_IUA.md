@@ -96,3 +96,7 @@ La primera inscripción ordinaria de un alumno sin inscripciones ni resoluciones
 ## Preparación de grupos (1.43.5)
 
 Con una copia conservada del periodo, el indicador de preparación compara exclusivamente las materias obligatorias con las clases asignadas que tienen materia y contexto activos. Las optativas no asignadas no cuentan como faltantes obligatorios. Una obligatoria sin contexto activo sigue pendiente de conciliación. Para periodos sin copia se conserva el indicador informativo anterior de contextos activos; no se infiere obligatoriedad. No se crean clases retroactivamente, no se cambia el ciclo de vida de los grupos ni se modifica el cálculo de créditos o la selección de optativas.
+
+## Conciliación de grupos vacíos (1.43.6)
+
+Control Escolar puede recuperar las materias obligatorias de un grupo regular vacío en ciclo activo o en preparación desde Grupos → Administrar. El diagnóstico no escribe, identifica la copia congelada, las materias y los inscritos; la confirmación exige la misma revisión, IDs y evidencia. Rechaza grupos con materias existentes, bajas o inscripciones históricas, periodos sin copia y materias/contextos inactivos. Bloqueos y bitácora en la misma transacción; no usa el plan vigente como sustituto, no asigna optativas ni docentes, no modifica notas o cargos. Los grupos cerrados o parcialmente configurados requieren revisión individual. Sin migraciones ni dependencias adicionales. CI y aceptación pendientes.

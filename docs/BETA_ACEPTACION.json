@@ -1,6 +1,6 @@
 {
-  "version": "1.43.5",
-  "alcance": "Candidata 1.43.5. Preparación curricular de grupos basada en materias obligatorias de la copia histórica, sin contabilizar optativas no asignadas.",
+  "version": "1.43.6",
+  "alcance": "Candidata 1.43.6. Conciliación documentada de materias obligatorias en grupos regulares vacíos con copia curricular conservada.",
   "puertas": [
     {
       "id": "ci_ultimo_sha",

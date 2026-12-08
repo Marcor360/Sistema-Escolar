@@ -1,3 +1,4 @@
+import { ConciliarMateriasGrupo } from '../features/grupos/ConciliarMateriasGrupo';
 import { MateriasPrevistas } from '../features/grupos/MateriasPrevistas';
 import { useModuloTrabajo } from '../components/ModuloTrabajo';
 import { ContextoAcademicoSelector, CONTEXTO_VACIO } from '../components/ContextoAcademicoSelector';
@@ -341,6 +342,7 @@ export default function GruposPage() {
           </section>
           {cargandoMaterias && <p role="status">Cargando materias para asignar…</p>}
           {errorMaterias && <div role="alert"><p>{errorMaterias}</p><button onClick={()=>void cargarMaterias()}>Reintentar catálogo de materias</button></div>}
+          {seleccionado.periodoAcademicoId && asignaciones.length === 0 && ['ACTIVO','PREPARACION'].includes(seleccionado.ciclo.estado) && <ConciliarMateriasGrupo key={seleccionado.id} grupoId={seleccionado.id} deshabilitado={enviando} actualizar={async () => { await abrirGrupo(seleccionado); setMensaje('Materias obligatorias conciliadas. Asigna los docentes antes de iniciar clases.'); }} />}
           <MateriasGrupo seleccionado={seleccionado} reasignando={reasignando} nuevoDocente={nuevoDocente} setNuevoDocente={setNuevoDocente} enviando={enviando || cargandoMaterias || !!errorMaterias} operar={operar} setReasignando={setReasignando} asignarMateria={asignarMateria} materiaId={materiaId} setMateriaId={setMateriaId} materias={materias} docenteId={docenteId} setDocenteId={setDocenteId} asignaciones={asignaciones} />
 
           <InscripcionesGrupo seleccionado={seleccionado} motivo={motivoReactivar} setMotivo={setMotivoReactivar} documento={documentoReactivar} setDocumento={setDocumentoReactivar} inscribir={inscribir} alumnoId={alumnoId} setAlumnoId={setAlumnoId} enviando={enviando} inscritos={inscritos} operar={operar} />
