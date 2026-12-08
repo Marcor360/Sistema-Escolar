@@ -1,3 +1,4 @@
+import { version } from '../../package.json';
 import { esFormularioModulo } from '../components/ModuloTrabajo';
 import { descripcionSeccion } from './ayudas-seccion';
 import { Suspense, useEffect, useRef, useState } from 'react';
@@ -247,6 +248,7 @@ export function Shell() {
               Mi cuenta
             </NavLink>
             <p className="rol">{sesion?.roles.join(' · ')}</p>
+            <p className="detalle">Versión del sistema: {version}</p>
             <button type="button" className="boton fantasma" onClick={() => { setMenuAbierto(false); window.dispatchEvent(new Event('escolar:reiniciar-recorrido')); }}>Ver recorrido</button>
             <p className="detalle">Por seguridad, el sistema cierra la sesión tras 30 minutos sin actividad.</p>
             {errorCierre && (

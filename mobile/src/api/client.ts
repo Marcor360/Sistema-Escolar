@@ -63,6 +63,7 @@ api.interceptors.request.use(async (config) => {
   if (
     [
       "/configuracion/marca",
+      "/health/versiones",
       "/auth/login",
       "/auth/login-alumno-web",
       "/auth/forgot-password",
@@ -95,6 +96,7 @@ api.interceptors.response.use(
     return response;
   },
   async (error) => {
+    if (error.config?.url === "/health/versiones") return Promise.reject(error);
     if (
       error.config?.generacionSesion !== undefined &&
       error.config.generacionSesion !== generacion

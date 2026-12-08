@@ -23,3 +23,8 @@ Si un PR anterior sigue abierto al entrar en vigor el control, debe actualizarse
 ## Historial
 
 La historia de versiones y PR se consulta en Git y GitHub. Los resúmenes retirados conservan [enlaces al contenido original](HISTORIAL.md). La versión de código, el número de PR, el SHA y la versión de servidor son identificadores distintos. Un merge no acredita despliegue.
+
+
+## Versión visible y avisos de actualización
+
+El administrativo y Perfil del alumno muestran la versión compilada desde su manifiesto, sin confundirla con la versión activa de API. El portal web del alumno muestra su propia versión. La API expone `GET /api/health/versiones` sin caché, con versión de API y versiones móviles publicadas por plataforma. Operación configura `IUA_ANDROID_VERSION_PUBLICADA` e `IUA_IOS_VERSION_PUBLICADA` únicamente después de comprobar que la actualización está disponible en la tienda de esa plataforma. Vacío o inválido no genera aviso; se compara numéricamente y no bloquea sesiones. No equivale a publicación, actualización OTA ni notificación push. No habilitar un valor solo porque se integró un PR.

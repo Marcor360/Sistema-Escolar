@@ -1,3 +1,4 @@
+import { AvisoActualizacion } from '../components/AvisoActualizacion';
 import { useTemaAlumno, useEstilosAlumno, type ColoresAlumno } from "../tema-alumno";
 import { PendientesBoletas } from '../components/PendientesBoletas';
 import { useDisenoAlumno } from "../use-diseno-alumno";
@@ -121,6 +122,7 @@ export default function InicioScreen() {
         </TouchableOpacity>}
       </View>
 
+      <AvisoActualizacion />
       <View style={estilos.tituloSeccion}><Text accessibilityRole="header" style={estilos.subtitulo}>Servicios</Text></View>
       <View style={estilos.grilla}>
         {servicios.map(servicio => <TouchableOpacity key={servicio.ruta} accessibilityRole="button" accessibilityLabel={servicio.etiqueta}
