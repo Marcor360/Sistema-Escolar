@@ -1,6 +1,6 @@
 {
-  "version": "1.43.7",
-  "alcance": "Candidata 1.43.7. Validación de seriaciones documentadas de materias obligatorias en reinscripción y avance condicional.",
+  "version": "1.43.8",
+  "alcance": "Candidata 1.43.8. Corrección del parser JSON global y del acceso web/móvil, conservando el límite especial de distribución curricular.",
   "puertas": [
     {
       "id": "ci_ultimo_sha",

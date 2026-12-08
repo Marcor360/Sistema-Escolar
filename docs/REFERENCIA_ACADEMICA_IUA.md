@@ -104,3 +104,7 @@ Control Escolar puede recuperar las materias obligatorias de un grupo regular va
 ## Seriaciones al reinscribir (1.43.7)
 
 La cotización y la comprobación de solicitudes pendientes consultan los requisitos de las materias obligatorias de destino según la copia del periodo, o su distribución vigente cuando aún no existe copia. Contrastan la trayectoria del mismo plan, incluyendo intentos definitivos publicados. Los requisitos no acreditados o ambiguos exigen el avance condicional documentado ya existente; no se acreditan equivalencias ni se deducen seriaciones para planes que no las han capturado. Finanzas no recibe el detalle de las materias. La huella académica incorpora la revisión y resultado de las seriaciones, invalidando solicitudes pendientes si cambian los requisitos o su cumplimiento. Sin migraciones ni dependencias; no implementa la selección individual de optativas ni la transición de revisiones.
+
+## Corrección HTTP (1.43.8)
+
+El parser JSON específico de distribución curricular se registra mediante un middleware con nombre distinto, para que Nest no omita su parser global por detectar el nombre jsonParser en la pila. Se mantienen los límites del parser general y los 2 MiB de distribución, los DTO, guards y rate limiting. La regresión HTTP comprueba login con cuerpo válido e inválido, otra ruta JSON y límites de tamaño. Sin migraciones ni cambios de dependencias.
