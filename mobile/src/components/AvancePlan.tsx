@@ -16,6 +16,7 @@ type Plan = {
   id:number;carrera:string;version:string;plantel:string;nivel:string;rvoeReferencia:string|null;acreditadas:number|null;
   resumen:{total:number;conteos:Record<Estado,number>|null;porcentaje:number|null;creditosPlan:number|null;creditosAcreditados:number|null;conclusionCurricular:boolean|null};
   materias:Materia[];
+  revisionCurricular?:number|null;revisionReferencia?:number|null;
   egresoDocumental?:{tipo:'NO_ADEUDO'|'SERVICIO_SOCIAL'|'CONCLUSION';estado:string;fecha:string|null}[];
   desglose?:{obligatorias:{total:number;acreditadas:number|null};optativas:{total:number;acreditadas:number|null};sinTipo:number};
 };
@@ -66,6 +67,7 @@ export function AvancePlan({abrirHistorial,abrirDocumentos}:{abrirHistorial?:()=
     {plan&&<><View style={base.tarjeta}>
       <Text accessibilityRole="header" style={[base.tituloPantalla,{fontSize:24}]}>{plan.carrera}</Text>
       <Text style={base.secundario}>{plan.plantel} · {plan.nivel} · Plan {plan.version}</Text>
+      <Text style={base.secundario}>{plan.revisionCurricular!=null?'Revisión curricular vinculada: '+plan.revisionCurricular:plan.revisionReferencia!=null?'Distribución de referencia '+plan.revisionReferencia+'; pendiente de vincular a tu expediente.':'Distribución pendiente de confirmar.'}</Text>
       {!!plan.rvoeReferencia&&<Text style={base.secundario}>RVOE de referencia del plan: {plan.rvoeReferencia}</Text>}
       {plan.resumen.porcentaje!==null?<><Text style={[base.tituloPantalla,{fontSize:36,color:colores.exito}]}>{plan.resumen.porcentaje}%</Text>
       <View accessible accessibilityLabel={'Avance curricular '+plan.resumen.porcentaje+' por ciento'} style={{height:10,borderRadius:5,backgroundColor:colores.suave,overflow:'hidden'}}>
@@ -102,7 +104,7 @@ export function AvancePlan({abrirHistorial,abrirDocumentos}:{abrirHistorial?:()=
       <Text>Créditos de asignaturas del plan: {plan.resumen.creditosPlan??'Sin confirmar'}</Text>
       <Text>Créditos de materias acreditadas: {plan.resumen.creditosAcreditados??'Sin confirmar'}</Text>
       {plan.desglose&&<><Text>Obligatorias acreditadas: {plan.desglose.obligatorias.acreditadas??'Sin confirmar'} / {plan.desglose.obligatorias.total}</Text><Text>Optativas acreditadas: {plan.desglose.optativas.acreditadas??'Sin confirmar'} / {plan.desglose.optativas.total}</Text>{plan.desglose.sinTipo>0&&<Text>Asignaturas sin tipo confirmado: {plan.desglose.sinTipo}</Text>}<Text style={base.secundario}>El mínimo exigido de optativas debe verificarse con el programa autorizado.</Text></>}
-      <Text style={base.secundario}>Solo se suman datos documentados de la distribución vigente. No representan por sí solos el requisito de egreso ni incluyen créditos por una resolución sin conciliar.</Text>
+      <Text style={base.secundario}>Solo se suman créditos de una revisión vinculada al expediente. Si no existe, los créditos permanecen sin confirmar. No representan por sí solos el requisito de egreso ni incluyen créditos por una resolución sin conciliar.</Text>
     </View>}
     {seccion==='egreso'&&<View style={base.tarjeta}><Text accessibilityRole="header" style={base.tituloTarjeta}>Requisitos de egreso</Text>
       <Text>Avance curricular: {plan.resumen.conclusionCurricular===null?'Por verificar':plan.resumen.conclusionCurricular?'Malla acreditada':'Asignaturas pendientes de acreditar o conciliar'}</Text>

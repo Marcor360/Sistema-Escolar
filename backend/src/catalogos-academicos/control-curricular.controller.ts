@@ -7,7 +7,7 @@ import { RolesGuard } from '../common/roles.guard';
 import { CurrentUser, JwtUser } from '../common/current-user.decorator';
 import { PaginacionDto } from '../common/paginacion.dto';
 import { ControlCurricularService } from './control-curricular.service';
-import { ResolucionDto, RvoeDto, CertificacionDto, RevisionResolucionDto } from './control-curricular.dto';
+import { ResolucionDto, RvoeDto, CertificacionDto, RevisionResolucionDto, VincularRevisionDto } from './control-curricular.dto';
 
 @ApiTags('control-curricular') @ApiBearerAuth()
 @Controller('academico/control-curricular')
@@ -55,6 +55,19 @@ export class ControlCurricularController {
   revisarResolucion(@Param('id', ParseIntPipe) id: number, @Param('resolucionId', ParseIntPipe) resolucionId: number,
     @Body() d: RevisionResolucionDto, @CurrentUser() u: JwtUser) {
     return this.servicio.revisarResolucion(id, resolucionId, d, u);
+  }
+  @Get('planes/:id/alumnos/:alumnoId/revision')
+  @Header('Cache-Control', 'private, no-store')
+  @Roles('ADMINISTRATIVO','DIRECTOR')
+  @ApiOperation({ summary: 'Consultar la revisión curricular vinculada al expediente' })
+  revisionAlumno(@Param('id', ParseIntPipe) id: number, @Param('alumnoId', ParseIntPipe) alumnoId: number, @CurrentUser() u: JwtUser) {
+    return this.servicio.revisionAlumno(id, alumnoId, u);
+  }
+  @Post('planes/:id/alumnos/:alumnoId/revision')
+  @Roles('ADMINISTRATIVO','DIRECTOR')
+  @ApiOperation({ summary: 'Vincular una revisión conservada mediante autorización documental' })
+  vincularRevision(@Param('id', ParseIntPipe) id: number, @Param('alumnoId', ParseIntPipe) alumnoId: number, @Body() d: VincularRevisionDto, @CurrentUser() u: JwtUser) {
+    return this.servicio.vincularRevision(id, alumnoId, d, u);
   }
   @Get('mi-avance') @Header('Cache-Control', 'private, no-store') @Roles('ALUMNO') avance(@CurrentUser() u: JwtUser) {
     return this.servicio.avance(u);

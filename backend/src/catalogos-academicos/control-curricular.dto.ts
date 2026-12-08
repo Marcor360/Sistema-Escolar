@@ -53,3 +53,8 @@ export class CertificacionDto {
   @Type(() => AsignaturaCertificacionDto)
   asignaturas!: AsignaturaCertificacionDto[];
 }
+
+export class VincularRevisionDto {
+  @IsInt() @Min(1) revision!: number;
+  @IsString() @Length(8, 300) @Matches(/\S/) evidencia!: string;
+}
