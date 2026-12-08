@@ -1,6 +1,6 @@
 {
-  "version": "1.43.2",
-  "alcance": "Candidata 1.43.2. Vinculación documentada de revisión curricular por expediente y consulta histórica del alumno.",
+  "version": "1.43.3",
+  "alcance": "Candidata 1.43.3. Carga de materias obligatorias al crear grupos automáticos de reinscripción y cohortes mixtas.",
   "puertas": [
     {
       "id": "ci_ultimo_sha",
