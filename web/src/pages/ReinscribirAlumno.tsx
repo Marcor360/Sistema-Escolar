@@ -541,6 +541,7 @@ export default function ReinscribirAlumnoPage() {
                 >
                   Previsualizar reinscripción
                 </button>
+                {cotizacionValida && !!cotizacion?.seriaciones?.length && <section aria-label="Seriaciones pendientes"><h3>Requisitos curriculares por conciliar</h3><p>El avance condicional no acredita estos requisitos.</p><ul>{cotizacion.seriaciones.map(f => <li key={f.materiaId+'-'+f.requisitoId}>{f.materia}: requiere {f.requisito}</li>)}</ul></section>}
                 {cotizacionValida && cotizacion && (
                   <ConfirmacionReinscripcion origen={trayectoria.origen.periodo} ciclo={cicloElegido?.nombre || cicloElegido?.clave} ocupado={ocupado} puedeAjustar={puedeAjustar} cotizacion={cotizacion} autorizar={() => void autorizar()} />
                 )}
