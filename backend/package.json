@@ -15,7 +15,7 @@
     "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p test/tsconfig.json --noEmit",
     "lint": "eslint \"src/**/*.ts\" --max-warnings=0",
     "format": "prettier --write \"src/**/*.ts\"",
-    "pretest": "node scripts/verificar-sprintf.cjs && node scripts/verificar-deepmerge.cjs && node ../scripts/check-glob-dependencies.cjs backend",
+    "pretest": "node scripts/verificar-sprintf.cjs && node scripts/verificar-deepmerge.cjs && node ../scripts/check-glob-dependencies.cjs backend && node scripts/verificar-unzipper.cjs",
     "test": "jest",
     "test:integration": "jest --config jest.integration.config.cjs --runInBand"
   },
@@ -78,7 +78,8 @@
       "js-yaml": "4.3.2"
     },
     "exceljs": {
-      "uuid": "11.1.1"
+      "uuid": "11.1.1",
+      "unzipper": "0.12.5"
     },
     "js-yaml": "4.3.2",
     "sprintf-js": "$sprintf-js",
