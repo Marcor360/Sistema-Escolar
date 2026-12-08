@@ -1,3 +1,4 @@
+import { version } from '../../package.json';
 import { useTemaAlumno, type ModoAlumno, useEstilosAlumno, type ColoresAlumno } from "../tema-alumno";
 import { CampoPassword } from '../components/CampoPassword';
 import { useDisenoAlumno } from "../use-diseno-alumno";
@@ -498,6 +499,7 @@ export default function PerfilScreen({ abrirDocumentos, abrirCarrera }: { abrirD
       <Text style={base.secundario}>
         Por seguridad, tu sesión se cerrará después de 30 minutos sin actividad.
       </Text>
+      <Text style={base.secundario}>{Platform.OS === "web" ? "Versión del portal" : "Versión de la aplicación"}: {version}</Text>
       <Text style={{ height: 24 }} />
     </ScrollView>
   );
