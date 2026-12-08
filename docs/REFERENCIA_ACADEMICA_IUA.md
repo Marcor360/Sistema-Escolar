@@ -88,3 +88,7 @@ Control Escolar puede vincular una revisión conservada por alumno y carrera, co
 ## Grupos automáticos en reinscripción (1.43.3)
 
 Los grupos regulares creados automáticamente al completar reinscripciones o cohortes mixtas reutilizan la carga de asignaturas obligatorias del periodo ya existente en altas ordinarias. Las optativas no se asignan automáticamente y las clases quedan sin docente hasta su asignación. Se conserva la apertura flexible cuando no hay distribución, las copias de periodos, los cupos y las transacciones de cartera; no se modifican grupos previos ni se duplican cargos. Las pruebas de integración cubren reinscripción automática y ambos órdenes de completar una cohorte mixta. Sin nuevas migraciones ni dependencias.
+
+## Ingreso ordinario y revisión curricular (1.43.4)
+
+La primera inscripción ordinaria de un alumno sin inscripciones ni resoluciones previas puede vincular automáticamente la revisión histórica de la copia conservada del primer periodo académico. La evidencia identifica la solicitud ordinaria y el periodo; la bitácora registra al ejecutor. La vinculación se realiza dentro de la misma transacción que la inscripción y los cargos, incluso en cohortes mixtas. No se anticipa al estado pendiente de agrupación ni se modifica una vinculación existente. Si no existe copia histórica verificable, hay antecedentes o se ingresa en un periodo posterior, se mantiene la conciliación documental de Control Escolar. No supone aprobación de equivalencias ni modifica calificaciones, RVOE o certificación.

@@ -1,5 +1,6 @@
 import { exigirGrupoCurricularIua } from '../catalogos-academicos/regla-iua';
 import { cargarMateriasDelGrupo } from '../catalogos-academicos/materias-del-periodo';
+import { vincularRevisionIngreso } from '../catalogos-academicos/vinculo-ingreso';
 import { limiteRegulares } from '../recursamientos/acceso-recursamiento';
 import { ConflictException, ForbiddenException, Injectable } from '@nestjs/common';
 import { randomUUID } from 'crypto';
@@ -48,6 +49,7 @@ export class AgrupacionRegularService {
       if (otra && otra.grupoId !== g.id) throw new ConflictException('La inscripción regular cambió; no se trasladan alumnos automáticamente');
       const anterior = await inscripciones.findOneBy({ alumnoId: s.alumnoId, grupoId: g.id });
       if(anterior?.estatus==='HISTORICA')throw new ConflictException('No se reutilizan inscripciones históricas al abrir cartera');
+      if (!otra && !anterior) await vincularRevisionIngreso(m, s, u.sub);
       if (!otra) await inscripciones.save(anterior ? { ...anterior, estatus: 'ACTIVA' } : inscripciones.create({ alumnoId: s.alumnoId, grupoId: g.id, estatus: 'ACTIVA' }));
       await solicitudes.update(s.id, { estado: 'ASIGNADA', grupoId: g.id });
       await m.getRepository(BitacoraAcademica).insert({ usuarioId: u.sub, plantelId: s.plantelId, accion: 'AGRUPACION_ORDINARIA', entidadId: s.id, detalle: `alumnoId=${s.alumnoId}; grupoId=${g.id}; apertura ordinaria`, fecha: new Date() });
@@ -103,6 +105,7 @@ export class AgrupacionRegularService {
         const otra=await inscripciones.findOne({where:{alumnoId:s.alumnoId,estatus:'ACTIVA',grupo:{cicloId:s.cicloId,tipo:'REGULAR'}}});
         const previa=await inscripciones.findOneBy({alumnoId:s.alumnoId,grupoId:g.id});
         if((otra&&otra.grupoId!==g.id)||previa?.estatus==='HISTORICA'){i++;continue;}
+        if(!otra&&!previa)await vincularRevisionIngreso(m,s,u.sub);
         if(!otra){await inscripciones.save(previa?{...previa,estatus:'ACTIVA'}:inscripciones.create({alumnoId:s.alumnoId,grupoId:g.id,estatus:'ACTIVA'}));total++;}
         await solicitudes.update(s.id,{estado:'ASIGNADA',grupoId:g.id});pendientes.splice(i,1);asignadas.push(s.id);
         await m.getRepository(BitacoraAcademica).insert({usuarioId:u.sub,plantelId:s.plantelId,accion:'AGRUPACION_ORDINARIA',entidadId:s.id,detalle:`alumnoId=${s.alumnoId}; grupoId=${g.id}; cohorte compartida con reinscripciones`,fecha:new Date()});
