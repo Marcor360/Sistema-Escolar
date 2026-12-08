@@ -5,6 +5,7 @@ import { Text } from "./Texto";
 import { api, mensajeDeError } from "../api/client";
 import { useTemaAlumno } from "../tema-alumno";
 import { useBase } from "../screens/comunes";
+import type { VistaSeguimientoAlumno } from "../recorrido-alumno";
 type Registro = {
   id: number;
   fecha: string;
@@ -32,7 +33,7 @@ const hoy = () =>
   new Intl.DateTimeFormat("en-CA", { timeZone: "America/Mexico_City" }).format(
     new Date(),
   );
-export function SeguimientoAlumno({ abiertoInicial = false, vistaInicial = 'pendientes' }: { abiertoInicial?: boolean; vistaInicial?: string } = {}) {
+export function SeguimientoAlumno({ abiertoInicial = false, vistaInicial = 'pendientes', cambiarVista }: { abiertoInicial?: boolean; vistaInicial?: string; cambiarVista?: (vista: VistaSeguimientoAlumno) => void } = {}) {
   const base = useBase();
   const [abierto, setAbierto] = useState(abiertoInicial);
   return (
@@ -49,11 +50,11 @@ export function SeguimientoAlumno({ abiertoInicial = false, vistaInicial = 'pend
             : "Mis asistencias, trámites y pendientes"}
         </Text>
       </TouchableOpacity>}
-      {abierto && <Contenido vistaInicial={vistaInicial} />}
+      {abierto && <Contenido vistaInicial={vistaInicial} cambiarVista={cambiarVista} />}
     </View>
   );
 }
-function Contenido({ vistaInicial }: { vistaInicial: string }) {
+function Contenido({ vistaInicial, cambiarVista }: { vistaInicial: string; cambiarVista?: (vista: VistaSeguimientoAlumno) => void }) {
   const base = useBase();
   const [vista, setVista] = useState(vistaInicial),
     [revision, setRevision] = useState(0),
@@ -155,13 +156,13 @@ function Contenido({ vistaInicial }: { vistaInicial: string }) {
     <View style={[base.tarjeta, { gap: 12 }]}>
       <Text accessibilityRole="header" style={base.tituloTarjeta}>Mi seguimiento escolar</Text>
       <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
-      {[
+      {([
         "pendientes",
         "asistencias",
         "tramites",
         "preferencias",
         "sesiones",
-      ].map((v) => (
+      ] as const).map((v) => (
         <View key={v}>
           {boton(
             v === "tramites"
@@ -173,7 +174,7 @@ function Contenido({ vistaInicial }: { vistaInicial: string }) {
                   : v === "asistencias"
                     ? "Mis asistencias"
                     : "Mis pendientes",
-            () => setVista(v),
+            () => { setVista(v); cambiarVista?.(v); },
             ocupado,
             vista === v,
           )}

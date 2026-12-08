@@ -1,5 +1,5 @@
 import type { VistaSeguimientoAlumno } from '../recorrido-alumno';
-import { ScrollView } from 'react-native';
+import { Platform, ScrollView } from 'react-native';
 import { CalendarioCiclo } from '../components/CalendarioCiclo';
 import { SeguimientoAlumno } from '../components/SeguimientoAlumno';
 import { useDisenoAlumno } from '../use-diseno-alumno';
@@ -14,11 +14,11 @@ export function CalendarioAlumnoScreen({route,navigation}:{route?:{params?:{mes?
   </ScrollView>;
 }
 
-export function TramitesAlumnoScreen({ route }: { route?: { params?: { vista?: VistaSeguimientoAlumno } } }) {
+export function TramitesAlumnoScreen({ route, navigation }: { route?: { params?: { vista?: VistaSeguimientoAlumno } }; navigation?: { setParams: (p: { vista?: VistaSeguimientoAlumno }) => void } }) {
   const base = useBase();
   const diseno = useDisenoAlumno();
   return <ScrollView style={[base.pantalla, diseno.pantalla]} contentContainerStyle={base.contenidoLista} keyboardShouldPersistTaps="handled">
     <BannerAlumno titulo="Ventanilla de trámites" icono="document" detalle="Solicita documentos, revisa tus asistencias y da seguimiento a tus solicitudes." />
-    <SeguimientoAlumno key={route?.params?.vista ?? "tramites"} abiertoInicial vistaInicial={route?.params?.vista ?? "tramites"} />
+    <SeguimientoAlumno key={route?.params?.vista ?? "tramites"} abiertoInicial vistaInicial={route?.params?.vista ?? "tramites"} cambiarVista={Platform.OS === "web" ? vista => navigation?.setParams({ vista: vista === "tramites" ? undefined : vista }) : undefined} />
   </ScrollView>;
 }

@@ -42,6 +42,7 @@ import { colores as coloresIniciales, textoSobreFondo } from "./src/theme";
 import { paletaAlumno, TemaAlumnoContext, useTemaAlumno, type ModoAlumno } from "./src/tema-alumno";
 import { guardarPreferencia, leerPreferencia } from "./src/utils/preferencias-web";
 import { guardarRutaAlumno, leerRutaAlumno } from "./src/utils/ruta-alumno";
+import { enlacesPortalAlumno } from "./src/utils/enlaces-portal-alumno";
 import { obtenerDispositivoId } from "./src/api/dispositivo";
 import CambioPasswordInicial from "./src/screens/CambioPasswordInicial";
 import LoginScreen from "./src/screens/Login";
@@ -121,7 +122,9 @@ function AppInterna({ marca, setMarca }: { marca: Marca; setMarca: (marca: Marca
   useEffect(() => {
     let vigente = true;
     setRutaInicial(undefined);
-    if (usuarioRuta)
+    if (usuarioRuta && Platform.OS === "web") {
+      setRutaInicial({ usuario: usuarioRuta, estado: undefined });
+    } else if (usuarioRuta)
       void leerRutaAlumno(usuarioRuta)
         .catch(() => undefined)
         .then((estado) => {
@@ -551,6 +554,13 @@ function AppInterna({ marca, setMarca }: { marca: Marca; setMarca: (marca: Marca
     return () => { document.removeEventListener("keydown", actividad); document.removeEventListener("pointerdown", actividad); };
   }, []);
 
+  useEffect(() => {
+    if (Platform.OS !== "web" || !listo || sesion || errorInicio) return;
+    // Mantener un destino directo durante el acceso y consentimiento.
+    if (window.location.pathname === "/") window.history.replaceState(window.history.state, "", "/login");
+    document.title = "Acceso · Portal del alumno IUA";
+  }, [listo, sesion, errorInicio]);
+
   if (!listo || !marcaLista || (usuarioRuta && rutaInicial?.usuario!==usuarioRuta)) {
     return (
       <View
@@ -674,8 +684,9 @@ function AppInterna({ marca, setMarca }: { marca: Marca; setMarca: (marca: Marca
               onReady={() => {
                 if (Platform.OS !== "web" && Notifications.getLastNotificationResponse()) { Notifications.clearLastNotificationResponse(); navegacion.navigate("Inicio"); }
               }}
-              initialState={rutaInicial?.estado}
-              onStateChange={estado=>{void guardarRutaAlumno(sesion.sub,estado).catch(()=>undefined);}}
+              linking={Platform.OS === "web" ? enlacesPortalAlumno : undefined}
+              initialState={Platform.OS === "web" ? undefined : rutaInicial?.estado}
+              onStateChange={estado=>{if (Platform.OS !== "web") void guardarRutaAlumno(sesion.sub,estado).catch(()=>undefined);}}
             >
               <IdentidadAlumnoContext.Provider value={identidadAlumno?.usuarioId === sesion.sub ? identidadAlumno : {}}>
                 <CabeceraAlumno
@@ -686,6 +697,7 @@ function AppInterna({ marca, setMarca }: { marca: Marca; setMarca: (marca: Marca
                 />
                 <AnchoPortalContext.Provider value={escritorio ? width - (menuAbierto ? 264 : 88) : width}>
                   <Tab.Navigator
+                    backBehavior={Platform.OS === "web" ? "history" : "firstRoute"}
                     tabBar={props => (
                       <NavegacionAlumno
                         {...props}
