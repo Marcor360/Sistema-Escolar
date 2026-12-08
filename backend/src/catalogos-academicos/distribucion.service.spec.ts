@@ -1,4 +1,4 @@
-import { validarDistribucion } from './distribucion.service';
+import { exigirMallaCompleta, validarDistribucion } from './distribucion.service';
 import { DistribucionDto } from './distribucion.dto';
 const materia = {
   materiaId: 1,
@@ -28,4 +28,16 @@ describe('Distribución curricular', () => {
   )('rechaza relaciones incompatibles', ({ materias }) =>
     expect(() => validarDistribucion({ ...plan, materias })).toThrow(),
   );
+});
+
+describe('Integridad de malla publicada', () => {
+  const oficiales = [{ id: 1 }, { id: 2 }];
+  it('rechaza omitir una asignatura y guardar una malla vacía', () => {
+    expect(() => exigirMallaCompleta(oficiales, [1])).toThrow('malla publicada');
+    expect(() => exigirMallaCompleta(oficiales, [])).toThrow('malla publicada');
+  });
+  it('acepta la malla íntegra y mantiene planes no publicados', () => {
+    expect(() => exigirMallaCompleta(oficiales, [2, 1])).not.toThrow();
+    expect(() => exigirMallaCompleta([], [1])).not.toThrow();
+  });
 });

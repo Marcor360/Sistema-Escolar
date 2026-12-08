@@ -81,6 +81,7 @@ export function DistribucionPlan({ id, volver }: { id: string; volver: () => voi
   const guardar = async (e: FormEvent) => {
     e.preventDefault();
     if (ocupado) return;
+    if (publicado && catalogo.some(m => !mapa.has(m.id))) { setError('Distribuye todas las materias de la malla publicada antes de guardar.'); return; }
     if(filas.some(f=>!f.creditos.trim()||!f.horas.trim())){setError('Indica créditos y horas de cada materia; un dato vacío no equivale a cero.');return;}
     setOcupado(true);
     setError('');
@@ -158,6 +159,7 @@ export function DistribucionPlan({ id, volver }: { id: string; volver: () => voi
           </fieldset>
           <fieldset disabled={ocupado}>
             <legend>Materias por periodo</legend>
+            {publicado && <p role="status">{catalogo.filter(m => mapa.has(m.id)).length} de {catalogo.length} materias distribuidas. Completa todas antes de guardar.</p>}
             {!publicado && (
               <SelectorBuscable<Materia>
                 ruta="/academico/materias/listado"
