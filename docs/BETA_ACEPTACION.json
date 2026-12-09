@@ -1,6 +1,6 @@
 {
-  "version": "1.43.9",
-  "alcance": "Candidata 1.43.9. Rutas navegables del Portal Alumno, enlaces directos, historial web y caché selectiva de recursos estáticos.",
+  "version": "1.43.10",
+  "alcance": "Candidata 1.43.10. Constructor curricular por periodos, selección de materias institucionales e indicadores de asignación docente.",
   "puertas": [
     {
       "id": "ci_ultimo_sha",
