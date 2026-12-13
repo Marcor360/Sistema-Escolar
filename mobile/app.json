@@ -2,7 +2,7 @@
   "expo": {
     "name": "Sistema Escolar Portal Alumno",
     "slug": "sistema-escolar",
-    "version": "1.43.9",
+    "version": "1.43.11",
     "orientation": "portrait",
     "userInterfaceStyle": "automatic",
     "ios": {
@@ -11,7 +11,12 @@
     },
     "android": {
       "package": "iua.app",
-      "versionCode": 5
+      "versionCode": 12,
+      "blockedPermissions": [
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.WRITE_EXTERNAL_STORAGE",
+        "android.permission.SYSTEM_ALERT_WINDOW"
+      ]
     },
     "plugins": [
       "expo-asset",

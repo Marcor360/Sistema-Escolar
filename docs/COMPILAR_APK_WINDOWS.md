@@ -1,5 +1,21 @@
 # Compilar el APK en Windows, sin EAS Build
 
+## AAB local para Google Play
+
+Para una prueba interna de Play contra staging, desde la raiz del repositorio:
+
+```powershell
+.\scripts\windows\Build-MobileAab.ps1 -ApiUrl 'https://api-sistema-staging.iua.edu.mx/api'
+```
+
+Para produccion, pasar la URL real de la API de produccion y `-Environment production`. El script reutiliza la clave local, limpia la salida nativa, activa R8 y la reduccion de recursos, verifica el manifiesto final, la firma y el mapa de R8. El AAB queda en `mobile/apk/` con version y codigo en el nombre. Tambien actualiza `mobile/app.json` con el codigo generado para que la siguiente compilacion local use uno mayor. `-PlanOnly` muestra el proximo codigo sin compilar.
+
+El codigo se calcula por encima del manifiesto, del proyecto Android local y de los artefactos `-vcN` en `mobile/apk/`. Si se subio una compilacion desde otra computadora o EAS, pasar el ultimo codigo de Play Console con `-LastPlayVersionCode N`; sin acceso a Play Console, el script no puede detectar codigos externos. Conservar el cambio de `mobile/app.json` al compartir el repositorio.
+
+```powershell
+.\scripts\windows\Build-MobileAab.ps1 -ApiUrl 'https://TU-DOMINIO/api' -Environment production -LastPlayVersionCode 6
+```
+
 ## Qué se compila
 
 `mobile/` es la app del **alumno** (Expo SDK 57 / React Native 0.86). Consume la API de `backend/` por HTTPS; `web/` es el portal y no se incluye en el APK. `npx expo export` solo genera recursos JavaScript y **no** un APK. La compilación local usa Node, Java, Android SDK y Gradle en esta computadora; Gradle puede descargar dependencias durante la primera ejecución.

@@ -30,6 +30,7 @@ describe('Protección de sesión por biometría del dispositivo',()=>{
     mock.get.mockRejectedValueOnce(Error('Usuario canceló'));
     await expect(habilitarBiometria(7)).rejects.toThrow('No se autorizó');
     expect(await preferenciaBiometrica()).toBeNull();
+    expect(mock.store.has('escolar_biometria_guardia')).toBe(false);
   });
 });
 

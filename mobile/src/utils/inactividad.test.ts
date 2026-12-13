@@ -59,4 +59,7 @@ it("rechaza marcas futuras, corruptas y vencidas al restaurar", () => {
   expect(actividadRestaurable("1000", ahora)).toBeNull();
   expect(actividadRestaurable(String(ahora - 1), ahora)).toBe(ahora - 1);
   expect(actividadRestaurable(null, ahora)).toBe(ahora);
+  expect(actividadRestaurable('1000', ahora, true)).toBe(ahora);
+  expect(actividadRestaurable(String(ahora + 1), ahora, true)).toBeNull();
+  expect(actividadRestaurable('invalida', ahora, true)).toBeNull();
 });

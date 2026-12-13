@@ -274,7 +274,7 @@ function AppInterna({ marca, setMarca }: { marca: Marca; setMarca: (marca: Marca
         usuarioEnDesbloqueo.current = usuarioBiometrico;
         const guardada = Platform.OS === "web" ? actividadWeb : await SecureStore.getItemAsync(CLAVE_ULTIMA_ACTIVIDAD).catch(() => null);
         if (revision !== revisionSesion.current) return;
-        const ultima = actividadRestaurable(guardada, Date.now());
+        const ultima = actividadRestaurable(guardada, Date.now(), usuarioBiometrico !== null);
         if (ultima === null) {
           configurarCacheAcademica(null);
           if (usuarioBiometrico !== null) await limpiarPreferenciaPushLocal(usuarioBiometrico).catch(() => undefined);
@@ -296,7 +296,6 @@ function AppInterna({ marca, setMarca }: { marca: Marca; setMarca: (marca: Marca
         }
         ultimaActividadGuardada.current = ultima;
         ultimaActividadPersistida.current = ultima;
-        if (guardada === null) guardarActividad(ultima);
         try {
           const { data } = await api.get("/auth/me");
           if (revision !== revisionSesion.current) return;
@@ -314,6 +313,7 @@ function AppInterna({ marca, setMarca }: { marca: Marca; setMarca: (marca: Marca
             setAvisoCierre("Esta aplicación es exclusiva para alumnos. Usa el portal administrativo.");
             return;
           }
+          if (guardada !== String(ultima)) guardarActividad(ultima);
           setSesion({
             sub: data.id,
             email: data.email,
@@ -330,6 +330,9 @@ function AppInterna({ marca, setMarca }: { marca: Marca; setMarca: (marca: Marca
             setErrorInicio(mensajeDeError(error));
           }
         }
+      } else {
+        usuarioEnDesbloqueo.current = null;
+        setBloqueoBiometrico(false);
       }
     } catch (error) {
       if (revision !== revisionSesion.current) return;
@@ -492,10 +495,33 @@ function AppInterna({ marca, setMarca }: { marca: Marca; setMarca: (marca: Marca
     await cierreLocal;
   };
 
+  const bloquearSesion = (usuarioId: number) => {
+    revisionSesion.current++;
+    controlInactividad.current?.detener();
+    controlInactividad.current = null;
+    configurarCacheAcademica(null);
+    usuarioEnDesbloqueo.current = usuarioId;
+    consultaConsentimiento.current = null;
+    setConsentimiento(null);
+    setMenuAbierto(false);
+    setSesion(null);
+    setErrorInicio("");
+    setListo(true);
+    setBloqueoBiometrico(true);
+  };
+
   useEffect(() => {
     if (!sesion?.sub) return;
     const control = crearControlInactividad(
-      () => { void cerrar("inactividad"); },
+      () => {
+        if (Platform.OS === "web") { void cerrar("inactividad"); return; }
+        setBloqueoBiometrico(true);
+        void preferenciaBiometrica().then((usuarioId) => {
+          if (controlInactividad.current !== control) return;
+          if (usuarioId === sesion.sub) bloquearSesion(sesion.sub);
+          else void cerrar("inactividad");
+        }).catch(() => { if (controlInactividad.current === control) void cerrar("inactividad"); });
+      },
       Date.now, setTimeout, clearTimeout, ultimaActividadGuardada.current,
     );
     controlInactividad.current = control;
@@ -504,7 +530,17 @@ function AppInterna({ marca, setMarca }: { marca: Marca; setMarca: (marca: Marca
         control.comprobar();
         if (!sesion.passwordChangeRequired && controlInactividad.current === control) void consultarConsentimiento();
       }
-      else guardarActividad(control.ultimaActividad());
+      else {
+        guardarActividad(control.ultimaActividad());
+        if (Platform.OS !== "web") {
+          setBloqueoBiometrico(true);
+          void preferenciaBiometrica().then((usuarioId) => {
+            if (controlInactividad.current !== control) return;
+            if (usuarioId === sesion.sub) bloquearSesion(sesion.sub);
+            else setBloqueoBiometrico(false);
+          }).catch(() => { if (controlInactividad.current === control) setBloqueoBiometrico(false); });
+        }
+      }
     });
     const atras = BackHandler.addEventListener("hardwareBackPress", () => {
       registrarInteraccion();

@@ -8,7 +8,7 @@ import { DataSource, Not, Repository } from 'typeorm';
 import { createHash, randomUUID } from 'crypto';
 import { Sesion } from '../entities/sesion.entity';
 import { DispositivoAcceso } from '../entities/dispositivo-acceso.entity';
-import { LIMITE_INACTIVIDAD_MS, sesionInactiva, instanteActividad } from './sesion-inactividad';
+import { LIMITE_INACTIVIDAD_MS, exigeCierreServidorPorInactividad, sesionInactiva, instanteActividad } from './sesion-inactividad';
 import { Alumno } from '../entities/alumno.entity';
 import { Docente } from '../entities/docente.entity';
 import { Usuario } from '../entities/usuario.entity';
@@ -110,7 +110,7 @@ export class AuthService {
       const sesiones = manager.getRepository(Sesion);
       const sesion = await sesiones.findOne({ where: { id: payload.sid, usuarioId: payload.sub }, lock: { mode: 'pessimistic_write' } });
       if (!sesion || sesion.revocada || sesion.expiraEn <= new Date()) return null;
-      if (sesionInactiva(sesion.ultimaActividadEn, new Date())) {
+      if (exigeCierreServidorPorInactividad(sesion.portal) && sesionInactiva(sesion.ultimaActividadEn, new Date())) {
         sesion.revocada = true;
         await sesiones.save(sesion);
         return null;
@@ -135,18 +135,20 @@ export class AuthService {
   async registrarActividad(user: JwtUser) {
     if (!user.sid) throw new UnauthorizedException('Sesión inválida');
     const ahora = instanteActividad();
-    const actualizado = await this.dataSource.getRepository(Sesion)
+    const consulta = this.dataSource.getRepository(Sesion)
       .createQueryBuilder()
       .update(Sesion)
       .set({ ultimaActividadEn: ahora })
       .where('id = :sid AND usuario_id = :sub AND revocada = :revocada', {
         sid: user.sid, sub: user.sub, revocada: false,
       })
-      .andWhere('ultima_actividad_en > :umbral AND ultima_actividad_en <= :ahora', {
+      .andWhere('expira_en > :ahora AND version = :version', { ahora, version: user.ver ?? 0 });
+    if (exigeCierreServidorPorInactividad(user.portal)) {
+      consulta.andWhere('ultima_actividad_en > :umbral AND ultima_actividad_en <= :ahora', {
         umbral: new Date(ahora.getTime() - LIMITE_INACTIVIDAD_MS), ahora,
-      })
-      .andWhere('expira_en > :ahora AND version = :version', { ahora, version: user.ver ?? 0 })
-      .execute();
+      });
+    }
+    const actualizado = await consulta.execute();
     if (actualizado.affected !== 1) throw new UnauthorizedException('La sesión expiró por inactividad');
     return { mensaje: 'Actividad registrada' };
   }

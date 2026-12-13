@@ -229,9 +229,9 @@ El alta individual y por lote de ALUMNO genera una contraseña aleatoria no entr
 
 ## Actividad de sesión — #47–51
 
-POST /auth/actividad, autenticado, sin hora enviada por el cliente; límite 12 por minuto. Los clientes notifican como máximo una vez por minuto tras interacción. GET, polling y refresh no extienden la actividad. La API rechaza JWT/refresh y descargas firmadas sin señal vigente de los últimos 30 minutos; sesiones históricas NULL deben iniciar de nuevo.
+POST /auth/actividad, autenticado, sin hora enviada por el cliente; límite 12 por minuto. Los clientes notifican como máximo una vez por minuto tras interacción. GET, polling y refresh no extienden la actividad. Para sesiones WEB, la API rechaza JWT/refresh y descargas firmadas sin señal vigente de los últimos 30 minutos; las sesiones WEB históricas con NULL deben iniciar de nuevo. Las sesiones MOVIL conservan expiración absoluta y revocación por dispositivo; la app bloquea el acceso local al salir o tras 30 minutos si se activó biometría, y exige verificación antes de reanudar. Sin biometría cierra localmente tras ese plazo.
 
-Hora y umbral del servidor; escritura atómica sobre sesión/version/expiración vigente. La señal no prueba actividad humana frente a un cliente modificado. Requiere migracion_sesiones_inactividad.sql y despliegue coordinado de API/web/Expo. [Contrato y límites](SESIONES_INACTIVIDAD_PLAN.md).
+Hora y umbral del servidor; escritura atómica sobre sesión/version/expiración vigente. La señal no prueba actividad humana frente a un cliente modificado. Las notificaciones push móviles solo transmiten un aviso genérico y siguen condicionadas a sesión vigente, no revocada y preferencia activa. La migración `migracion_sesiones_inactividad.sql` pertenece al contrato histórico; 1.43.11 no añade esquema y requiere desplegar la API antes de la app. [Contrato histórico](SESIONES_INACTIVIDAD_PLAN.md) y [flujo móvil actual](../mobile/docs/PERMISOS_BIOMETRIA_1.43.11.md).
 
 
 ### Alta docente por invitación

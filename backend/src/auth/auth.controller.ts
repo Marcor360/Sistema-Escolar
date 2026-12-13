@@ -77,7 +77,7 @@ export class AuthController {
   }
 
   @Post('actividad')
-  @ApiOperation({ summary: 'Registrar actividad explícita del usuario (no polling), límite de sesión 30 minutos' })
+  @ApiOperation({ summary: 'Registrar actividad explícita (no polling); cierre servidor a los 30 minutos para WEB' })
   @ApiBearerAuth()
   @ApiResponse({ status: 401, description: 'Sesión expirada o revocada' })
   @Throttle({ default: { limit: 12, ttl: 60_000 } })

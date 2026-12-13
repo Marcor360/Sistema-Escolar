@@ -12,7 +12,7 @@ import { JwtUser } from '../common/current-user.decorator';
 jest.mock('axios');
 const post = jest.mocked(axios.post);
 const user: JwtUser = { sub: 1, email: 'a@example.invalid', nombre: 'Alumno', roles: ['ALUMNO'], sid: 'sesion' };
-function entorno({ revocada = false, habilitado = true, inactiva = false, pendiente = false, push = true } = {}) {
+function entorno({ revocada = false, habilitado = true, inactiva = false, pendiente = false, push = true, portal = 'MOVIL' as 'MOVIL' | 'WEB' } = {}) {
   const envio = {
     id: 8,
     dispositivoId: 2,
@@ -45,6 +45,7 @@ function entorno({ revocada = false, habilitado = true, inactiva = false, pendie
           ? null
           : {
               version: 3,
+              portal,
               expiraEn: new Date(Date.now() + 60000),
               ultimaActividadEn: new Date(Date.now() - (inactiva ? 31 : 2) * 60_000),
             },
@@ -85,11 +86,19 @@ it('omite una sesión revocada sin contactar al proveedor', async () => {
   expect(envios.update).toHaveBeenCalledWith(8, { estado: 'OMITIDO', error: 'SESION_INACTIVA' });
   expect(post).not.toHaveBeenCalled();
 });
-it('no emite push después de 30 minutos de inactividad aunque la fila no esté revocada', async () => {
-  const { service, envios } = entorno({ inactiva: true });
+it('no emite push de una sesión WEB inactiva', async () => {
+  const { service, envios } = entorno({ inactiva: true, portal: 'WEB' });
   await service.procesar();
   expect(envios.update).toHaveBeenCalledWith(8, { estado: 'OMITIDO', error: 'SESION_INACTIVA' });
   expect(post).not.toHaveBeenCalled();
+});
+it('mantiene avisos genéricos para una sesión móvil vigente tras 30 minutos sin uso', async () => {
+  post.mockResolvedValue({ data: { data: { status: 'ok', id: 'ticket' } } });
+  const { service, envios } = entorno({ inactiva: true });
+  await service.procesar();
+  expect(post).toHaveBeenCalledTimes(1);
+  expect(post.mock.calls[0][1]).toMatchObject({ body: 'Tienes una nueva notificación. Abre la app para consultarla.' });
+  expect(envios.update).toHaveBeenCalledWith(8, expect.objectContaining({ estado: 'ACEPTADO' }));
 });
 it('envía aviso genérico sin notas ni calificaciones; guarda ticket', async () => {
   post.mockResolvedValue({ data: { data: { status: 'ok', id: 'ticket' } } });
