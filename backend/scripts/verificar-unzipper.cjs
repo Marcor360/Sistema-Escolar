@@ -1,5 +1,6 @@
 const assert = require('node:assert/strict');
 const { createRequire } = require('node:module');
+const { Readable } = require('node:stream');
 const ExcelJS = require('exceljs');
 
 async function verificar() {
@@ -11,7 +12,14 @@ async function verificar() {
   const lectura = new ExcelJS.Workbook();
   await lectura.xlsx.load(bytes);
   assert.equal(lectura.getWorksheet('Prueba').getCell('A1').value, 'Asignatura');
-  assert.equal(lectura.getWorksheet('Prueba').getCell('B1').value, 42);
-  process.stdout.write('ExcelJS: lectura y escritura XLSX con unzipper corregido verificadas.\n');
+  const lector = new ExcelJS.stream.xlsx.WorkbookReader(Readable.from([bytes]), {
+    worksheets: 'emit', sharedStrings: 'cache', styles: 'ignore', hyperlinks: 'ignore', entries: 'ignore',
+  });
+  const filas = [];
+  for await (const hoja of lector) {
+    for await (const fila of hoja) filas.push([fila.getCell(1).value, fila.getCell(2).value]);
+  }
+  assert.deepEqual(filas, [['Asignatura', 42]]);
+  process.stdout.write('ExcelJS: lectura y escritura XLSX, streaming y unzipper corregido verificados.\n');
 }
 verificar().catch(error => { process.stderr.write(String(error) + '\n'); process.exitCode = 1; });
