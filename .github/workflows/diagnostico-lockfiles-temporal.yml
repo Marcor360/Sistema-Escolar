@@ -1,0 +1,37 @@
+name: Diagnóstico temporal lockfiles
+on:
+  push:
+    branches: [security/dependency-lock-regeneration-20261216]
+permissions:
+  contents: read
+jobs:
+  regenerate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - name: Regenerar manifiestos y lockfiles sin ejecutar scripts de instalación
+        shell: bash
+        run: |
+          set -euo pipefail
+          for area in backend web mobile; do
+            (
+              cd "$area"
+              npm pkg set 'overrides.semver@6=6.3.2' 'overrides.semver@7=7.8.6'
+              if [ "$area" = backend ]; then
+                npm pkg set 'dependencies.mssql=12.8.5' 'overrides.mssql.tedious=20.4.1'
+              fi
+              npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+            )
+          done
+          git diff -- backend/package.json backend/package-lock.json web/package.json web/package-lock.json mobile/package.json mobile/package-lock.json
+      - name: Verificar auditoría de dependencias
+        run: |
+          for area in backend web mobile; do
+            (cd "$area" && npm audit --package-lock-only) || exit 1
+          done
