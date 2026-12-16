@@ -195,12 +195,13 @@ export class AuthService {
       const usuarios = manager.getRepository(Usuario);
       const usuario = await usuarios.findOne({
         where: { id: usuarioId, activo: true }, select: ['id', 'passwordHash', 'sessionVersion'],
+        loadEagerRelations: false, lock: { mode: 'pessimistic_write' },
       });
       if (!usuario || !(await compararPassword(actual, usuario.passwordHash))) {
         throw new UnauthorizedException('La contraseña actual no es correcta');
       }
       if (actual === nueva) throw new BadRequestException('Elige una contraseña distinta de la temporal');
-      const actualizado = await usuarios.update({ id: usuario.id, activo: true }, {
+      const actualizado = await usuarios.update({ id: usuario.id, activo: true, sessionVersion: usuario.sessionVersion }, {
         passwordHash: await hashPasswordNueva(nueva), passwordChangeRequired: false,
         sessionVersion: () => 'COALESCE(session_version, 0) + 1',
       });
