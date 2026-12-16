@@ -26,12 +26,15 @@ export function DistribucionPlan({ id, volver }: { id: string; volver: () => voi
     [mensaje, setMensaje] = useState('');
   const [seleccion, setSeleccion] = useState<number[]>([]),
     [periodo, setPeriodo] = useState('1');
+  const [buscarPendientes, setBuscarPendientes] = useState('');
+  const [intento, setIntento] = useState(0);
   const [seriacion, setSeriacion] = useState<number | null>(null);
   const [plantelId,setPlantelId] = useState(0);
   const [titulo, setTitulo] = useState('');
   const ruta = '/academico/catalogos/carreras/' + id;
   useEffect(() => {
     let vigente = true;
+    setError('');
     Promise.all([api.get(ruta), api.get(ruta + '/distribucion')])
       .then(([c, { data }]) => {
         if (!vigente) return;
@@ -54,12 +57,26 @@ export function DistribucionPlan({ id, volver }: { id: string; volver: () => voi
     return () => {
       vigente = false;
     };
-  }, [ruta]);
+  }, [ruta, intento]);
   const mapa = new Map(filas.map((f) => [f.materiaId, f]));
   const nombre = new Map(catalogo.map((m) => [m.id, m.nombre]));
+  const duracion = Number(cabecera.duracion);
+  const duracionValida = Number.isInteger(duracion) && duracion >= 1 && duracion <= 1000;
+  const periodoValido = duracionValida && Number.isInteger(Number(periodo)) && Number(periodo) >= 1 && Number(periodo) <= duracion;
+  const etiquetaPeriodo = cabecera.periodicidad === 'CUATRIMESTRAL' ? 'Cuatrimestre' : cabecera.periodicidad === 'SEMESTRAL' ? 'Semestre' : cabecera.periodicidad === 'ANUAL' ? 'Año' : 'Periodo';
+  const pendientes = catalogo.filter(m => !mapa.has(m.id));
+  const busqueda = buscarPendientes.trim().toLocaleLowerCase('es');
+  const visibles = pendientes.filter(m => (m.clave + ' ' + m.nombre).toLocaleLowerCase('es').includes(busqueda));
+  const periodos = [...new Set(filas.map(f => f.periodo))].sort((a, b) => a - b);
+  const grupos = [
+    { periodo: 0, materias: visibles },
+    ...periodos.map(p => ({ periodo: p, materias: catalogo.filter(m => mapa.get(m.id)?.periodo === p) })),
+  ];
   const editar = (id: number, cambios: Partial<Fila>) =>
     setFilas((fs) => fs.map((f) => (f.materiaId === id ? { ...f, ...cambios } : f)));
   const asignar = () => {
+    if (!periodoValido || !seleccion.length) return;
+    setMensaje('');
     setFilas((fs) => [
       ...fs.filter((f) => !seleccion.includes(f.materiaId)),
       ...seleccion.map((materiaId) => ({
@@ -77,11 +94,16 @@ export function DistribucionPlan({ id, volver }: { id: string; volver: () => voi
   const aplicarExcel=(r:PreviewDistribucion)=>{
     setCabecera({revision:r.plan.revision,duracion:String(r.plan.duracion),modalidad:r.plan.modalidad,periodicidad:r.plan.periodicidad,fuente:r.plan.fuente});
     setCatalogo(r.catalogo);setFilas(r.plan.materias.map(f=>({...f,creditos:String(f.creditos),horas:String(f.horas)})));
-    setSeleccion([]);setSeriacion(null);setError('');setMensaje('');
+    setSeleccion([]);setSeriacion(null);setBuscarPendientes('');setError('');setMensaje('');
   };
   const guardar = async (e: FormEvent) => {
     e.preventDefault();
     if (ocupado) return;
+    setMensaje('');
+    if (!duracionValida || filas.some(f => f.periodo < 1 || f.periodo > duracion)) {
+      setError('Revisa la duración: hay materias fuera de los periodos configurados.');
+      return;
+    }
     if (publicado && catalogo.some(m => !mapa.has(m.id))) { setError('Distribuye todas las materias de la malla publicada antes de guardar.'); return; }
     if(filas.some(f=>!f.creditos.trim()||!f.horas.trim())){setError('Indica créditos y horas de cada materia; un dato vacío no equivale a cero.');return;}
     setOcupado(true);
@@ -107,6 +129,9 @@ export function DistribucionPlan({ id, volver }: { id: string; volver: () => voi
         Volver a carreras y planes
       </button>
       <h1>Distribución curricular</h1>
+      <p className="texto-ayuda">Selecciona materias del catálogo, distribúyelas por periodo y guarda el plan. Los grupos con periodo configurado recuperan sus materias obligatorias; después asigna los docentes en Grupos.</p>
+      {!listo && !error && <p role="status">Cargando plan de estudios…</p>}
+      {!listo && error && <button type="button" onClick={() => setIntento(n => n + 1)}>Reintentar carga del plan</button>}
       <h2>{titulo}</h2>
       {error && <p role="alert">{error}</p>}
       {mensaje && <p role="status">{mensaje}</p>}
@@ -160,7 +185,11 @@ export function DistribucionPlan({ id, volver }: { id: string; volver: () => voi
           </fieldset>
           <fieldset disabled={ocupado}>
             <legend>Materias por periodo</legend>
-            {publicado && <p role="status">{catalogo.filter(m => mapa.has(m.id)).length} de {catalogo.length} materias distribuidas. Completa todas antes de guardar.</p>}
+            <section className="panel" aria-label="Resumen curricular">
+              <p role="status"><strong>{filas.length} materias distribuidas</strong> · {pendientes.length} pendientes · {periodos.filter(p => p >= 1 && p <= duracion).length} de {duracionValida ? duracion : '—'} periodos con materias</p>
+              {publicado && <><progress aria-label="Avance de distribución oficial" value={filas.length} max={catalogo.length || 1} /><p>Completa todas las materias de la malla publicada antes de guardar.</p></>}
+              {!publicado && <p>El catálogo es institucional: puedes reutilizar materias existentes en distintos planes.</p>}
+            </section>
             {!publicado && (
               <SelectorBuscable<Materia>
                 ruta="/academico/materias/listado"
@@ -170,29 +199,29 @@ export function DistribucionPlan({ id, volver }: { id: string; volver: () => voi
                 texto={(m) => m.clave + ' · ' + m.nombre}
                 requerido={false}
                 alSeleccionar={(m) => {
-                  if (m && !nombre.has(m.id)) setCatalogo([...catalogo, m]);
+                  if (!m) return;
+                  setCatalogo(prev => prev.some(x => x.id === m.id) ? prev : [...prev, m]);
+                  setSeleccion(prev => prev.includes(m.id) ? prev : [...prev, m.id]);
+                  setBuscarPendientes('');
                 }}
               />
             )}
-            <label>
-              Periodo de destino
-              <input
-                type="number"
-                min={1}
-                max={Number(cabecera.duracion) || 1000}
-                value={periodo}
-                onChange={(e) => setPeriodo(e.target.value)}
-              />
+            <div className="fila">
+              <label>Periodo de destino
+                <select disabled={!duracionValida} value={periodo} onChange={e => setPeriodo(e.target.value)}>
+                  <option value="">Selecciona…</option>
+                  {duracionValida && Array.from({ length: duracion }, (_, i) => <option key={i + 1} value={i + 1}>{etiquetaPeriodo} {i + 1}</option>)}
+                </select>
+              </label>
+              <button type="button" disabled={!seleccion.length || !periodoValido} onClick={asignar}>Asignar seleccionadas al periodo</button>
+              <button type="button" disabled={!seleccion.length} onClick={() => setSeleccion([])}>Limpiar selección</button>
+              <span role="status">{seleccion.length} seleccionadas</span>
+            </div>
+            <p className="texto-ayuda">Selecciona materias pendientes o ya distribuidas para moverlas. No se cambian grupos ni expedientes existentes.</p>
+            <label>Buscar materias pendientes
+              <input type="search" value={buscarPendientes} onChange={e => setBuscarPendientes(e.target.value)} />
             </label>
-            <button
-              type="button"
-              disabled={
-                !seleccion.length || Number(periodo) < 1 || Number(periodo) > Number(cabecera.duracion)
-              }
-              onClick={asignar}
-            >
-              Asignar seleccionadas al periodo
-            </button>
+            <button type="button" disabled={!visibles.length} onClick={() => setSeleccion(prev => [...new Set([...prev, ...visibles.map(m => m.id)])])}>Seleccionar pendientes visibles</button>
             <div className="tabla-contenedor">
               <table className="tabla">
                 <thead>
@@ -206,8 +235,11 @@ export function DistribucionPlan({ id, volver }: { id: string; volver: () => voi
                     <th>Seriación</th>
                   </tr>
                 </thead>
-                <tbody>
-                  {catalogo.map((m) => {
+                {grupos.map(grupo => (
+                <tbody key={grupo.periodo}>
+                  <tr><th scope="rowgroup" colSpan={7}>{grupo.periodo ? etiquetaPeriodo + ' ' + grupo.periodo : 'Materias sin distribuir'} · {grupo.materias.length} {grupo.materias.length === 1 ? 'materia' : 'materias'}{grupo.periodo > duracion && ' · Fuera de duración'}</th></tr>
+                  {!grupo.materias.length && <tr><td colSpan={7} className="vacio">{pendientes.length ? 'No hay pendientes que coincidan con la búsqueda.' : 'No hay materias pendientes en el catálogo seleccionado.'}</td></tr>}
+                  {grupo.materias.map((m) => {
                     const f = mapa.get(m.id);
                     return (
                       <tr key={m.id}>
@@ -231,7 +263,7 @@ export function DistribucionPlan({ id, volver }: { id: string; volver: () => voi
                         {f ? (
                           <>
                             <td>
-                              {f.periodo}{' '}
+                              {etiquetaPeriodo} {f.periodo}{' '}
                               <button
                                 type="button"
                                 onClick={() =>
@@ -245,7 +277,7 @@ export function DistribucionPlan({ id, volver }: { id: string; volver: () => voi
                                   )
                                 }
                               >
-                                Retirar
+                                Retirar del periodo
                               </button>
                             </td>
                             <td>
@@ -312,6 +344,7 @@ export function DistribucionPlan({ id, volver }: { id: string; volver: () => voi
                     );
                   })}
                 </tbody>
+                ))}
               </table>
             </div>
             <button className="boton">Guardar distribución</button>

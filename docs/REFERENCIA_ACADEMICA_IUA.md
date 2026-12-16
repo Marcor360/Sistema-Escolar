@@ -108,3 +108,8 @@ La cotización y la comprobación de solicitudes pendientes consultan los requis
 ## Corrección HTTP (1.43.8)
 
 El parser JSON específico de distribución curricular se registra mediante un middleware con nombre distinto, para que Nest no omita su parser global por detectar el nombre jsonParser en la pila. Se mantienen los límites del parser general y los 2 MiB de distribución, los DTO, guards y rate limiting. La regresión HTTP comprueba login con cuerpo válido e inválido, otra ruta JSON y límites de tamaño. Sin migraciones ni cambios de dependencias.
+
+
+## Constructor curricular por periodos (1.43.10)
+
+Carreras y planes → Distribución curricular agrupa las materias pendientes y asignadas por año, semestre o cuatrimestre. Permite buscar pendientes, seleccionarlas en bloque, reutilizar el catálogo institucional para planes no publicados y mover materias conservando créditos, horas y requisitos. Los planes publicados siguen exigiendo toda su malla oficial. No asigna créditos ni periodos por inferencia. En Grupos se distingue la primera asignación docente de la reasignación y se muestran los pendientes. Se conservan los endpoints, revisiones históricas, importación Excel y controles de plantel. Sin migraciones ni dependencias; CI y UAT pendientes. No carga las 957 referencias ni acredita su publicación en staging.
