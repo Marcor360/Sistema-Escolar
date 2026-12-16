@@ -20,11 +20,12 @@ asignaciones: GrupoMateria[];
 }
 export function MateriasGrupo({ seleccionado, reasignando, nuevoDocente, setNuevoDocente, enviando, operar, setReasignando, asignarMateria, materiaId, setMateriaId, materias, docenteId, setDocenteId, asignaciones }: Props) { return (<section className="panel">
             <h2>Materias del grupo {seleccionado.nombre} · {seleccionado.ciclo.clave} · {seleccionado.plantel?.nombre}</h2>
-            {reasignando && <div className="fila"><SelectorBuscable<Docente> ruta="/docentes" valor={nuevoDocente} cambiar={setNuevoDocente}
+            <p role="status"><strong>{asignaciones.filter(gm => gm.docente).length} de {asignaciones.length} materias con docente</strong> · {asignaciones.filter(gm => !gm.docente).length} pendientes</p>
+            {reasignando && <div className="fila"><p>Materia: {asignaciones.find(gm => gm.id === reasignando)?.materia.nombre}</p><SelectorBuscable<Docente> ruta="/docentes" valor={nuevoDocente} cambiar={setNuevoDocente}
               etiqueta="Nuevo docente" filtros={{ plantelId: seleccionado.plantel?.id }} texto={(d) => `${d.numEmpleado} — ${d.usuario.nombre} ${d.usuario.apellidoPaterno}`} />
               <button disabled={enviando || !nuevoDocente} onClick={() => operar(`/academico/grupo-materias/${reasignando}/docente/${nuevoDocente}`, 'patch')}>Confirmar reasignación</button>
               <button onClick={() => setReasignando(null)}>Cancelar</button></div>}
-            <p className="texto-ayuda">Solo aparecen las materias que aún no están asignadas. Si ya tiene una materia y falta su profesor, utiliza Reasignar docente en la tabla.</p>
+            <p className="texto-ayuda">Solo aparecen las materias que aún no están asignadas. Si ya tiene una materia y falta su profesor, utiliza Asignar docente en la tabla. El docente se asigna a este grupo, no a todo el catálogo.</p>
             <form onSubmit={asignarMateria} className="fila" style={{ marginBottom: 14 }}>
               <div className="campo"><label htmlFor="grupos-campo-7">Materia</label>
                 <select id="grupos-campo-7" required disabled={enviando} value={materiaId} onChange={(e) => setMateriaId(e.target.value)}>
@@ -43,7 +44,7 @@ export function MateriasGrupo({ seleccionado, reasignando, nuevoDocente, setNuev
                   <tr key={gm.id}>
                     <td>{gm.materia.clave} — {gm.materia.nombre}</td>
                     <td>{gm.docente ? `${gm.docente.usuario.nombre} ${gm.docente.usuario.apellidoPaterno}` : <span className="sello aviso">Sin docente</span>}</td>
-                    <td><button disabled={enviando} onClick={() => { setReasignando(gm.id); setNuevoDocente(''); }}>Reasignar docente</button>
+                    <td><button disabled={enviando} onClick={() => { setReasignando(gm.id); setNuevoDocente(''); }}>{gm.docente ? 'Reasignar docente' : 'Asignar docente'}</button>
                       <button disabled={enviando} onClick={() => operar(`/academico/grupo-materias/${gm.id}`, 'delete')}>Quitar materia</button></td>
                   </tr>
                 ))}
