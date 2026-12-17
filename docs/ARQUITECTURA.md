@@ -129,7 +129,7 @@ Además del cierre local, la API conserva sesiones.ultima_actividad_en. Para ses
 
 Clientes web/Expo notifican interacción limitada a un pulso por minuto. Esta señal autenticada no prueba que un cliente modificado tenga una persona presente. La precisión del motor y la frecuencia del pulso delimitan el umbral respecto del reloj local. Access conserva 15 minutos y refresh máximo 30 días.
 
-Requiere la migración aditiva sesiones_inactividad y despliegue coordinado; NULL histórico exige reautenticación web. El cambio de biometría móvil 1.43.11 no agrega esquema y requiere publicar la API antes que la app. [Contrato histórico](SESIONES_INACTIVIDAD_PLAN.md) y [nuevo flujo móvil](../mobile/docs/PERMISOS_BIOMETRIA_1.43.11.md).
+Requiere la migración aditiva sesiones_inactividad y despliegue coordinado; NULL histórico exige reautenticación web. El cambio de biometría móvil 1.43.12 no agrega esquema y requiere publicar la API antes que la app. [Contrato histórico](SESIONES_INACTIVIDAD_PLAN.md) y [nuevo flujo móvil](../mobile/docs/PERMISOS_BIOMETRIA_1.43.12.md).
 
 ## Marca pública y caché — 1.27.18 (#163)
 

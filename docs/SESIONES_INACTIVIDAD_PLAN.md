@@ -1,6 +1,6 @@
 # PR IUA-01: columna de última actividad
 
-Este documento conserva el contrato histórico de #47–51. Desde la candidata 1.43.11, el cierre de servidor a los 30 minutos aplica a WEB; MOVIL conserva la expiración absoluta y usa bloqueo local con biometría opcional. Véase [flujo móvil vigente](../mobile/docs/PERMISOS_BIOMETRIA_1.43.11.md).
+Este documento conserva el contrato histórico de #47–51. Desde la candidata 1.43.12, el cierre de servidor a los 30 minutos aplica a WEB; MOVIL conserva la expiración absoluta y usa bloqueo local con biometría opcional. Véase [flujo móvil vigente](../mobile/docs/PERMISOS_BIOMETRIA_1.43.12.md).
 
 Se añade `sesiones.ultima_actividad_en` (nullable) a los dos motores. El campo representa última interacción humana confirmada mediante el nuevo contrato autenticado, no el último request HTTP. No se alteran datos históricos; las sesiones anteriores, cuyo valor permanece NULL, deberán reautenticarse cuando se active el control del siguiente PR.
 

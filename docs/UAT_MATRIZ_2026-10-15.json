@@ -1,6 +1,6 @@
 {
-  "version": "1.43.11",
-  "alcance": "Candidata 1.43.11. Constructor curricular por periodos, selección de materias institucionales, indicadores de asignación docente, permisos mínimos Android y desbloqueo biométrico de sesiones móviles.",
+  "version": "1.43.12",
+  "alcance": "Candidata 1.43.12. Biometría y permisos Android, preservación de adjuntos, estabilización de CI y auditorías de dependencias.",
   "escenarios": [
     {
       "id": "UAT-01",

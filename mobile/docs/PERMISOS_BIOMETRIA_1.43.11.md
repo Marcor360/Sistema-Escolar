@@ -1,4 +1,6 @@
-# Permisos y desbloqueo móvil 1.43.11
+# Permisos y desbloqueo móvil 1.43.12
+
+El AAB 1.43.11 citado abajo es un artefacto histórico de staging; no acredita la versión 1.43.12.
 
 La aplicación es exclusiva de ALUMNO. El alumno inicia sesión con su contraseña al menos una vez y puede activar huella o rostro en Perfil. La app no guarda la contraseña ni datos biométricos: `expo-secure-store` delega la verificación al sistema operativo. El guard biométrico se elimina al cerrar sesión o cambiar la contraseña.
 
@@ -25,7 +27,7 @@ El 12 de diciembre de 2026 se generó `mobile/apk/Sistema-Escolar-1.43.11-vc12-p
 
 ## Verificación física pendiente
 
-1. Android con huella/rostro configurado: activar, salir de la app, volver y desbloquear. Repetir después de 30 minutos con API 1.43.11.
+1. Android con huella/rostro configurado: activar, salir de la app, volver y desbloquear. Repetir después de 30 minutos con API 1.43.12.
 2. Cancelar el cuadro biométrico, quitar el enrolamiento y volver a intentar. No se deben mostrar datos privados antes del desbloqueo.
 3. Revocar la sesión del dispositivo y cambiar contraseña; ambos deben exigir login nuevo. Comprobar web tras 30 minutos de inactividad.
 4. Elegir y subir un archivo con el selector del sistema sin permiso amplio de almacenamiento.
