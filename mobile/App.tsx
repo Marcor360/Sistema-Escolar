@@ -134,6 +134,7 @@ function AppInterna({ marca, setMarca }: { marca: Marca; setMarca: (marca: Marca
     return () => { vigente = false; };
   }, [sesion?.sub]);
   const [bloqueoBiometrico, setBloqueoBiometrico] = useState(false);
+  const [consultandoBloqueo, setConsultandoBloqueo] = useState(false);
   const usuarioEnDesbloqueo = useRef<number | null>(null);
   const revisionSesion = useRef(0);
   const revocacion = useRef<Promise<void>>(Promise.resolve());
@@ -525,6 +526,8 @@ function AppInterna({ marca, setMarca }: { marca: Marca; setMarca: (marca: Marca
       Date.now, setTimeout, clearTimeout, ultimaActividadGuardada.current,
     );
     controlInactividad.current = control;
+    let comprobacionBloqueo = 0;
+    setConsultandoBloqueo(false);
     const app = AppState.addEventListener("change", (estado) => {
       if (estado === "active") {
         control.comprobar();
@@ -533,12 +536,17 @@ function AppInterna({ marca, setMarca }: { marca: Marca; setMarca: (marca: Marca
       else {
         guardarActividad(control.ultimaActividad());
         if (Platform.OS !== "web") {
-          setBloqueoBiometrico(true);
+          // El selector nativo también pone la app en segundo plano. Mantener
+          // el árbol montado mientras se consulta la preferencia evita perder
+          // su resultado al volver, sin mostrar contenido privado.
+          const comprobacion = ++comprobacionBloqueo;
+          setConsultandoBloqueo(true);
+          const sigueVigente = () => controlInactividad.current === control && comprobacion === comprobacionBloqueo;
           void preferenciaBiometrica().then((usuarioId) => {
-            if (controlInactividad.current !== control) return;
+            if (!sigueVigente()) return;
             if (usuarioId === sesion.sub) bloquearSesion(sesion.sub);
-            else setBloqueoBiometrico(false);
-          }).catch(() => { if (controlInactividad.current === control) setBloqueoBiometrico(false); });
+            setConsultandoBloqueo(false);
+          }).catch(() => { if (sigueVigente()) setConsultandoBloqueo(false); });
         }
       }
     });
@@ -695,9 +703,12 @@ function AppInterna({ marca, setMarca }: { marca: Marca; setMarca: (marca: Marca
       <SesionContext.Provider value={{ sesion, iniciar, cerrar, finalizarSesionLocal }}>
         <SafeAreaView
           key={sesion ? `portal-${sesion.sub}` : "acceso"}
-          style={{ flex: 1, minHeight: 0, overflow: "hidden", backgroundColor: sesion ? colores.papel : colores.pizarra }}
+          style={{ flex: 1, minHeight: 0, overflow: "hidden", backgroundColor: sesion ? colores.papel : colores.pizarra, opacity: consultandoBloqueo ? 0 : 1 }}
           edges={sesion ? ["left", "right", "top"] : ["left", "right", "top", "bottom"]}
           onTouchStart={registrarInteraccion}
+          accessibilityElementsHidden={consultandoBloqueo}
+          importantForAccessibility={consultandoBloqueo ? "no-hide-descendants" : "auto"}
+          pointerEvents={consultandoBloqueo ? "none" : "auto"}
         >
           <AlertasWeb />
           <StatusBar style={(sesion ? oscuro : colores.sobrePrimario === "#ffffff") ? "light" : "dark"} />
