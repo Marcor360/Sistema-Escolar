@@ -16,7 +16,7 @@ import { Material } from '../entities/material.entity';
 import { Entrega } from '../entities/entrega.entity';
 import { Inscripcion } from '../entities/inscripcion.entity';
 import { Usuario } from '../entities/usuario.entity';
-import { sesionInactiva } from '../auth/sesion-inactividad';
+import { exigeCierreServidorPorInactividad, sesionInactiva } from '../auth/sesion-inactividad';
 import { Sesion } from '../entities/sesion.entity';
 import { grupoVigente } from '../common/contexto-academico';
 import { ScopeService } from '../planteles/scope.service';
@@ -288,7 +288,7 @@ export class ArchivosService {
       !sesion ||
       sesion.expiraEn <= new Date() ||
       sesion.version !== payload.ver ||
-      sesionInactiva(sesion.ultimaActividadEn, new Date())
+      (exigeCierreServidorPorInactividad(sesion.portal) && sesionInactiva(sesion.ultimaActividadEn, new Date()))
     )
       throw new UnauthorizedException('La sesión del enlace fue revocada');
     if (!usuario.email) throw new UnauthorizedException('La cuenta requiere correo institucional');

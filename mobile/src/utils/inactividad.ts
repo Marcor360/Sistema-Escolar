@@ -63,9 +63,10 @@ export function crearPersistenciaActividad(
 }
 
 /** Una marca futura o corrupta no puede extender la sesión restaurada. */
-export function actividadRestaurable(valor: string | null, ahora: number): number | null {
+export function actividadRestaurable(valor: string | null, ahora: number, desbloqueoBiometrico = false): number | null {
   if (valor === null) return ahora; // Compatibilidad con sesiones anteriores al control.
   const fecha = Number(valor);
-  return Number.isFinite(fecha) && fecha > 0 && fecha <= ahora &&
-    ahora - fecha < LIMITE_INACTIVIDAD_MS ? fecha : null;
+  if (!Number.isFinite(fecha) || fecha <= 0 || fecha > ahora) return null;
+  if (ahora - fecha >= LIMITE_INACTIVIDAD_MS) return desbloqueoBiometrico ? ahora : null;
+  return fecha;
 }

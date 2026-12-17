@@ -38,6 +38,7 @@ import {
   eliminarTokensSesion,
 } from "./src/api/client";
 import { Sesion, SesionContext } from "./src/sesion";
+import { crearAdjuntoEnMemoria } from "./src/utils/adjunto-en-memoria";
 import { colores as coloresIniciales, textoSobreFondo } from "./src/theme";
 import { paletaAlumno, TemaAlumnoContext, useTemaAlumno, type ModoAlumno } from "./src/tema-alumno";
 import { guardarPreferencia, leerPreferencia } from "./src/utils/preferencias-web";
@@ -133,7 +134,9 @@ function AppInterna({ marca, setMarca }: { marca: Marca; setMarca: (marca: Marca
     }).catch(() => { /* Los detalles del perfil se pueden reintentar desde Mi perfil. */ });
     return () => { vigente = false; };
   }, [sesion?.sub]);
+  const [adjuntoEnMemoria] = useState(crearAdjuntoEnMemoria);
   const [bloqueoBiometrico, setBloqueoBiometrico] = useState(false);
+  const [consultandoBloqueo, setConsultandoBloqueo] = useState(false);
   const usuarioEnDesbloqueo = useRef<number | null>(null);
   const revisionSesion = useRef(0);
   const revocacion = useRef<Promise<void>>(Promise.resolve());
@@ -274,8 +277,9 @@ function AppInterna({ marca, setMarca }: { marca: Marca; setMarca: (marca: Marca
         usuarioEnDesbloqueo.current = usuarioBiometrico;
         const guardada = Platform.OS === "web" ? actividadWeb : await SecureStore.getItemAsync(CLAVE_ULTIMA_ACTIVIDAD).catch(() => null);
         if (revision !== revisionSesion.current) return;
-        const ultima = actividadRestaurable(guardada, Date.now());
+        const ultima = actividadRestaurable(guardada, Date.now(), usuarioBiometrico !== null);
         if (ultima === null) {
+          adjuntoEnMemoria.borrar();
           configurarCacheAcademica(null);
           if (usuarioBiometrico !== null) await limpiarPreferenciaPushLocal(usuarioBiometrico).catch(() => undefined);
           await eliminarTokensSesion();
@@ -296,10 +300,10 @@ function AppInterna({ marca, setMarca }: { marca: Marca; setMarca: (marca: Marca
         }
         ultimaActividadGuardada.current = ultima;
         ultimaActividadPersistida.current = ultima;
-        if (guardada === null) guardarActividad(ultima);
         try {
           const { data } = await api.get("/auth/me");
           if (revision !== revisionSesion.current) return;
+          if (usuarioBiometrico === null || data.id !== usuarioBiometrico || data.passwordChangeRequired) adjuntoEnMemoria.borrar();
           if (usuarioBiometrico !== null && data.id !== usuarioBiometrico) {
             await eliminarTokensSesion();
             setAvisoCierre("La cuenta cambió. Ingresa nuevamente para verificar tu identidad.");
@@ -307,6 +311,7 @@ function AppInterna({ marca, setMarca }: { marca: Marca; setMarca: (marca: Marca
           }
           const roles = data.roles.map((r: { clave: string }) => r.clave);
           if (!roles.includes("ALUMNO")) {
+            adjuntoEnMemoria.borrar();
             await eliminarTokensSesion();
             await persistenciaActividad.current.borrar();
             usuarioEnDesbloqueo.current = null;
@@ -314,6 +319,8 @@ function AppInterna({ marca, setMarca }: { marca: Marca; setMarca: (marca: Marca
             setAvisoCierre("Esta aplicación es exclusiva para alumnos. Usa el portal administrativo.");
             return;
           }
+          if (guardada !== String(ultima)) guardarActividad(ultima);
+          adjuntoEnMemoria.alDesbloquear(data.id);
           setSesion({
             sub: data.id,
             email: data.email,
@@ -323,6 +330,7 @@ function AppInterna({ marca, setMarca }: { marca: Marca; setMarca: (marca: Marca
           });
         } catch (error) {
           if (revision !== revisionSesion.current) return;
+          if ((error as { response?: { status?: number } }).response?.status === 401) adjuntoEnMemoria.borrar();
           if (
             (error as { response?: { status?: number } }).response?.status !==
             401
@@ -330,6 +338,10 @@ function AppInterna({ marca, setMarca }: { marca: Marca; setMarca: (marca: Marca
             setErrorInicio(mensajeDeError(error));
           }
         }
+      } else {
+        adjuntoEnMemoria.borrar();
+        usuarioEnDesbloqueo.current = null;
+        setBloqueoBiometrico(false);
       }
     } catch (error) {
       if (revision !== revisionSesion.current) return;
@@ -374,6 +386,7 @@ function AppInterna({ marca, setMarca }: { marca: Marca; setMarca: (marca: Marca
 
   useEffect(() => {
     registrarSesionExpirada(() => {
+      adjuntoEnMemoria.borrar();
       revisionSesion.current++;
       setListo(true);
       configurarCacheAcademica(null);
@@ -396,6 +409,7 @@ function AppInterna({ marca, setMarca }: { marca: Marca; setMarca: (marca: Marca
   }, [sesion, consentimiento?.pendiente]);
 
   const iniciar = async (email: string, password: string) => {
+    adjuntoEnMemoria.borrar();
     const revision = ++revisionSesion.current;
     await revocacion.current;
     const dispositivoId = await obtenerDispositivoId();
@@ -426,6 +440,7 @@ function AppInterna({ marca, setMarca }: { marca: Marca; setMarca: (marca: Marca
   }, [sesion]);
 
   const finalizarSesionLocal = async (motivo: "manual" | "inactividad" = "manual") => {
+    adjuntoEnMemoria.borrar();
     revisionSesion.current++;
     setListo(true);
     controlInactividad.current?.detener();
@@ -453,6 +468,7 @@ function AppInterna({ marca, setMarca }: { marca: Marca; setMarca: (marca: Marca
   };
 
   const cerrar = async (motivo: "manual" | "inactividad" = "manual") => {
+    adjuntoEnMemoria.borrar();
     const revision = ++revisionSesion.current;
     setListo(true);
     const [token, refresh] = await Promise.all([
@@ -492,19 +508,60 @@ function AppInterna({ marca, setMarca }: { marca: Marca; setMarca: (marca: Marca
     await cierreLocal;
   };
 
+  const bloquearSesion = (usuarioId: number) => {
+    adjuntoEnMemoria.alBloquear(usuarioId);
+    revisionSesion.current++;
+    controlInactividad.current?.detener();
+    controlInactividad.current = null;
+    configurarCacheAcademica(null);
+    usuarioEnDesbloqueo.current = usuarioId;
+    consultaConsentimiento.current = null;
+    setConsentimiento(null);
+    setMenuAbierto(false);
+    setSesion(null);
+    setErrorInicio("");
+    setListo(true);
+    setBloqueoBiometrico(true);
+  };
+
   useEffect(() => {
     if (!sesion?.sub) return;
     const control = crearControlInactividad(
-      () => { void cerrar("inactividad"); },
+      () => {
+        if (Platform.OS === "web") { void cerrar("inactividad"); return; }
+        setBloqueoBiometrico(true);
+        void preferenciaBiometrica().then((usuarioId) => {
+          if (controlInactividad.current !== control) return;
+          if (usuarioId === sesion.sub) bloquearSesion(sesion.sub);
+          else void cerrar("inactividad");
+        }).catch(() => { if (controlInactividad.current === control) void cerrar("inactividad"); });
+      },
       Date.now, setTimeout, clearTimeout, ultimaActividadGuardada.current,
     );
     controlInactividad.current = control;
+    let comprobacionBloqueo = 0;
+    setConsultandoBloqueo(false);
     const app = AppState.addEventListener("change", (estado) => {
       if (estado === "active") {
         control.comprobar();
         if (!sesion.passwordChangeRequired && controlInactividad.current === control) void consultarConsentimiento();
       }
-      else guardarActividad(control.ultimaActividad());
+      else {
+        guardarActividad(control.ultimaActividad());
+        if (Platform.OS !== "web") {
+          // El selector nativo también pone la app en segundo plano. Mantener
+          // el árbol montado mientras se consulta la preferencia evita perder
+          // su resultado al volver, sin mostrar contenido privado.
+          const comprobacion = ++comprobacionBloqueo;
+          setConsultandoBloqueo(true);
+          const sigueVigente = () => controlInactividad.current === control && comprobacion === comprobacionBloqueo;
+          void preferenciaBiometrica().then((usuarioId) => {
+            if (!sigueVigente()) return;
+            if (usuarioId === sesion.sub) bloquearSesion(sesion.sub);
+            setConsultandoBloqueo(false);
+          }).catch(() => { if (sigueVigente()) setConsultandoBloqueo(false); });
+        }
+      }
     });
     const atras = BackHandler.addEventListener("hardwareBackPress", () => {
       registrarInteraccion();
@@ -656,12 +713,15 @@ function AppInterna({ marca, setMarca }: { marca: Marca; setMarca: (marca: Marca
 
   return (
     <MarcaContext.Provider value={{ marca }}>
-      <SesionContext.Provider value={{ sesion, iniciar, cerrar, finalizarSesionLocal }}>
+      <SesionContext.Provider value={{ sesion, iniciar, cerrar, finalizarSesionLocal, adjuntoEnMemoria }}>
         <SafeAreaView
           key={sesion ? `portal-${sesion.sub}` : "acceso"}
-          style={{ flex: 1, minHeight: 0, overflow: "hidden", backgroundColor: sesion ? colores.papel : colores.pizarra }}
+          style={{ flex: 1, minHeight: 0, overflow: "hidden", backgroundColor: sesion ? colores.papel : colores.pizarra, opacity: consultandoBloqueo ? 0 : 1 }}
           edges={sesion ? ["left", "right", "top"] : ["left", "right", "top", "bottom"]}
           onTouchStart={registrarInteraccion}
+          accessibilityElementsHidden={consultandoBloqueo}
+          importantForAccessibility={consultandoBloqueo ? "no-hide-descendants" : "auto"}
+          pointerEvents={consultandoBloqueo ? "none" : "auto"}
         >
           <AlertasWeb />
           <StatusBar style={(sesion ? oscuro : colores.sobrePrimario === "#ffffff") ? "light" : "dark"} />

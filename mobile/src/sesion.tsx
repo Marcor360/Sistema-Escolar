@@ -1,3 +1,4 @@
+import type { crearAdjuntoEnMemoria } from './utils/adjunto-en-memoria';
 import { createContext, useContext } from 'react';
 
 export interface Sesion {
@@ -10,6 +11,7 @@ export interface Sesion {
 
 export interface SesionContexto {
   sesion: Sesion | null;
+  adjuntoEnMemoria?: ReturnType<typeof crearAdjuntoEnMemoria>;
   iniciar: (email: string, password: string) => Promise<void>;
   cerrar: () => Promise<void>;
   finalizarSesionLocal: () => Promise<void>;

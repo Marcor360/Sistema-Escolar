@@ -12,7 +12,7 @@ En título/cuerpo del PR, especificar versión, propósito, archivos/módulos, v
 
 ## Preparar la versión coordinada
 
-Desde la raíz, ejecutar `node scripts/sync-release-version.cjs 1.42.4 "Descripción de la entrega."` con una versión superior a la actual. El comando actualiza los diez archivos exigidos sin instalar dependencias ni publicar; reinicia la aceptación de la candidata y conserva confirmaciones históricas. Revisar `git diff` y ejecutar CI antes de integrar. Android `versionCode` e iOS `buildNumber` identifican compilaciones distribuidas, no PR. Verificar el último código utilizado en la tienda; EAS producción conserva su incremento automático y el APK local exige código explícito.
+Desde la raíz, ejecutar `node scripts/sync-release-version.cjs 1.42.4 "Descripción de la entrega."` con una versión superior a la actual. El comando actualiza los diez archivos exigidos sin instalar dependencias ni publicar; reinicia la aceptación de la candidata y conserva confirmaciones históricas. Revisar `git diff` y ejecutar CI antes de integrar. Android `versionCode` e iOS `buildNumber` identifican compilaciones distribuidas, no PR. Verificar el último código utilizado en la tienda; EAS producción conserva su incremento automático y el APK local exige código explícito. El AAB local usa `scripts/windows/Build-MobileAab.ps1`, que incrementa y persiste `versionCode`; al compilar en varios equipos se indica el último código de Play con `-LastPlayVersionCode`.
 
 ## Controles
 

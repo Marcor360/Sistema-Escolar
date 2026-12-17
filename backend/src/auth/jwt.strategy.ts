@@ -6,7 +6,7 @@ import { ExtractJwt, Strategy } from 'passport-jwt';
 import { Repository } from 'typeorm';
 import { JwtUser } from '../common/current-user.decorator';
 import { Sesion } from '../entities/sesion.entity';
-import { LIMITE_INACTIVIDAD_MS, sesionInactiva } from './sesion-inactividad';
+import { LIMITE_INACTIVIDAD_MS, exigeCierreServidorPorInactividad, sesionInactiva } from './sesion-inactividad';
 import { Usuario } from '../entities/usuario.entity';
 import { Alumno } from '../entities/alumno.entity';
 import { Docente } from '../entities/docente.entity';
@@ -35,7 +35,7 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
     if (payload.kind !== 'ACCESS' || !payload.sid) throw new UnauthorizedException('Inicia sesión nuevamente');
     let sesion = await this.usuarios.manager.getRepository(Sesion).findOne({ where: { id: payload.sid, usuarioId: usuario.id, revocada: false } });
     if (!sesion || sesion.expiraEn <= new Date() || sesion.version !== (usuario.sessionVersion ?? 0)) throw new UnauthorizedException('La sesión fue revocada');
-    if (sesionInactiva(sesion.ultimaActividadEn, new Date())) {
+    if (exigeCierreServidorPorInactividad(sesion.portal) && sesionInactiva(sesion.ultimaActividadEn, new Date())) {
       const ahora = new Date();
       const repo = this.usuarios.manager.getRepository(Sesion);
       const resultado = await repo.createQueryBuilder().update(Sesion).set({ revocada: true })

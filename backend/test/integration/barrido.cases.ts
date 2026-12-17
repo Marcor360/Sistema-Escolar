@@ -5,6 +5,8 @@ import { extraerStreamsPdf } from './pdf-streams';
 import { ArchivoLimpieza, Inscripcion } from '../../src/entities';
 import { ContextoIntegracion } from './contexto';
 import { expect,it } from '@jest/globals';
+import { UnauthorizedException } from '@nestjs/common';
+import { compararPassword } from '../../src/common/password-bcrypt';
 import { AuthService } from '../../src/auth/auth.service';
 import { UsuariosService } from '../../src/usuarios/usuarios.service';
 import { Usuario, OrdenPago, Alumno, GrupoMateria, Materia, Grupo } from '../../src/entities';
@@ -191,15 +193,23 @@ export function registrarBarrido(ctx: ContextoIntegracion) {
     const otro = await ctx.emitirFinanzasB();
     const restringidas = await ctx.api('/finanzas/conciliacion/ordenes',{ token: otro }); expect(restringidas.response.status).toBe(200); expect(restringidas.data.datos.some((o: { id: number }) => o.id === orden.id)).toBe(false);
   });
-  it('cambios simultáneos de contraseña no pierden la versión de revocación',async () => {
+  it('cambios simultáneos de contraseña solo aceptan una vez la contraseña anterior',async () => {
     const root = await ctx.emitirToken((await ctx.dataSource.getRepository(Usuario).findOneByOrFail({ id: ctx.superadminId })).email);
     const alta = await ctx.api('/usuarios',{ method: 'POST',token: root,body: { email: `barridoauth_${ctx.sufijo}@example.invalid`,nombre: 'Carrera',apellidoPaterno: 'Sesión',password: 'Integracion_Segura_42!',roles: ['FINANZAS'],plantelIds: [ctx.plantelId] } }); expect(alta.response.status).toBe(201);
     const auth = ctx.app.get(AuthService);
-    await ctx.emitirToken(alta.data.email);
+    const tokenAnterior = await ctx.emitirToken(alta.data.email);
     const actual = ctx.passwords.get(alta.data.email)!;
     const version = (await ctx.dataSource.getRepository(Usuario).findOneByOrFail({ id: alta.data.id })).sessionVersion;
-    await Promise.all([auth.cambiarPassword(alta.data.id,actual,'Nueva_Carrera_Uno_42!'),auth.cambiarPassword(alta.data.id,actual,'Nueva_Carrera_Dos_42!')]);
-    expect((await ctx.dataSource.getRepository(Usuario).findOneByOrFail({ id: alta.data.id })).sessionVersion).toBe(version + 2);
+    const nuevas = ['Nueva_Carrera_Uno_42!', 'Nueva_Carrera_Dos_42!'];
+    const resultados = await Promise.allSettled(nuevas.map(nueva => auth.cambiarPassword(alta.data.id, actual, nueva)));
+    const ganador = resultados.findIndex(r => r.status === 'fulfilled');
+    expect(resultados.filter(r => r.status === 'fulfilled')).toHaveLength(1);
+    expect(resultados).toEqual(expect.arrayContaining([expect.objectContaining({ status: 'rejected', reason: expect.any(UnauthorizedException) })]));
+    const usuario = await ctx.dataSource.getRepository(Usuario).findOneOrFail({ where: { id: alta.data.id }, select: ['id', 'passwordHash', 'sessionVersion'] });
+    expect(usuario.sessionVersion).toBe(version + 1);
+    expect(await compararPassword(nuevas[ganador], usuario.passwordHash)).toBe(true);
+    expect(await compararPassword(actual, usuario.passwordHash)).toBe(false);
+    expect((await ctx.api('/auth/me', { token: tokenAnterior })).response.status).toBe(401);
   });
   it('editar contraseña mientras se da de baja no reactiva el usuario',async () => {
     const root = await ctx.emitirToken((await ctx.dataSource.getRepository(Usuario).findOneByOrFail({ id: ctx.superadminId })).email);

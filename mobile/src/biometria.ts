@@ -22,16 +22,21 @@ export async function preferenciaBiometrica(): Promise<number | null> {
 export async function habilitarBiometria(usuarioId: number): Promise<void> {
   const intento = ++revision;
   if (!biometriaDisponible()) throw new Error('Este dispositivo no tiene biometría disponible o configurada.');
-  await SecureStore.setItemAsync(GUARDIA, String(usuarioId), {
-    requireAuthentication: true,
-    authenticationPrompt: 'Activa el acceso biométrico a tu cuenta escolar',
-  });
-  const verificado = await desbloquearBiometria(usuarioId);
-  if (!verificado) throw new Error('No se autorizó la biometría.');
-  await serializarPreferencia(async () => {
-    if (intento !== revision) throw new Error('La sesión cambió durante la activación biométrica.');
-    await SecureStore.setItemAsync(PREFERENCIA, String(usuarioId));
-  });
+  try {
+    await SecureStore.setItemAsync(GUARDIA, String(usuarioId), {
+      requireAuthentication: true,
+      authenticationPrompt: 'Activa el acceso biométrico a tu cuenta escolar',
+    });
+    const verificado = await desbloquearBiometria(usuarioId);
+    if (!verificado) throw new Error('No se autorizó la biometría.');
+    await serializarPreferencia(async () => {
+      if (intento !== revision) throw new Error('La sesión cambió durante la activación biométrica.');
+      await SecureStore.setItemAsync(PREFERENCIA, String(usuarioId));
+    });
+  } catch (error) {
+    if (intento === revision) await SecureStore.deleteItemAsync(GUARDIA).catch(() => undefined);
+    throw error;
+  }
 }
 export async function desbloquearBiometria(usuarioId: number): Promise<boolean> {
   try {

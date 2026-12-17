@@ -55,7 +55,7 @@ export default function PerfilScreen({ abrirDocumentos, abrirCarrera }: { abrirD
   const { marca } = useMarca();
   const { sesion, cerrar, finalizarSesionLocal } = useSesion();
   const [perfil, setPerfil] = useState<Perfil | null>(null);
-  const [bioDisponible] = useState(() => biometriaDisponible());
+  const [bioDisponible, setBioDisponible] = useState(() => biometriaDisponible());
   const [bioActiva, setBioActiva] = useState(false);
   const [bioEnCurso, setBioEnCurso] = useState(false);
   useEffect(() => {
@@ -65,6 +65,12 @@ export default function PerfilScreen({ abrirDocumentos, abrirCarrera }: { abrirD
     }).catch(() => { if (vigente) setBioActiva(false); });
     return () => { vigente = false; };
   }, [sesion?.sub]);
+  useEffect(() => {
+    const listener = AppState.addEventListener("change", (estado) => {
+      if (estado === "active") setBioDisponible(biometriaDisponible());
+    });
+    return () => listener.remove();
+  }, []);
   const configurarBiometria = async () => {
     if (!sesion || bioEnCurso) return;
     setBioEnCurso(true);
@@ -76,7 +82,7 @@ export default function PerfilScreen({ abrirDocumentos, abrirCarrera }: { abrirD
       } else {
         await habilitarBiometria(sesion.sub);
         setBioActiva(true);
-        Alert.alert("Acceso biométrico", "Se protegerá el acceso al abrir de nuevo la aplicación mientras tu sesión siga vigente.");
+        Alert.alert("Acceso biométrico", "Tu información quedará bloqueada al salir de la app o tras 30 minutos sin actividad. Podrás volver con tu huella o rostro mientras la sesión siga vigente.");
       }
     } catch (error) {
       Alert.alert("Acceso biométrico", mensajeDeError(error));
@@ -412,16 +418,16 @@ export default function PerfilScreen({ abrirDocumentos, abrirCarrera }: { abrirD
         <Text style={base.secundario}>
           {bioDisponible
             ? "Usa la huella o el rostro configurados en el teléfono para desbloquear tu sesión. No guardamos datos biométricos ni contraseñas."
-            : "Este teléfono no tiene autenticación biométrica compatible y configurada."}
+            : bioActiva ? "La biometría ya no está disponible en este teléfono. Puedes desactivar este acceso y volver a configurarlo después." : "Este teléfono no tiene autenticación biométrica compatible y configurada."}
         </Text>
         <TouchableOpacity style={base.botonAccesible} accessibilityRole="button"
           accessibilityLabel={bioActiva ? "Desactivar acceso biométrico" : "Activar acceso biométrico"}
-          accessibilityState={{ disabled: !bioDisponible || bioEnCurso, busy: bioEnCurso }}
-          disabled={!bioDisponible || bioEnCurso}
+          accessibilityState={{ disabled: (!bioDisponible && !bioActiva) || bioEnCurso, busy: bioEnCurso }}
+          disabled={(!bioDisponible && !bioActiva) || bioEnCurso}
           onPress={() => { void configurarBiometria(); }}>
           <Text>{bioEnCurso ? "Comprobando…" : bioActiva ? "Desactivar acceso biométrico" : "Activar acceso con huella o rostro"}</Text>
         </TouchableOpacity>
-        <Text style={base.secundario}>Al cerrar sesión se eliminan los tokens, preferencias y la caché de tu cuenta. El acceso biométrico no prolonga el límite de 30 minutos sin actividad.</Text>
+        <Text style={base.secundario}>Tras 30 minutos sin actividad, la app se bloquea si activaste biometría; de otro modo cierra tu sesión. Al cerrar sesión se eliminan los tokens, preferencias y la caché de tu cuenta.</Text>
       </Tarjeta>
       {Platform.OS === "web" ? <Tarjeta><Text accessibilityRole="header">Avisos escolares</Text><Text style={base.secundario}>Consulta tus avisos en Inicio. Las notificaciones push y la biometría se configuran desde la app instalada en Android/iOS.</Text></Tarjeta> : <Tarjeta>
         <Text accessibilityRole="header">Avisos en este dispositivo</Text>
@@ -497,7 +503,7 @@ export default function PerfilScreen({ abrirDocumentos, abrirCarrera }: { abrirD
         </Text>
       </TouchableOpacity>
       <Text style={base.secundario}>
-        Por seguridad, tu sesión se cerrará después de 30 minutos sin actividad.
+        Por seguridad, el acceso se bloquea o se cierra después de 30 minutos sin actividad.
       </Text>
       <Text style={base.secundario}>{Platform.OS === "web" ? "Versión del portal" : "Versión de la aplicación"}: {version}</Text>
       <Text style={{ height: 24 }} />

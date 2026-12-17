@@ -125,11 +125,11 @@ Biblioteca añade carpetas y archivos privados, con migración aditiva espejo. E
 
 ## Señal de actividad autenticada — #47–51
 
-Además del cierre local, la API conserva sesiones.ultima_actividad_en y exige señal vigente de los últimos 30 minutos en JWT, refresh y descargas firmadas. El login la inicializa y POST /auth/actividad registra hora del servidor con actualización condicional; consultas de fondo no la modifican. Una lectura antigua del guard no revoca una fila renovada concurrentemente.
+Además del cierre local, la API conserva sesiones.ultima_actividad_en. Para sesiones WEB exige señal vigente de los últimos 30 minutos en JWT, refresh y descargas firmadas. Las sesiones MOVIL mantienen la expiración absoluta y la revocación por dispositivo; la app bloquea los datos locales y exige biometría al reanudar si el alumno la activó. El login inicializa la actividad y POST /auth/actividad registra hora del servidor; consultas de fondo no la modifican. Una lectura antigua del guard web no revoca una fila renovada concurrentemente.
 
 Clientes web/Expo notifican interacción limitada a un pulso por minuto. Esta señal autenticada no prueba que un cliente modificado tenga una persona presente. La precisión del motor y la frecuencia del pulso delimitan el umbral respecto del reloj local. Access conserva 15 minutos y refresh máximo 30 días.
 
-Requiere la migración aditiva sesiones_inactividad y despliegue coordinado; NULL histórico exige reautenticación. [Contrato, pruebas y rollback](SESIONES_INACTIVIDAD_PLAN.md).
+Requiere la migración aditiva sesiones_inactividad y despliegue coordinado; NULL histórico exige reautenticación web. El cambio de biometría móvil 1.43.12 no agrega esquema y requiere publicar la API antes que la app. [Contrato histórico](SESIONES_INACTIVIDAD_PLAN.md) y [nuevo flujo móvil](../mobile/docs/PERMISOS_BIOMETRIA_1.43.12.md).
 
 ## Marca pública y caché — 1.27.18 (#163)
 
