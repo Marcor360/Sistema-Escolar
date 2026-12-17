@@ -1,6 +1,6 @@
 {
-  "version": "1.43.10",
-  "alcance": "Candidata 1.43.10. Constructor curricular por periodos, selección de materias institucionales e indicadores de asignación docente.",
+  "version": "1.43.11",
+  "alcance": "Candidata 1.43.11. Estabilización de CI, auditorías de dependencias y verificación XLSX, sin cambios de biometría.",
   "escenarios": [
     {
       "id": "UAT-01",
