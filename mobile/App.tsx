@@ -38,6 +38,7 @@ import {
   eliminarTokensSesion,
 } from "./src/api/client";
 import { Sesion, SesionContext } from "./src/sesion";
+import { crearAdjuntoEnMemoria } from "./src/utils/adjunto-en-memoria";
 import { colores as coloresIniciales, textoSobreFondo } from "./src/theme";
 import { paletaAlumno, TemaAlumnoContext, useTemaAlumno, type ModoAlumno } from "./src/tema-alumno";
 import { guardarPreferencia, leerPreferencia } from "./src/utils/preferencias-web";
@@ -133,6 +134,7 @@ function AppInterna({ marca, setMarca }: { marca: Marca; setMarca: (marca: Marca
     }).catch(() => { /* Los detalles del perfil se pueden reintentar desde Mi perfil. */ });
     return () => { vigente = false; };
   }, [sesion?.sub]);
+  const [adjuntoEnMemoria] = useState(crearAdjuntoEnMemoria);
   const [bloqueoBiometrico, setBloqueoBiometrico] = useState(false);
   const [consultandoBloqueo, setConsultandoBloqueo] = useState(false);
   const usuarioEnDesbloqueo = useRef<number | null>(null);
@@ -277,6 +279,7 @@ function AppInterna({ marca, setMarca }: { marca: Marca; setMarca: (marca: Marca
         if (revision !== revisionSesion.current) return;
         const ultima = actividadRestaurable(guardada, Date.now(), usuarioBiometrico !== null);
         if (ultima === null) {
+          adjuntoEnMemoria.borrar();
           configurarCacheAcademica(null);
           if (usuarioBiometrico !== null) await limpiarPreferenciaPushLocal(usuarioBiometrico).catch(() => undefined);
           await eliminarTokensSesion();
@@ -300,6 +303,7 @@ function AppInterna({ marca, setMarca }: { marca: Marca; setMarca: (marca: Marca
         try {
           const { data } = await api.get("/auth/me");
           if (revision !== revisionSesion.current) return;
+          if (usuarioBiometrico === null || data.id !== usuarioBiometrico || data.passwordChangeRequired) adjuntoEnMemoria.borrar();
           if (usuarioBiometrico !== null && data.id !== usuarioBiometrico) {
             await eliminarTokensSesion();
             setAvisoCierre("La cuenta cambió. Ingresa nuevamente para verificar tu identidad.");
@@ -307,6 +311,7 @@ function AppInterna({ marca, setMarca }: { marca: Marca; setMarca: (marca: Marca
           }
           const roles = data.roles.map((r: { clave: string }) => r.clave);
           if (!roles.includes("ALUMNO")) {
+            adjuntoEnMemoria.borrar();
             await eliminarTokensSesion();
             await persistenciaActividad.current.borrar();
             usuarioEnDesbloqueo.current = null;
@@ -315,6 +320,7 @@ function AppInterna({ marca, setMarca }: { marca: Marca; setMarca: (marca: Marca
             return;
           }
           if (guardada !== String(ultima)) guardarActividad(ultima);
+          adjuntoEnMemoria.alDesbloquear(data.id);
           setSesion({
             sub: data.id,
             email: data.email,
@@ -324,6 +330,7 @@ function AppInterna({ marca, setMarca }: { marca: Marca; setMarca: (marca: Marca
           });
         } catch (error) {
           if (revision !== revisionSesion.current) return;
+          if ((error as { response?: { status?: number } }).response?.status === 401) adjuntoEnMemoria.borrar();
           if (
             (error as { response?: { status?: number } }).response?.status !==
             401
@@ -332,6 +339,7 @@ function AppInterna({ marca, setMarca }: { marca: Marca; setMarca: (marca: Marca
           }
         }
       } else {
+        adjuntoEnMemoria.borrar();
         usuarioEnDesbloqueo.current = null;
         setBloqueoBiometrico(false);
       }
@@ -378,6 +386,7 @@ function AppInterna({ marca, setMarca }: { marca: Marca; setMarca: (marca: Marca
 
   useEffect(() => {
     registrarSesionExpirada(() => {
+      adjuntoEnMemoria.borrar();
       revisionSesion.current++;
       setListo(true);
       configurarCacheAcademica(null);
@@ -400,6 +409,7 @@ function AppInterna({ marca, setMarca }: { marca: Marca; setMarca: (marca: Marca
   }, [sesion, consentimiento?.pendiente]);
 
   const iniciar = async (email: string, password: string) => {
+    adjuntoEnMemoria.borrar();
     const revision = ++revisionSesion.current;
     await revocacion.current;
     const dispositivoId = await obtenerDispositivoId();
@@ -430,6 +440,7 @@ function AppInterna({ marca, setMarca }: { marca: Marca; setMarca: (marca: Marca
   }, [sesion]);
 
   const finalizarSesionLocal = async (motivo: "manual" | "inactividad" = "manual") => {
+    adjuntoEnMemoria.borrar();
     revisionSesion.current++;
     setListo(true);
     controlInactividad.current?.detener();
@@ -457,6 +468,7 @@ function AppInterna({ marca, setMarca }: { marca: Marca; setMarca: (marca: Marca
   };
 
   const cerrar = async (motivo: "manual" | "inactividad" = "manual") => {
+    adjuntoEnMemoria.borrar();
     const revision = ++revisionSesion.current;
     setListo(true);
     const [token, refresh] = await Promise.all([
@@ -497,6 +509,7 @@ function AppInterna({ marca, setMarca }: { marca: Marca; setMarca: (marca: Marca
   };
 
   const bloquearSesion = (usuarioId: number) => {
+    adjuntoEnMemoria.alBloquear(usuarioId);
     revisionSesion.current++;
     controlInactividad.current?.detener();
     controlInactividad.current = null;
@@ -700,7 +713,7 @@ function AppInterna({ marca, setMarca }: { marca: Marca; setMarca: (marca: Marca
 
   return (
     <MarcaContext.Provider value={{ marca }}>
-      <SesionContext.Provider value={{ sesion, iniciar, cerrar, finalizarSesionLocal }}>
+      <SesionContext.Provider value={{ sesion, iniciar, cerrar, finalizarSesionLocal, adjuntoEnMemoria }}>
         <SafeAreaView
           key={sesion ? `portal-${sesion.sub}` : "acceso"}
           style={{ flex: 1, minHeight: 0, overflow: "hidden", backgroundColor: sesion ? colores.papel : colores.pizarra, opacity: consultandoBloqueo ? 0 : 1 }}
