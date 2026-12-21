@@ -1,5 +1,5 @@
 import { useCallback, useRef, useState } from 'react';
-import { ActivityIndicator, ScrollView, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, ScrollView, TextInput, TouchableOpacity, View } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { api, mensajeDeError } from '../api/client';
 import { crearControlLectura } from '../api/lectura-vigente';
@@ -26,6 +26,9 @@ const filtros: {codigo:Estado;nombre:string}[] = [
   {codigo:'PENDIENTE',nombre:'Pendientes'},{codigo:'POR_CONCILIAR',nombre:'Por conciliar'},
 ];
 type Seccion='plan'|'creditos'|'egreso';
+type PeriodoFiltro = number | 'TODOS' | 'SIN_PERIODO';
+const normalizarBusqueda = (texto: string) => texto.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+const nombrePeriodo = (periodo: number | null) => periodo === null ? 'Periodo sin confirmar' : 'Periodo ' + periodo;
 
 export function AvancePlan({abrirHistorial,abrirDocumentos}:{abrirHistorial?:()=>void;abrirDocumentos?:()=>void}={}) {
   const base=useBase(),diseno=useDisenoAlumno();
@@ -34,6 +37,8 @@ export function AvancePlan({abrirHistorial,abrirDocumentos}:{abrirHistorial?:()=
   const [respuesta,setRespuesta]=useState<{usuario:number;planes:Plan[]}|null>(null);
   const [seleccion,setSeleccion]=useState<number|null>(null),[seccion,setSeccion]=useState<Seccion>('plan');
   const [filtro,setFiltro]=useState<Estado|'TODAS'>('TODAS'),[pagina,setPagina]=useState(1);
+  const [busqueda, setBusqueda] = useState('');
+  const [periodoFiltro, setPeriodoFiltro] = useState<PeriodoFiltro>('TODOS');
   const [error,setError]=useState(''),[ocupado,setOcupado]=useState(false);
   const sub=sesion?.sub;
   const cargar=useCallback(()=>{
@@ -41,7 +46,7 @@ export function AvancePlan({abrirHistorial,abrirDocumentos}:{abrirHistorial?:()=
     setRespuesta(null);setError('');setOcupado(true);
     void control.current.cargar(
       ()=>api.get<Plan[]>('/academico/control-curricular/mi-avance'),
-      ({data})=>{setRespuesta({usuario:sub,planes:data});setSeleccion(prev=>data.some(p=>p.id===prev)?prev:data[0]?.id??null);setPagina(1);setFiltro('TODAS');},
+      ({data})=>{setRespuesta({usuario:sub,planes:data});setSeleccion(prev=>data.some(p=>p.id===prev)?prev:data[0]?.id??null);setPagina(1);setFiltro('TODAS');setBusqueda('');setPeriodoFiltro('TODOS');},
       e=>setError(mensajeDeError(e)),()=>setOcupado(false),
     );
   },[sub]);
@@ -49,9 +54,20 @@ export function AvancePlan({abrirHistorial,abrirDocumentos}:{abrirHistorial?:()=
   const planes=respuesta&&respuesta.usuario===sub?respuesta.planes:null;
   const plan=planes?.find(p=>p.id===seleccion);
   const cambiarFiltro=(f:Estado|'TODAS')=>{setFiltro(f);setPagina(1);setSeccion('plan');};
-  const materias=(plan?.materias??[]).filter(m=>filtro==='TODAS'||m.codigoEstado===filtro).sort((a,b)=>(a.periodo??Infinity)-(b.periodo??Infinity)||a.nombre.localeCompare(b.nombre,'es')||a.id-b.id);
+  const limpiarFiltros = () => { cambiarFiltro('TODAS'); setBusqueda(''); setPeriodoFiltro('TODOS'); };
+  const periodos = [...new Set((plan?.materias ?? []).flatMap(m => m.periodo === null ? [] : [m.periodo]))].sort((a,b) => a-b);
+  const sinPeriodo = plan?.materias.some(m => m.periodo === null) ?? false;
+  const termino = normalizarBusqueda(busqueda);
+  const materias = (plan?.materias ?? [])
+    .filter(m => (filtro === 'TODAS' || m.codigoEstado === filtro)
+      && (periodoFiltro === 'TODOS' || (periodoFiltro === 'SIN_PERIODO' ? m.periodo === null : m.periodo === periodoFiltro))
+      && normalizarBusqueda(m.nombre).includes(termino))
+    .sort((a,b)=>(a.periodo??Infinity)-(b.periodo??Infinity)||a.nombre.localeCompare(b.nombre,'es')||a.id-b.id);
+  const paginaMaterias = materias.slice((pagina-1)*10,pagina*10);
+  const filtrarPeriodo = (periodo: PeriodoFiltro) => { setPeriodoFiltro(periodo); setPagina(1); };
+  const filtrado = filtro !== 'TODAS' || periodoFiltro !== 'TODOS' || !!termino;
   const enlace=(texto:string,onPress:()=>void,activo=false)=>(
-    <TouchableOpacity accessibilityRole="button" accessibilityState={{selected:activo}} onPress={onPress} style={[base.botonAccesible,{borderColor:activo?colores.enlace:colores.linea,borderWidth:1,borderRadius:8,paddingHorizontal:12}]}>
+    <TouchableOpacity accessibilityRole="button" accessibilityLabel={texto} accessibilityState={{selected:activo}} onPress={onPress} style={[base.botonAccesible,{borderColor:activo?colores.enlace:colores.linea,borderWidth:1,borderRadius:8,paddingHorizontal:12}]}>
       <Text style={{color:colores.enlace,fontWeight:'600'}}>{texto}</Text>
     </TouchableOpacity>
   );
@@ -62,7 +78,7 @@ export function AvancePlan({abrirHistorial,abrirDocumentos}:{abrirHistorial?:()=
     {!!error&&<ErrorCarga mensaje={error} reintentar={cargar}/>}
     {!ocupado&&!error&&planes?.length===0&&<Vacio mensaje="Todavía no hay un plan de estudios disponible en tu expediente. Consulta a Control Escolar."/>}
     {planes&&planes.length>1&&<View style={base.tarjeta}><Text accessibilityRole="header" style={base.tituloTarjeta}>Mis programas</Text>
-      {planes.map(p=><View key={p.id}>{enlace(p.carrera+' · '+p.plantel+' · '+p.version,()=>{setSeleccion(p.id);cambiarFiltro('TODAS');},seleccion===p.id)}</View>)}
+      {planes.map(p=><View key={p.id}>{enlace(p.carrera+' · '+p.plantel+' · '+p.version,()=>{setSeleccion(p.id);limpiarFiltros();},seleccion===p.id)}</View>)}
     </View>}
     {plan&&<><View style={base.tarjeta}>
       <Text accessibilityRole="header" style={[base.tituloPantalla,{fontSize:24}]}>{plan.carrera}</Text>
@@ -82,7 +98,7 @@ export function AvancePlan({abrirHistorial,abrirDocumentos}:{abrirHistorial?:()=
       {enlace('Actualizar mi carrera',cargar)}
     </View>
     <View style={base.tarjeta}><Text accessibilityRole="header" style={base.tituloTarjeta}>Consulta académica</Text>
-      {enlace('Mi plan de estudios',()=>cambiarFiltro('TODAS'),seccion==='plan')}
+      {enlace('Mi plan de estudios',()=>setSeccion('plan'),seccion==='plan')}
       {enlace('Mis créditos',()=>setSeccion('creditos'),seccion==='creditos')}
       {enlace('Requisitos de egreso',()=>setSeccion('egreso'),seccion==='egreso')}
       {abrirHistorial&&enlace('Historial de calificaciones y boletas',abrirHistorial)}
@@ -90,12 +106,28 @@ export function AvancePlan({abrirHistorial,abrirDocumentos}:{abrirHistorial?:()=
     </View>
     {seccion==='plan'&&<View style={base.tarjeta}>
       <Text accessibilityRole="header" style={base.tituloTarjeta}>{filtro==='TODAS'?'Mi plan de estudios':filtros.find(f=>f.codigo===filtro)?.nombre}</Text>
-      {filtro!=='TODAS'&&enlace('Ver todas las materias',()=>cambiarFiltro('TODAS'))}
-      {materias.length===0&&<Text style={base.secundario}>No hay materias en esta categoría.</Text>}
-      {materias.slice((pagina-1)*10,pagina*10).map(m=><View key={m.id} style={{paddingVertical:12,borderBottomWidth:1,borderBottomColor:colores.linea,gap:4}}>
+      <Text style={base.secundario}>Buscar materia</Text>
+      <TextInput accessibilityLabel="Buscar materia" value={busqueda}
+        onChangeText={texto => { setBusqueda(texto); setPagina(1); }}
+        placeholder="Nombre de la materia" placeholderTextColor={colores.gris}
+        autoCorrect={false} returnKeyType="search"
+        style={{ minHeight:44, padding:12, color:colores.tinta, backgroundColor:colores.superficie, borderWidth:1, borderColor:colores.linea, borderRadius:8, fontSize:16 }} />
+      {(periodos.length > 0 || sinPeriodo) && <>
+        <Text style={base.secundario}>Filtrar por periodo</Text>
+        <View style={{flexDirection:'row',flexWrap:'wrap',gap:8}}>
+          {enlace('Todos los periodos',()=>filtrarPeriodo('TODOS'),periodoFiltro==='TODOS')}
+          {periodos.map(periodo=><View key={periodo}>{enlace(nombrePeriodo(periodo),()=>filtrarPeriodo(periodo),periodoFiltro===periodo)}</View>)}
+          {sinPeriodo&&enlace('Periodo sin confirmar',()=>filtrarPeriodo('SIN_PERIODO'),periodoFiltro==='SIN_PERIODO')}
+        </View>
+      </>}
+      {filtrado&&enlace('Limpiar filtros',limpiarFiltros)}
+      <Text accessibilityLiveRegion="polite" style={base.secundario}>{materias.length} de {plan.materias.length} materias</Text>
+      {materias.length===0&&<Text style={base.secundario}>{filtrado?'No hay materias que coincidan con los filtros.':'No hay materias disponibles en este plan.'}</Text>}
+      {paginaMaterias.map((m, indice)=><View key={m.id} style={{paddingVertical:12,borderBottomWidth:1,borderBottomColor:colores.linea,gap:4}}>
+        {(indice===0 || paginaMaterias[indice-1].periodo!==m.periodo)&&<Text accessibilityRole="header" style={[base.tituloTarjeta,{color:colores.enlace,marginBottom:6}]}>{nombrePeriodo(m.periodo)}</Text>}
         <Text style={base.tituloTarjeta}>{m.nombre}</Text>
         <Text style={{color:tono(m.codigoEstado)}}>{m.estado}</Text>
-        <Text style={base.secundario}>{m.periodo===null?'Periodo sin confirmar':'Periodo '+m.periodo} · {m.creditos===null?'Créditos sin confirmar':m.creditos+' créditos'}{m.tipo?' · '+m.tipo.toLowerCase():''}</Text>
+        <Text style={base.secundario}>{m.creditos===null?'Créditos sin confirmar':m.creditos+' créditos'}{m.tipo?' · '+m.tipo.toLowerCase():''}</Text>
         {m.resolucionRegistrada&&<Text style={base.secundario}>Resolución registrada; no concede acreditación por sí sola.</Text>}
       </View>)}
       <Paginador pagina={pagina} total={materias.length} ocupado={ocupado} cambiar={setPagina}/>
