@@ -5,8 +5,9 @@ import { PassportStrategy } from '@nestjs/passport';
 import { ExtractJwt, Strategy } from 'passport-jwt';
 import { Repository } from 'typeorm';
 import { JwtUser } from '../common/current-user.decorator';
+import { rolesDeSesion } from '../common/portales';
 import { Sesion } from '../entities/sesion.entity';
-import { LIMITE_INACTIVIDAD_MS, sesionInactiva } from './sesion-inactividad';
+import { LIMITE_INACTIVIDAD_MS, exigeCierreServidorPorInactividad, sesionInactiva } from './sesion-inactividad';
 import { Usuario } from '../entities/usuario.entity';
 import { Alumno } from '../entities/alumno.entity';
 import { Docente } from '../entities/docente.entity';
@@ -35,7 +36,7 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
     if (payload.kind !== 'ACCESS' || !payload.sid) throw new UnauthorizedException('Inicia sesión nuevamente');
     let sesion = await this.usuarios.manager.getRepository(Sesion).findOne({ where: { id: payload.sid, usuarioId: usuario.id, revocada: false } });
     if (!sesion || sesion.expiraEn <= new Date() || sesion.version !== (usuario.sessionVersion ?? 0)) throw new UnauthorizedException('La sesión fue revocada');
-    if (sesionInactiva(sesion.ultimaActividadEn, new Date())) {
+    if (exigeCierreServidorPorInactividad(sesion.portal) && sesionInactiva(sesion.ultimaActividadEn, new Date())) {
       const ahora = new Date();
       const repo = this.usuarios.manager.getRepository(Sesion);
       const resultado = await repo.createQueryBuilder().update(Sesion).set({ revocada: true })
@@ -48,7 +49,8 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
       if (!sesion || sesion.expiraEn <= new Date() || sesion.version !== (usuario.sessionVersion ?? 0) ||
           sesionInactiva(sesion.ultimaActividadEn, new Date())) throw new UnauthorizedException('La sesión expiró por inactividad');
     }
-    const roles = usuario.roles.map((rol) => rol.clave);
+    const roles = rolesDeSesion(usuario.roles.map((rol) => rol.clave), sesion.portal);
+    if (sesion.portal === 'MOVIL' && !roles.includes('ALUMNO')) throw new UnauthorizedException('La sesión móvil requiere un alumno activo');
     if (roles.includes('ALUMNO')) {
       const alumno = await this.alumnos.findOne({ where: { usuarioId: usuario.id, estatus: 'ACTIVO' } });
       if (!alumno) throw new UnauthorizedException('El expediente de alumno ya no está activo');

@@ -16,11 +16,12 @@ import { Material } from '../entities/material.entity';
 import { Entrega } from '../entities/entrega.entity';
 import { Inscripcion } from '../entities/inscripcion.entity';
 import { Usuario } from '../entities/usuario.entity';
-import { sesionInactiva } from '../auth/sesion-inactividad';
+import { exigeCierreServidorPorInactividad, sesionInactiva } from '../auth/sesion-inactividad';
 import { Sesion } from '../entities/sesion.entity';
 import { grupoVigente } from '../common/contexto-academico';
 import { ScopeService } from '../planteles/scope.service';
 import { JwtUser } from '../common/current-user.decorator';
+import { rolesDeSesion } from '../common/portales';
 
 type RecursoArchivo = 'temario' | 'material' | 'entrega' | 'biblioteca' | 'boleta' | 'calendario';
 
@@ -288,15 +289,18 @@ export class ArchivosService {
       !sesion ||
       sesion.expiraEn <= new Date() ||
       sesion.version !== payload.ver ||
-      sesionInactiva(sesion.ultimaActividadEn, new Date())
+      (exigeCierreServidorPorInactividad(sesion.portal) && sesionInactiva(sesion.ultimaActividadEn, new Date()))
     )
       throw new UnauthorizedException('La sesión del enlace fue revocada');
     if (!usuario.email) throw new UnauthorizedException('La cuenta requiere correo institucional');
+    const roles = rolesDeSesion(usuario.roles.map((r) => r.clave), sesion.portal);
+    if (sesion.portal === 'MOVIL' && !roles.includes('ALUMNO')) throw new UnauthorizedException('La sesión móvil requiere un alumno activo');
     return {
       sub: usuario.id,
       email: usuario.email,
       nombre: usuario.nombreCompleto,
-      roles: usuario.roles.map((r) => r.clave),
+      roles,
+      portal: sesion.portal,
       ver: payload.ver,
       sid: payload.sid,
       kind: 'ACCESS',

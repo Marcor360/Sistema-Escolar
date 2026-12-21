@@ -8,7 +8,7 @@ import { DataSource, Not, Repository } from 'typeorm';
 import { createHash, randomUUID } from 'crypto';
 import { Sesion } from '../entities/sesion.entity';
 import { DispositivoAcceso } from '../entities/dispositivo-acceso.entity';
-import { LIMITE_INACTIVIDAD_MS, sesionInactiva, instanteActividad } from './sesion-inactividad';
+import { LIMITE_INACTIVIDAD_MS, exigeCierreServidorPorInactividad, sesionInactiva, instanteActividad } from './sesion-inactividad';
 import { Alumno } from '../entities/alumno.entity';
 import { Docente } from '../entities/docente.entity';
 import { Usuario } from '../entities/usuario.entity';
@@ -17,7 +17,7 @@ import { BitacoraActividad } from '../entities/bitacora-actividad.entity';
 import { CorreoAccesoOutboxService } from './correo-acceso-outbox.service';
 import { AuthCorreoEventosService } from './auth-correo-eventos.service';
 import { JwtUser } from '../common/current-user.decorator';
-import { MENSAJES_PORTAL, Portal, ROLES_POR_PORTAL } from '../common/portales';
+import { MENSAJES_PORTAL, Portal, ROLES_POR_PORTAL, rolesDeSesion } from '../common/portales';
 
 @Injectable()
 export class AuthService {
@@ -48,7 +48,7 @@ export class AuthService {
       await this.registrarLoginFallido(usuario.id, 'PORTAL_RECHAZADO', ip);
       throw new ForbiddenException(alumnoWeb ? MENSAJES_PORTAL.MOVIL : MENSAJES_PORTAL[portal]);
     }
-    await this.validarExpediente(usuario.id, roles);
+    await this.validarExpediente(usuario.id, rolesDeSesion(roles, portal));
     const sesiones = this.dataSource.getRepository(Sesion);
     const sesion = sesiones.create({ id: randomUUID(), usuarioId: usuario.id, portal, dispositivo:dispositivoSesion(agente,portal),
       version: usuario.sessionVersion ?? 0, expiraEn: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
@@ -86,7 +86,7 @@ export class AuthService {
   private emitir(usuario: Usuario, sesion: Sesion) {
     if (!usuario.email || usuario.activacionPendiente) throw new UnauthorizedException('La cuenta requiere correo institucional y activación');
     const payload: JwtUser = { sub: usuario.id, email: usuario.email, nombre: usuario.nombreCompleto,
-      roles: usuario.roles.map((r) => r.clave), ver: usuario.sessionVersion ?? 0, sid: sesion.id, kind: 'ACCESS', passwordChangeRequired: usuario.passwordChangeRequired };
+      roles: rolesDeSesion(usuario.roles.map((r) => r.clave), sesion.portal), ver: usuario.sessionVersion ?? 0, sid: sesion.id, kind: 'ACCESS', passwordChangeRequired: usuario.passwordChangeRequired };
     const refreshToken = this.jwt.sign({ sub: usuario.id, sid: sesion.id, portal: sesion.portal,
       ver: sesion.version, kind: 'REFRESH', jti: randomUUID() }, { expiresIn: Math.max(1, Math.floor((sesion.expiraEn.getTime() - Date.now()) / 1000)) });
     sesion.refreshHash = this.hashToken(refreshToken);
@@ -109,8 +109,8 @@ export class AuthService {
     const resultado = await this.dataSource.transaction(async (manager) => {
       const sesiones = manager.getRepository(Sesion);
       const sesion = await sesiones.findOne({ where: { id: payload.sid, usuarioId: payload.sub }, lock: { mode: 'pessimistic_write' } });
-      if (!sesion || sesion.revocada || sesion.expiraEn <= new Date()) return null;
-      if (sesionInactiva(sesion.ultimaActividadEn, new Date())) {
+      if (!sesion || sesion.portal !== portal || sesion.revocada || sesion.expiraEn <= new Date()) return null;
+      if (exigeCierreServidorPorInactividad(sesion.portal) && sesionInactiva(sesion.ultimaActividadEn, new Date())) {
         sesion.revocada = true;
         await sesiones.save(sesion);
         return null;
@@ -122,7 +122,7 @@ export class AuthService {
       if (!usuario || usuario.activacionPendiente || sesion.version !== usuario.sessionVersion) return null;
       const roles = usuario.roles.map((r) => r.clave);
       if (!(portal === 'WEB' && roles.includes('ALUMNO')) && !roles.some((r) => (ROLES_POR_PORTAL[portal] as string[]).includes(r))) return null;
-      await this.validarExpediente(usuario.id, roles);
+      await this.validarExpediente(usuario.id, rolesDeSesion(roles, portal));
       const tokens = this.emitir(usuario, sesion);
       await sesiones.save(sesion);
       return tokens;
@@ -135,18 +135,20 @@ export class AuthService {
   async registrarActividad(user: JwtUser) {
     if (!user.sid) throw new UnauthorizedException('Sesión inválida');
     const ahora = instanteActividad();
-    const actualizado = await this.dataSource.getRepository(Sesion)
+    const consulta = this.dataSource.getRepository(Sesion)
       .createQueryBuilder()
       .update(Sesion)
       .set({ ultimaActividadEn: ahora })
       .where('id = :sid AND usuario_id = :sub AND revocada = :revocada', {
         sid: user.sid, sub: user.sub, revocada: false,
       })
-      .andWhere('ultima_actividad_en > :umbral AND ultima_actividad_en <= :ahora', {
+      .andWhere('expira_en > :ahora AND version = :version', { ahora, version: user.ver ?? 0 });
+    if (exigeCierreServidorPorInactividad(user.portal)) {
+      consulta.andWhere('ultima_actividad_en > :umbral AND ultima_actividad_en <= :ahora', {
         umbral: new Date(ahora.getTime() - LIMITE_INACTIVIDAD_MS), ahora,
-      })
-      .andWhere('expira_en > :ahora AND version = :version', { ahora, version: user.ver ?? 0 })
-      .execute();
+      });
+    }
+    const actualizado = await consulta.execute();
     if (actualizado.affected !== 1) throw new UnauthorizedException('La sesión expiró por inactividad');
     return { mensaje: 'Actividad registrada' };
   }
@@ -168,7 +170,7 @@ export class AuthService {
       telefono: usuario.telefono,
       activo: usuario.activo,
       passwordChangeRequired: usuario.passwordChangeRequired,
-      roles: usuario.roles.map((rol) => ({ id: rol.id, clave: rol.clave, nombre: rol.nombre })),
+      roles: usuario.roles.filter((rol) => user.portal !== 'MOVIL' || rol.clave === 'ALUMNO').map((rol) => ({ id: rol.id, clave: rol.clave, nombre: rol.nombre })),
     };
   }
 
@@ -193,12 +195,13 @@ export class AuthService {
       const usuarios = manager.getRepository(Usuario);
       const usuario = await usuarios.findOne({
         where: { id: usuarioId, activo: true }, select: ['id', 'passwordHash', 'sessionVersion'],
+        loadEagerRelations: false, lock: { mode: 'pessimistic_write' },
       });
       if (!usuario || !(await compararPassword(actual, usuario.passwordHash))) {
         throw new UnauthorizedException('La contraseña actual no es correcta');
       }
       if (actual === nueva) throw new BadRequestException('Elige una contraseña distinta de la temporal');
-      const actualizado = await usuarios.update({ id: usuario.id, activo: true }, {
+      const actualizado = await usuarios.update({ id: usuario.id, activo: true, sessionVersion: usuario.sessionVersion }, {
         passwordHash: await hashPasswordNueva(nueva), passwordChangeRequired: false,
         sessionVersion: () => 'COALESCE(session_version, 0) + 1',
       });

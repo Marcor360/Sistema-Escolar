@@ -1,6 +1,6 @@
 # Sistema Escolar Multiplataforma · IUA
 
-**Versión candidata: `1.43.14`** · Mi carrera con búsqueda de materias, filtros por periodo y lectura ordenada del plan en Expo y Portal Alumno. CI, UAT y despliegue pendientes.
+**Versión candidata: `1.43.15`** · Integración de biometría, permisos Android, adjuntos y mejoras de sesión con Mi carrera y filtros administrativos. CI, UAT y despliegue pendientes.
 
 Sistema escolar multiplataforma para operación académica, administrativa y financiera. Monorepo TypeScript con una API NestJS como única fuente de reglas de negocio; frontend web React/Vite y aplicación Expo **exclusiva para ALUMNO**. Las funciones de gestión, docentes, finanzas y superadministración solo están en web.
 
@@ -70,7 +70,7 @@ No dupliques lógica de negocio en web o Expo. Los controles de botones y menús
 | MAESTRO | Sí | No | Clases/grupos asignados |
 | ALUMNO | Opcional | **Sí** | Únicamente su expediente y registros propios |
 
-En la app móvil no deben existir rutas ni privilegios de gestión administrativa/docente. Las sesiones usan JWT de acceso de 15 minutos, refresh rotativo revocable y **cierre por inactividad de 30 minutos**, validado también en API.
+En la app móvil no deben existir rutas ni privilegios de gestión administrativa/docente. Las sesiones usan JWT de acceso de 15 minutos y refresh rotativo revocable. Web cierra por inactividad a los 30 minutos; la app móvil se bloquea a los 30 minutos si el alumno activó biometría y permite reabrir mientras la sesión siga vigente. Sin biometría, la app cierra la sesión tras ese plazo.
 
 ## Preparación de desarrollo
 

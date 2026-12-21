@@ -1,6 +1,6 @@
 {
-  "version": "1.43.14",
-  "alcance": "Candidata 1.43.14. Mi carrera con búsqueda de materias, filtros por periodo y lectura ordenada del plan en Expo y Portal Alumno.",
+  "version": "1.43.15",
+  "alcance": "Candidata 1.43.15. Integración de biometría, permisos Android, adjuntos y mejoras de sesión con Mi carrera y filtros administrativos.",
   "puertas": [
     {
       "id": "ci_ultimo_sha",

@@ -51,7 +51,7 @@ interface Tarea {
 
 type ContextoTarea={pagina?:number;tareaId?:number};
 export default function TareasScreen({route,navigation}:{route?:{params?:ContextoTarea};navigation?:{setParams:(p:ContextoTarea)=>void}}={}) {
-  const {sesion}=useSesion();
+  const {sesion, adjuntoEnMemoria}=useSesion();
   const usuario=sesion?.sub;
   const restaurar=useRef(route?.params?.tareaId);
   const recordar=(tareaId:number)=>{restaurar.current=tareaId;if(route?.params?.tareaId!==tareaId)navigation?.setParams({pagina,tareaId});};
@@ -177,6 +177,19 @@ export default function TareasScreen({route,navigation}:{route?:{params?:Context
     }, [cargar]),
   );
 
+  useEffect(() => {
+    if (!adjuntoEnMemoria || !usuario || !datosVigentes || !fechaConsulta) return;
+    const recuperar = () => {
+      const id = restaurar.current;
+      if (!activa.current || !id || Date.now() - fechaConsulta >= 5 * 60_000) return;
+      if (!tareas.some((t) => t.id === id && t.entrega?.estatus !== "CALIFICADA")) return;
+      const archivo = adjuntoEnMemoria.recuperar(usuario, id);
+      if (archivo) setArchivos(previos => ({ ...previos, [id]: archivo }));
+    };
+    recuperar();
+    return adjuntoEnMemoria.escuchar(recuperar);
+  }, [adjuntoEnMemoria, usuario, tareas, datosVigentes, fechaConsulta]);
+
   const entregaEnCurso = useRef(false);
   const comprobarDisponible = async (tarea: Tarea) => {
     // Evitar crear otra copia privada en caché cuando la API no está disponible.
@@ -199,9 +212,11 @@ export default function TareasScreen({route,navigation}:{route?:{params?:Context
     setFase("Seleccionando archivo…");
     entregaEnCurso.current = true;
     setEntregandoId(tarea.id);
+    let guardarSeleccion: ((archivo?: DocumentPicker.DocumentPickerAsset) => void) | undefined;
     try {
       // En web el selector necesita el gesto directo. En nativo validar antes de copiar a caché.
       if (Platform.OS !== "web" && !await comprobarDisponible(tarea)) return;
+      if (Platform.OS !== "web" && usuario) guardarSeleccion = adjuntoEnMemoria?.iniciar(usuario, tarea.id);
       const resultado = await DocumentPicker.getDocumentAsync({
         base64: false,
         copyToCacheDirectory: true,
@@ -209,10 +224,8 @@ export default function TareasScreen({route,navigation}:{route?:{params?:Context
       if (!resultado.canceled && Platform.OS === "web" && resultado.assets[0]?.uri.startsWith("blob:")) {
         URL.revokeObjectURL(resultado.assets[0].uri);
       }
-      if (!activa.current || resultado.canceled || !resultado.assets[0])
-        return;
-      if (!vigente()) {
-        avisarDatosVencidos();
+      if (resultado.canceled || !resultado.assets[0]) {
+        guardarSeleccion?.();
         return;
       }
       const archivo = resultado.assets[0];
@@ -221,11 +234,19 @@ export default function TareasScreen({route,navigation}:{route?:{params?:Context
         ? { name: archivo.name, size: archivo.file?.size ?? archivo.size }
         : archivo);
       if (problema) {
-        Alert.alert("Archivo no válido", problema);
+        guardarSeleccion?.();
+        if (activa.current) Alert.alert("Archivo no válido", problema);
+        return;
+      }
+      guardarSeleccion?.(archivo);
+      if (!activa.current) return;
+      if (!vigente()) {
+        avisarDatosVencidos();
         return;
       }
       setArchivos(previos => ({ ...previos, [tarea.id]: archivo }));
     } catch (err) {
+      guardarSeleccion?.();
       if (activa.current) Alert.alert("No se pudo seleccionar el archivo", mensajeDeError(err));
     } finally {
       entregaEnCurso.current = false;
@@ -288,7 +309,10 @@ export default function TareasScreen({route,navigation}:{route?:{params?:Context
             );
         },
       });
-      if (usuario) void guardarBorrador(usuario, tarea.id, null).catch(() => undefined);
+      if (usuario) {
+        adjuntoEnMemoria?.descartar(usuario, tarea.id);
+        void guardarBorrador(usuario, tarea.id, null).catch(() => undefined);
+      }
       if (!activa.current) return;
       const restantes = { ...borradoresRef.current };
       delete restantes[tarea.id];

@@ -101,6 +101,14 @@ describe('AuthService.login', () => {
     });
   });
 
+  it('limita login y perfil móvil a ALUMNO aunque la cuenta tenga SUPERADMIN', async () => {
+    const { service, jwt } = await crear(['ALUMNO', 'SUPERADMIN']);
+    const respuesta = await service.login('demo@escuela.mx', 'Correcta123', 'MOVIL');
+    expect(respuesta.usuario.roles).toEqual(['ALUMNO']);
+    expect(jwt.sign).toHaveBeenCalledWith(expect.objectContaining({ roles: ['ALUMNO'] }), { expiresIn: '15m' });
+    expect(await service.me({ ...respuesta.usuario, portal: 'MOVIL' })).toMatchObject({ roles: [{ clave: 'ALUMNO' }] });
+  });
+
   it('registra el intento fallido en la bitácora con contraseña incorrecta', async () => {
     const { service, bitacora } = await crear(['ALUMNO']);
     await expect(service.login('demo@escuela.mx', 'Incorrecta', 'MOVIL', '10.0.0.1')).rejects.toBeInstanceOf(
