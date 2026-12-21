@@ -1,7 +1,9 @@
-import { BadRequestException, Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { DataSource, SelectQueryBuilder } from 'typeorm';
 import { CatalogoIua, ReferenciaIuaQueryDto } from './referencia-iua.dto';
 import { PaginacionDto } from '../common/paginacion.dto';
+import { DistribucionPlan, Materia } from '../entities';
+import { diagnosticarReferencia, CarreraReferencia, AsignaturaReferencia, RelacionReferencia, PublicacionReferencia, MallaReferencia, PropuestaReferencia } from './diagnostico-referencia-iua';
 
 type Valor = string | number | boolean | Date | null;
 type Fila = Record<string, Valor>;
@@ -34,6 +36,51 @@ export class ReferenciaIuaService {
       .select('r.lote', 'lote').addSelect('r.archivo', 'archivo').addSelect('r.fecha_carga', 'fecha_carga')
       .orderBy('r.fecha_carga', 'DESC').addOrderBy('r.lote', 'ASC');
     return this.paginar(qb, q);
+  }
+
+  async diagnostico(lote: string) {
+    return this.ds.transaction('REPEATABLE READ', async manager => {
+      const origen = await manager.createQueryBuilder().from('sep_iua_v2_lotes', 'l')
+        .select('l.archivo', 'archivo').where('l.lote=:lote', { lote }).getRawOne<{ archivo: string }>();
+      if (!origen) throw new NotFoundException('Lote de referencia no encontrado');
+      // El importador limita cada hoja a 5000 filas. No devuelve un informe truncado.
+      const limite = 5001;
+      const base = (tabla: string, orden: string[]) => {
+        const qb = manager.createQueryBuilder().from(tabla, 'r')
+          .where('r.lote=:lote AND r.id_institucion=:institucion', { lote, institucion: '20401' });
+        for (const campo of orden) qb.addOrderBy('r.' + campo, 'ASC');
+        return qb.limit(limite);
+      };
+      const carreras = await base('sep_iua_v2_carreras', ['id_carrera'])
+        .select(['r.id_carrera AS idCarrera', 'r.descripcion AS nombre', 'r.id_nivel AS nivel']).getRawMany<CarreraReferencia>();
+      const asignaturas = await base('sep_iua_v2_asignaturas', ['id_carrera', 'id_asignatura'])
+        .select(['r.id_carrera AS idCarrera', 'r.id_asignatura AS idAsignatura', 'r.clave_asignatura AS clave', 'r.descripcion AS nombre']).getRawMany<AsignaturaReferencia>();
+      const programas = await base('sep_iua_v2_programas', ['id_carrera', 'id_asignatura'])
+        .innerJoin('sep_iua_v2_carreras', 'c', 'c.lote=r.lote AND c.id_institucion=r.id_institucion AND c.id_carrera=r.id_carrera')
+        .leftJoin('sep_iua_v2_campus', 'cp', 'cp.lote=r.lote AND cp.id_institucion=r.id_institucion AND cp.clave_campus=r.clave_campus')
+        .leftJoin('sep_iua_campus_vinculos', 'vc', 'vc.lote=cp.lote AND vc.id_institucion=cp.id_institucion AND vc.fila_campus=cp.fila_origen')
+        .leftJoin('sep_iua_nivel_vinculos', 'vn', 'vn.lote=vc.lote AND vn.id_institucion=vc.id_institucion AND vn.fila_campus=vc.fila_campus AND vn.id_nivel=c.id_nivel')
+        .select(['r.id_carrera AS idCarrera', 'r.id_asignatura AS idAsignatura', 'r.clave_campus AS campus', 'r.clave_plan AS plan', 'r.no_rvoe AS rvoe', 'vc.plantel_id AS plantelId', 'vn.nivel_id AS nivelId']).getRawMany<RelacionReferencia>();
+      const propuestas = await base('sep_iua_v2_oferta_propuesta', ['id_carrera_origen', 'fila_campus_destino'])
+        .select(['r.id_carrera_origen AS idCarrera', 'r.fila_campus_destino AS filaCampus', 'r.rvoe_referencia AS rvoe', 'r.clave_plan_referencia AS plan', 'r.estado AS estado']).getRawMany<PropuestaReferencia>();
+      const publicaciones = await base('sep_iua_publicaciones', ['id_carrera'])
+        .leftJoin('sep_iua_v2_campus', 'cp', 'cp.lote=r.lote AND cp.id_institucion=r.id_institucion AND cp.fila_origen=r.fila_campus')
+        .select(['r.id_carrera AS idCarrera', 'r.carrera_id AS carreraId', 'r.no_rvoe AS rvoe', 'cp.clave_campus AS campus']).getRawMany<PublicacionReferencia>();
+      const malla = await manager.createQueryBuilder().from('sep_iua_malla', 'v')
+        .innerJoin('sep_iua_publicaciones', 'p', 'p.carrera_id=v.carrera_id')
+        .innerJoin(Materia, 'm', 'm.id=v.materia_id')
+        .select(['v.carrera_id AS carreraId', 'v.materia_id AS materiaId', 'v.id_asignatura AS idAsignatura', 'v.clave_oficial AS clave', 'm.activo AS activa'])
+        .where('p.lote=:lote AND p.id_institucion=:institucion', { lote, institucion: '20401' })
+        .orderBy('v.carrera_id', 'ASC').addOrderBy('v.id_asignatura', 'ASC').limit(limite).getRawMany<MallaReferencia>();
+      const distribuciones = await manager.getRepository(DistribucionPlan).createQueryBuilder('d')
+        .innerJoin('sep_iua_publicaciones', 'p', 'p.carrera_id=d.carrera_id')
+        .where('p.lote=:lote AND p.id_institucion=:institucion', { lote, institucion: '20401' })
+        .orderBy('d.carrera_id', 'ASC').limit(limite).getMany();
+      if ([carreras, asignaturas, programas, propuestas, publicaciones, malla, distribuciones].some(f => f.length >= limite))
+        throw new BadRequestException('El lote supera el límite de diagnóstico; solicita una revisión controlada');
+      return diagnosticarReferencia({ lote, archivo: origen.archivo, carreras, asignaturas, programas, propuestas, publicaciones,
+        malla: malla.map(f => ({ ...f, activa: Number(f.activa) === 1 })), distribuciones });
+    });
   }
 
   async ofertas(q:ReferenciaIuaQueryDto) {
