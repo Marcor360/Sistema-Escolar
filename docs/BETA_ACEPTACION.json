@@ -1,6 +1,6 @@
 {
-  "version": "1.43.12",
-  "alcance": "Candidata 1.43.12. Búsqueda accesible de módulos administrativos respetando los permisos vigentes.",
+  "version": "1.43.13",
+  "alcance": "Candidata 1.43.13. Expedientes con filtros conservados, sección de egresados recuperable y reintento de consulta sin datos obsoletos.",
   "puertas": [
     {
       "id": "ci_ultimo_sha",
