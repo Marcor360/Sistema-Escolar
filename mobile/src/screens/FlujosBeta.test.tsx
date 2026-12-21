@@ -1434,7 +1434,7 @@ it('bandeja alumno pagina, filtra y actualiza avisos leídos', async () => {
   await montar(<BandejaAvisos alLeer={alLeer} />);
   expect(texto()).toContain('120 sin leer');
   const presionar = async (etiqueta: string) => {
-    const boton = vista.root.findAllByType('Pressable' as never).find(n => n.findAllByType(Text).some(t => t.props.children === etiqueta));
+    const boton = vista.root.findByProps({ accessibilityLabel: etiqueta });
     expect(boton).toBeTruthy();
     await act(async () => boton?.props.onPress());
   };
@@ -1443,7 +1443,7 @@ it('bandeja alumno pagina, filtra y actualiza avisos leídos', async () => {
   await presionar('Sin leer');
   await presionar('Académico');
   expect(api.get).toHaveBeenLastCalledWith('/notificaciones/mias/listado', { params: { pagina: 1, porPagina: 10, estado: 'NO_LEIDAS', tipo: 'ACADEMICA' } });
-  await presionar('Marcar como leído');
+  await presionar('Marcar como leído: Aviso de prueba');
   expect(api.patch).toHaveBeenCalledWith('/notificaciones/3/leer');
   expect(alLeer).toHaveBeenCalledWith(3);
   expect(texto()).toContain('119 sin leer');

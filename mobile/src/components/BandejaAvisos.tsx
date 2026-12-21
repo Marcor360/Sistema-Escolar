@@ -16,9 +16,9 @@ const estados: { valor: Estado; etiqueta: string }[] = [{ valor: 'TODAS', etique
 const tipos: { valor: Tipo; etiqueta: string }[] = [{ valor: '', etiqueta: 'Todos los tipos' }, { valor: 'GENERAL', etiqueta: 'General' }, { valor: 'ACADEMICA', etiqueta: 'Académico' }, { valor: 'FINANCIERA', etiqueta: 'Financiero' }];
 const POR_PAGINA = 10;
 
-function Opcion({ etiqueta, seleccionada, deshabilitada, accion }: { etiqueta: string; seleccionada?: boolean; deshabilitada?: boolean; accion: () => void }) {
+function Opcion({ etiqueta, etiquetaAccesible, seleccionada, deshabilitada, accion }: { etiqueta: string; etiquetaAccesible?: string; seleccionada?: boolean; deshabilitada?: boolean; accion: () => void }) {
   const { colores } = useTemaAlumno();
-  return <Pressable accessibilityRole="button" accessibilityState={{ selected: seleccionada, disabled: !!deshabilitada }}
+  return <Pressable accessibilityRole="button" accessibilityLabel={etiquetaAccesible ?? etiqueta} accessibilityState={{ selected: seleccionada, disabled: !!deshabilitada }}
     disabled={deshabilitada} onPress={accion} style={{ minHeight: 44, minWidth: 44, justifyContent: 'center', borderWidth: 1, borderColor: seleccionada ? colores.enlace : colores.linea, borderRadius: 8, paddingHorizontal: 12, backgroundColor: seleccionada ? colores.suave : colores.superficie, opacity: deshabilitada ? .6 : 1 }}>
     <Text style={{ color: colores.enlace, fontWeight: seleccionada ? '700' : '500' }}>{etiqueta}</Text>
   </Pressable>;
@@ -72,7 +72,7 @@ export function BandejaAvisos({ alLeer }: { alLeer: (id: number) => void }) {
   return <Tarjeta>
     <Text accessibilityRole="header" style={base.tituloTarjeta}>Historial de avisos</Text>
     <Text style={base.secundario}>Los avisos son informativos. Marca como leído sin modificar tus tareas ni cargos.</Text>
-    {bandeja && <Text accessibilityLiveRegion="polite" style={base.secundario}>{bandeja.noLeidas} sin leer</Text>}
+    {bandeja && <Text accessibilityLiveRegion="polite" style={base.secundario}>{`${bandeja.noLeidas} sin leer`}</Text>}
     <Text style={base.tituloTarjeta}>Estado</Text>
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
       {estados.map(opcion => <Opcion key={opcion.valor} etiqueta={opcion.etiqueta} seleccionada={estado === opcion.valor} deshabilitada={marcando !== null} accion={() => { setEstado(opcion.valor); setPagina(1); }} />)}
@@ -89,7 +89,7 @@ export function BandejaAvisos({ alLeer }: { alLeer: (id: number) => void }) {
         <Text style={base.tituloTarjeta}>{aviso.titulo}</Text>
         <Text>{aviso.mensaje}</Text>
         <Text style={base.secundario}>{tipos.find(t => t.valor === aviso.tipo)?.etiqueta ?? aviso.tipo} · {new Date(aviso.createdAt).toLocaleDateString('es-MX')} · {aviso.leida ? 'Leído' : 'Sin leer'}</Text>
-        {!aviso.leida && <Opcion etiqueta={marcando === aviso.id ? 'Guardando…' : 'Marcar como leído'} deshabilitada={bloqueado} accion={() => void leer(aviso)} />}
+        {!aviso.leida && <Opcion etiqueta={marcando === aviso.id ? 'Guardando…' : 'Marcar como leído'} etiquetaAccesible={`Marcar como leído: ${aviso.titulo}`} deshabilitada={bloqueado} accion={() => void leer(aviso)} />}
       </View>)}
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, justifyContent: 'space-between', alignItems: 'center' }}>
         <Opcion etiqueta="Anterior" deshabilitada={bloqueado || pagina === 1} accion={() => setPagina(p => p - 1)} />
