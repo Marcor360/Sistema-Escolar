@@ -3,6 +3,8 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-libra
 import { afterEach, expect, it, vi } from 'vitest';
 import { api } from '../api/client';
 import AlumnosPage from './Alumnos';
+import { ModuloTrabajo } from '../components/ModuloTrabajo';
+import { Routes, Route, useLocation } from 'react-router-dom';
 
 const contexto = vi.hoisted(() => ({ gestionar: false }));
 vi.mock('../auth/AuthContext', () => ({ useAuth: () => ({ tieneRol: () => contexto.gestionar }) }));
@@ -21,7 +23,7 @@ function resultado(matricula: string) {
   }, plantel: { id: 1, nombre: 'Plantel QA' } }], total: 1, pagina: 1, porPagina: 20 };
 }
 function buscar(termino: string) {
-  const campo = screen.getByLabelText('Buscar por matrícula');
+  const campo = screen.getByLabelText('Buscar por matrícula o nombre');
   fireEvent.change(campo, { target: { value: termino } });
   fireEvent.keyDown(campo, { key: 'Enter' });
 }
@@ -101,7 +103,7 @@ it('la página siguiente conserva los filtros aplicados aunque haya cambios sin 
   buscar('APLICADO');
   await screen.findByText('APLICADO');
 
-  fireEvent.change(screen.getByLabelText('Buscar por matrícula'), { target: { value: 'BORRADOR' } });
+  fireEvent.change(screen.getByLabelText('Buscar por matrícula o nombre'), { target: { value: 'BORRADOR' } });
   fireEvent.change(screen.getByLabelText('Filtrar por plantel'), { target: { value: '2' } });
   fireEvent.click(screen.getByRole('button', { name: 'Ir a la página siguiente' }));
 
@@ -131,11 +133,11 @@ it('limpiar descarta el filtro aplicado y los cambios que todavía no se buscaro
     ? resultado((config?.params as { buscar?: string })?.buscar || 'TODOS') : [] }));
   render(<MemoryRouter><AlumnosPage /></MemoryRouter>); await screen.findByText('TODOS');
   buscar('APLICADO'); await screen.findByText('APLICADO');
-  fireEvent.change(screen.getByLabelText('Buscar por matrícula'), { target: { value: 'BORRADOR' } });
+  fireEvent.change(screen.getByLabelText('Buscar por matrícula o nombre'), { target: { value: 'BORRADOR' } });
   fireEvent.click(screen.getByRole('button', { name: 'Limpiar filtros' }));
   await screen.findByText('TODOS');
   expect(get).toHaveBeenLastCalledWith('/alumnos', { params: { pagina: 1, vista: 'REGULARES' } });
-  expect((screen.getByLabelText('Buscar por matrícula') as HTMLInputElement).value).toBe('');
+  expect((screen.getByLabelText('Buscar por matrícula o nombre') as HTMLInputElement).value).toBe('');
   expect(screen.queryByRole('button', { name: 'Limpiar filtros' })).toBeNull();
 });
 
@@ -237,4 +239,44 @@ it('no presenta operaciones administrativas a una cuenta sin autorización', asy
   await screen.findByText('QA-L');
   expect(screen.queryByText('Más acciones')).toBeNull();
   expect(screen.queryByRole('button', { name: 'Historial y boleta' })).toBeNull();
+});
+
+
+function VistaConsulta() {
+  const { search } = useLocation();
+  return <><output aria-label="Consulta en URL">{search}</output><ModuloTrabajo titulo="Alumnos" acciones={[{titulo:'Consultar alumnos',detalle:'Listado',vista:'consulta'}]}><AlumnosPage /></ModuloTrabajo></>;
+}
+
+it('conserva la sección de egresados en la URL y la recupera al abrir el enlace directo', async () => {
+  const get = vi.spyOn(api, 'get').mockImplementation(async (url, config) => ({
+    data: url === '/alumnos' ? resultado((config?.params as { vista?: string } | undefined)?.vista === 'EGRESADOS' ? 'EGRESADO-01' : 'ACTIVO-01') : [],
+  }));
+  const vista = render(<MemoryRouter initialEntries={['/alumnos?vista=consulta']}><Routes><Route path="/alumnos" element={<VistaConsulta />} /></Routes></MemoryRouter>);
+  await screen.findByText('ACTIVO-01');
+  fireEvent.click(screen.getByRole('button', { name: 'Alumnos egresados' }));
+  await screen.findByText('EGRESADO-01');
+  expect(get).toHaveBeenLastCalledWith('/alumnos', {params:{pagina:1,vista:'EGRESADOS'}});
+  const url = screen.getByLabelText('Consulta en URL').textContent;
+  expect(url).toContain('expedientes=egresados');
+  vista.unmount();
+  render(<MemoryRouter initialEntries={['/alumnos'+url]}><Routes><Route path="/alumnos" element={<VistaConsulta />} /></Routes></MemoryRouter>);
+  await screen.findByText('EGRESADO-01');
+  fireEvent.click(screen.getByRole('button', { name: /^Alumnos$/ }));
+  await screen.findByText('ACTIVO-01');
+  expect(screen.getByLabelText('Consulta en URL').textContent).not.toContain('expedientes=egresados');
+});
+
+it('muestra un error de listado sin dejar expedientes obsoletos y reintenta la misma URL', async () => {
+  const get = vi.spyOn(api, 'get').mockImplementation(async (url) => ({ data: url === '/alumnos' ? resultado('INICIAL') : [] }));
+  render(<MemoryRouter initialEntries={['/alumnos?vista=consulta']}><Routes><Route path="/alumnos" element={<VistaConsulta />} /></Routes></MemoryRouter>);
+  await screen.findByText('INICIAL');
+  get.mockRejectedValueOnce(new Error('Sin red'));
+  buscar('PRUEBA');
+  await screen.findByText('Ocurrió un error inesperado');
+  expect(screen.queryByText('INICIAL')).toBeNull();
+  get.mockResolvedValueOnce({ data: resultado('RECUPERADO') });
+  fireEvent.click(screen.getByRole('button', { name: 'Reintentar consulta' }));
+  await screen.findByText('RECUPERADO');
+  expect(get).toHaveBeenLastCalledWith('/alumnos', { params: { pagina: 1, buscar: 'PRUEBA', vista: 'REGULARES' } });
+  expect(screen.queryByText('Ocurrió un error inesperado')).toBeNull();
 });
