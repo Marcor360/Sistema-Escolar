@@ -15,7 +15,7 @@ describe('Sesiones inactivas: seguridad de la API', () => {
   beforeEach(() => jest.useFakeTimers({ now: ahora }));
   afterEach(() => jest.useRealTimers());
 
-  function estrategia(ultimaActividadEn: Date | null, portal: 'WEB' | 'MOVIL' = 'WEB') {
+  function estrategia(ultimaActividadEn: Date | null, portal: 'WEB' | 'MOVIL' = 'WEB', roles = usuario.roles) {
     const builder = { update: jest.fn().mockReturnThis(), set: jest.fn().mockReturnThis(), where: jest.fn().mockReturnThis(), andWhere: jest.fn().mockReturnThis(), execute: jest.fn().mockResolvedValue({ affected: 1 }) };
     const sesiones = {
       findOne: jest.fn().mockResolvedValue({
@@ -24,7 +24,7 @@ describe('Sesiones inactivas: seguridad de la API', () => {
       }),
       createQueryBuilder: jest.fn(() => builder),
     };
-    const usuarios = { findOne: jest.fn().mockResolvedValue(usuario),
+    const usuarios = { findOne: jest.fn().mockResolvedValue({ ...usuario, roles }),
       manager: { getRepository: jest.fn(() => sesiones) } };
     const strategy = new JwtStrategy({ get: () => 'test-secret' } as never, usuarios as never,
       { findOne: jest.fn().mockResolvedValue({ id: 1 }) } as never, {} as never);
@@ -48,6 +48,17 @@ describe('Sesiones inactivas: seguridad de la API', () => {
     const { strategy, sesiones } = estrategia(new Date(ahora.getTime() - 1_800_000), 'MOVIL');
     await expect(strategy.validate(payload)).resolves.toMatchObject({ sub: 1, portal: 'MOVIL' });
     expect(sesiones.createQueryBuilder).not.toHaveBeenCalled();
+  });
+
+  it('restringe roles de una cuenta multirrol incluso con un JWT anterior', async () => {
+    const { strategy } = estrategia(ahora, 'MOVIL', [{ clave: 'ALUMNO' }, { clave: 'SUPERADMIN' }]);
+    await expect(strategy.validate({ ...payload, roles: ['ALUMNO', 'SUPERADMIN'] }))
+      .resolves.toMatchObject({ roles: ['ALUMNO'], portal: 'MOVIL' });
+  });
+
+  it('rechaza una sesión móvil que perdió el rol ALUMNO', async () => {
+    const { strategy } = estrategia(ahora, 'MOVIL', [{ clave: 'SUPERADMIN' }]);
+    await expect(strategy.validate(payload)).rejects.toBeInstanceOf(UnauthorizedException);
   });
 
   it('no revoca una actividad actualizada entre lectura y revocación', async () => {

@@ -112,6 +112,15 @@ const server = http.createServer((req, res) => {
           data = new URL(route.request().url()).searchParams.get("ambito") === "GLOBAL" ? [global] : [global, plantel];
         }
 
+        if (p.endsWith("/academico/control-curricular/mi-avance")) data = [{
+          id: 1, carrera: "Licenciatura QA", version: "2026", plantel: "Centro", nivel: "Licenciatura",
+          rvoeReferencia: null, acreditadas: 1, revisionCurricular: 1,
+          resumen: { total: 2, conteos: { ACREDITADA: 1, EN_CURSO: 0, NO_ACREDITADA: 0, POR_CURSAR: 1, PENDIENTE: 0, POR_CONCILIAR: 0, SIN_REGLA: 0 }, porcentaje: 50, creditosPlan: null, creditosAcreditados: null, conclusionCurricular: false },
+          materias: [
+            { id: 1, nombre: "Matemáticas QA", periodo: 1, estado: "Acreditada", codigoEstado: "ACREDITADA", creditos: null, tipo: "OBLIGATORIA", resolucionRegistrada: false },
+            { id: 2, nombre: "Historia QA", periodo: 2, estado: "Sin cursar", codigoEstado: "POR_CURSAR", creditos: null, tipo: "OBLIGATORIA", resolucionRegistrada: false },
+          ],
+        }];
         if (p.endsWith("/finanzas/me/saldo")) data = {saldoTotal:1825};
         if (p.endsWith("/alumnos/me/tareas/91")) data = {id:91,titulo:"Tarea QA",tipo:"TAREA",parcial:1,fechaEntrega:null,entrega:null};
         if (p.endsWith("/estado-cuenta"))
@@ -293,6 +302,21 @@ const server = http.createServer((req, res) => {
       await expect(page).toHaveURL(/\/calificaciones$/);
       await page.getByRole('tab', { name: 'Inicio del alumno', exact: true }).click();
       await expect(page).toHaveURL(/\/$/);
+      await page.getByRole('button', { name: 'Consultar mi carrera', exact: true }).click();
+      await expect(page).toHaveURL(/\/perfil\/mi-carrera$/);
+      await expect(page.getByText('Matemáticas QA', { exact: true })).toBeVisible();
+      await page.getByRole('textbox', { name: 'Buscar materia', exact: true }).fill('matematicas');
+      await expect(page.getByText('Historia QA', { exact: true })).toHaveCount(0);
+      await page.getByRole('button', { name: 'Periodo 2', exact: true }).click();
+      await expect(page.getByText('No hay materias que coincidan con los filtros.', { exact: true })).toBeVisible();
+      await page.getByRole('button', { name: 'Limpiar filtros', exact: true }).click();
+      await expect(page.getByText('Historia QA', { exact: true })).toBeVisible();
+      const filtroPeriodo = await page.getByRole('button', { name: 'Periodo 2', exact: true }).boundingBox();
+      expect(filtroPeriodo.height).toBeGreaterThanOrEqual(44);
+      await captura('mi-carrera-alumno');
+      await page.getByRole('button', { name: 'Abrir mi perfil', exact: true }).click();
+      await expect(page).toHaveURL(/\/perfil$/);
+      await page.getByRole('tab', { name: 'Inicio del alumno', exact: true }).click();
       await page.getByRole('button', { name: 'Abrir menú principal', exact: true }).click();
       await expect(page.getByTestId('menu-lateral-alumno').getByRole('tab', { name: 'Ventanilla de trámites', exact: true })).toBeVisible();
       await captura('menu-alumno');

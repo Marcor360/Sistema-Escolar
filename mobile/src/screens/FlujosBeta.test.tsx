@@ -932,13 +932,16 @@ it("inicio permite abrir las secciones aunque el resumen siga cargando", async (
     ["Materias y tareas", "Materias"],
     ["Ver últimas calificaciones", "Calificaciones"],
     ["Estado de cuenta", "Pagos"],
-    ["Perfil y documentos", "Perfil"],
   ]) {
     await act(async () =>
       vista.root.findByProps({ accessibilityLabel: titulo }).props.onPress(),
     );
     expect(sesion.navegar).toHaveBeenLastCalledWith(ruta);
   }
+  await act(async () => vista.root.findByProps({accessibilityLabel: "Consultar mi carrera"}).props.onPress());
+  expect(sesion.navegar).toHaveBeenLastCalledWith("Perfil", {screen:"MiCarrera"});
+  await act(async () => vista.root.findByProps({accessibilityLabel: "Perfil y documentos"}).props.onPress());
+  expect(sesion.navegar).toHaveBeenLastCalledWith("Perfil", { screen: "MiPerfil" });
 });
 
 it("inicio no confunde un saldo no disponible con no tener adeudos", async () => {
@@ -1384,4 +1387,38 @@ it('Mi carrera no muestra una respuesta tardía de otra sesión',async()=>{
   sesion.sub=2;await act(async()=>vista.update(<AvancePlan/>));
   await act(async()=>resolver({data:[planAlumnoPrueba(1,'Carrera anterior')]}));
   expect(texto()).toContain('Carrera nueva');expect(texto()).not.toContain('Carrera anterior');
+});
+
+
+it('Mi carrera combina búsqueda sin acentos, periodo y estatus sin consultar nuevamente la API', async () => {
+  const plan = planAlumnoPrueba(1,'Carrera QA');
+  plan.materias[0].nombre = 'Matemáticas';
+  plan.materias[1].nombre = 'Matemáticas avanzadas';
+  vi.mocked(api.get).mockResolvedValue({data:[plan]});
+  await montar(<AvancePlan/>);
+  await escribir('Buscar materia','MATEMATICAS');
+  expect(texto()).toContain('Matemáticas avanzadas');
+  await act(async()=>vista.root.findByProps({accessibilityLabel:'Periodo 1'}).props.onPress());
+  expect(texto()).toContain('Matemáticas');
+  expect(texto()).not.toContain('Matemáticas avanzadas');
+  await act(async()=>vista.root.findByProps({accessibilityLabel:'Por cursar: 1'}).props.onPress());
+  expect(texto()).toContain('No hay materias que coincidan con los filtros.');
+  await act(async()=>vista.root.findByProps({accessibilityLabel:'Limpiar filtros'}).props.onPress());
+  expect(texto()).toContain('Matemáticas avanzadas');
+  expect(api.get).toHaveBeenCalledTimes(1);
+});
+
+it('Mi carrera distingue periodos sin confirmar y limpia los filtros al cambiar de programa', async () => {
+  const primero = planAlumnoPrueba(1,'Carrera A');
+  const segundo = planAlumnoPrueba(2,'Carrera B');
+  const planSinPeriodo = {...primero,materias:primero.materias.map((m,i)=>({...m,periodo:i===0?null:m.periodo}))};
+  segundo.materias[0].nombre = 'Materia de otra carrera';
+  vi.mocked(api.get).mockResolvedValue({data:[planSinPeriodo,segundo]});
+  await montar(<AvancePlan/>);
+  await act(async()=>vista.root.findByProps({accessibilityLabel:'Periodo sin confirmar'}).props.onPress());
+  expect(texto()).toContain('Materia aprobada');
+  expect(texto()).not.toContain('Materia futura');
+  await act(async()=>vista.root.findByProps({accessibilityLabel:'Carrera B · Campus QA · 2020'}).props.onPress());
+  expect(texto()).toContain('Materia de otra carrera');
+  expect(texto()).toContain('Materia futura');
 });

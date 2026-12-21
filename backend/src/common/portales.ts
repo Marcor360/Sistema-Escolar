@@ -8,6 +8,11 @@ export const ROLES_POR_PORTAL: Record<Portal, RolClave[]> = {
   MOVIL: ['ALUMNO'],
 };
 
+// Una sesión móvil nunca hereda privilegios de personal de una cuenta multirrol.
+export function rolesDeSesion(roles: string[], portal: Portal | undefined): string[] {
+  return portal === 'MOVIL' ? roles.filter((rol) => rol === 'ALUMNO') : roles;
+}
+
 export const MENSAJES_PORTAL: Record<Portal, string> = {
   WEB: 'Tu cuenta es de alumno. Ingresa al Portal Alumno de la escuela.',
   MOVIL: 'Esta app es solo para alumnos. El personal ingresa por el portal web.',

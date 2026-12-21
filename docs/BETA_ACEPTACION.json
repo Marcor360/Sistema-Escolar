@@ -1,6 +1,6 @@
 {
-  "version": "1.43.12",
-  "alcance": "Candidata 1.43.12. Biometría y permisos Android, preservación de adjuntos, estabilización de CI y auditorías de dependencias.",
+  "version": "1.43.15",
+  "alcance": "Candidata 1.43.15. Integración de biometría, permisos Android, adjuntos y mejoras de sesión con Mi carrera y filtros administrativos.",
   "puertas": [
     {
       "id": "ci_ultimo_sha",
