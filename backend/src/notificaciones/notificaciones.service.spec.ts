@@ -111,3 +111,28 @@ describe('NotificacionesService configuración de correo', () => {
     ).not.toThrow();
   });
 });
+
+describe('Bandeja privada de avisos', () => {
+  it('pagina, filtra y cuenta exclusivamente los avisos del usuario autenticado', async () => {
+    const repo = {
+      findAndCount: jest.fn().mockResolvedValue([[{ id: 8, leida: false }], 21]),
+      countBy: jest.fn().mockResolvedValue(120),
+      update: jest.fn().mockResolvedValue({ affected: 0 }),
+    };
+    const service = new NotificacionesService(
+      stub<Repository<Notificacion>>(repo), stub<Repository<Usuario>>({}),
+      stub<Repository<Alumno>>({}), stub<Repository<UsuarioPlantel>>({}),
+      stub<ScopeService>({}), stub<ConfigService>({ get: () => undefined }),
+    );
+    await expect(service.listarMisAvisos(4, { pagina: 2, porPagina: 10, estado: 'NO_LEIDAS', tipo: 'ACADEMICA' }))
+      .resolves.toEqual({ datos: [{ id: 8, leida: false }], total: 21, pagina: 2, porPagina: 10, noLeidas: 120 });
+    expect(repo.findAndCount).toHaveBeenCalledWith(expect.objectContaining({
+      where: { usuarioId: 4, leida: false, tipo: 'ACADEMICA' },
+      select: ['id', 'titulo', 'mensaje', 'tipo', 'leida', 'createdAt'],
+      order: { createdAt: 'DESC', id: 'DESC' }, skip: 10, take: 10,
+    }));
+    expect(repo.countBy).toHaveBeenCalledWith({ usuarioId: 4, leida: false });
+    await expect(service.marcarLeida(999, 4)).resolves.toEqual({ ok: true });
+    expect(repo.update).toHaveBeenCalledWith({ id: 999, usuarioId: 4 }, { leida: true });
+  });
+});

@@ -1,6 +1,6 @@
-import { Body, Controller, Get, Param, ParseIntPipe, Patch, Post, Query, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Header, Param, ParseIntPipe, Patch, Post, Query, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
-import { DifundirDto } from './notificaciones.dto';
+import { DifundirDto, ListarAvisosDto } from './notificaciones.dto';
 import { PaginacionDto } from '../common/paginacion.dto';
 import { ComunicadosAlumnosService } from './comunicados-alumnos.service';
 import { CrearComunicadoDto, EditarComunicadoDto } from './comunicados-alumnos.dto';
@@ -20,6 +20,13 @@ export class NotificacionesController {
   @Get('mias')
   mias(@CurrentUser() user: JwtUser) {
     return this.service.misNotificaciones(user.sub);
+  }
+
+  @Get('mias/listado')
+  @Header('Cache-Control', 'private, no-store')
+  @ApiOperation({ summary: 'Historial paginado de avisos propios y cantidad total sin leer' })
+  listarMias(@CurrentUser() user: JwtUser, @Query() query: ListarAvisosDto) {
+    return this.service.listarMisAvisos(user.sub, query);
   }
 
   @Get('comunicados')

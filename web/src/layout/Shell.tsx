@@ -293,7 +293,7 @@ export function Shell() {
           <span className="barra-contexto">
             Espacio de trabajo <strong>{sesion?.roles.join(' · ')}</strong>
           </span>
-          <Campana />
+          <Campana key={sesion?.sub} />
           <button
             ref={botonMenu}
             type="button"

@@ -1,6 +1,6 @@
 {
-  "version": "1.43.15",
-  "alcance": "Candidata 1.43.15. Integración de biometría, permisos Android, adjuntos y mejoras de sesión con Mi carrera y filtros administrativos.",
+  "version": "1.43.16",
+  "alcance": "Candidata 1.43.16. Bandeja de avisos propia paginada, filtros y contador completo para web administrativa, Portal Alumno y app.",
   "puertas": [
     {
       "id": "ci_ultimo_sha",

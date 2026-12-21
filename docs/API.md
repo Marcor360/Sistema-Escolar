@@ -145,7 +145,10 @@ El MAESTRO recibe eventos globales y de planteles/grupos donde conserva grupos a
 grupos activos solo recibe los eventos globales. No puede crear eventos en grupos inactivos ni ciclos cerrados; las altas de grupo requieren contexto configurable. Un evento de grupo no se muestra a otro grupo del mismo plantel. Los intervalos usan instantes ISO e incluyen los eventos que se solapan; máximo un año.
 
 ## Notificaciones
-GET `/notificaciones/mias` · PATCH `/notificaciones/:id/leer` ·
+GET `/notificaciones/mias` (resumen compatible, máximo 100) · PATCH `/notificaciones/:id/leer` ·
+GET `/notificaciones/mias/listado?pagina=1&porPagina=10&estado=NO_LEIDAS&tipo=ACADEMICA` (historial privado, para cualquier usuario autenticado).
+Filtros opcionales: `estado=TODAS|NO_LEIDAS|LEIDAS`, `tipo=GENERAL|ACADEMICA|FINANCIERA`. Responde `{datos,total,pagina,porPagina,noLeidas}`; el contador `noLeidas` comprende todos los avisos propios, independientemente de los filtros. Orden descendente por fecha e ID; máximo 100 por página. Marcar como leído no cambia estados académicos o financieros.
+
 POST `/notificaciones/difundir` (ADMINISTRATIVO; por `usuarioIds` o `rol`, limitado a destinatarios de sus planteles). Título 150 y mensaje 600 caracteres; IDs enteros positivos, máximo 500 destinatarios explícitos.
 
 ## Finanzas
