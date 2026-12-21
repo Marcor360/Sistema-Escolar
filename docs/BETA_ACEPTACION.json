@@ -1,6 +1,6 @@
 {
-  "version": "1.43.13",
-  "alcance": "Candidata 1.43.13. Expedientes con filtros conservados, sección de egresados recuperable y reintento de consulta sin datos obsoletos.",
+  "version": "1.43.14",
+  "alcance": "Candidata 1.43.14. Mi carrera con búsqueda de materias, filtros por periodo y lectura ordenada del plan en Expo y Portal Alumno.",
   "puertas": [
     {
       "id": "ci_ultimo_sha",

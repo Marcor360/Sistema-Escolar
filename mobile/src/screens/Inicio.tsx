@@ -22,7 +22,8 @@ import {
   View,
 } from "react-native";
 import { Text } from "../components/Texto";
-import { useFocusEffect, useNavigation } from "@react-navigation/native";
+import { useFocusEffect, useNavigation, type NavigationProp } from "@react-navigation/native";
+import type { PortalAlumnoParamList } from "../utils/enlaces-portal-alumno";
 import { api, mensajeDeError } from "../api/client";
 import { useSesion } from "../sesion";
 import { pesos } from "../formato";
@@ -39,7 +40,7 @@ export default function InicioScreen() {
   const { marca } = useMarca();
   const { matricula } = useIdentidadAlumno();
   const { sesion } = useSesion();
-  const navigation = useNavigation();
+  const navigation = useNavigation<NavigationProp<PortalAlumnoParamList>>();
   const [saldo, setSaldo] = useState<number | null>(null);
   const [avisos, setAvisos] = useState<AvisoInicio[] | null>(null);
   const [eventos, setEventos] = useState<EventoInicio[] | null>(null);
@@ -99,10 +100,11 @@ export default function InicioScreen() {
     { ruta: 'Tramites', titulo: 'Ventanilla de trámites', etiqueta: 'Ventanilla de trámites', detalle: 'Solicita documentos y consulta el seguimiento de tus trámites.', accion: 'Ir a ventanilla', icono: 'document', fondo: colores.suave },
   ];
   const navegar = (ruta: string) => navigation.navigate(ruta as never);
-  const accesos: { ruta: string; titulo: string; etiqueta: string; icono: NombreIconoAlumno }[] = [
-    { ruta: 'Calificaciones', titulo: 'Avance académico', etiqueta: 'Ver últimas calificaciones', icono: 'chart' },
-    { ruta: 'Calendario', titulo: 'Calendario escolar', etiqueta: 'Consultar calendario escolar', icono: 'calendar' },
-    { ruta: 'Perfil', titulo: 'Perfil y documentos', etiqueta: 'Perfil y documentos', icono: 'user' },
+  const accesos: { abrir: () => void; titulo: string; etiqueta: string; icono: NombreIconoAlumno }[] = [
+    { abrir: () => navigation.navigate('Perfil', { screen: 'MiCarrera' }), titulo: 'Mi carrera', etiqueta: 'Consultar mi carrera', icono: 'book' },
+    { abrir: () => navegar('Calificaciones'), titulo: 'Mis calificaciones', etiqueta: 'Ver últimas calificaciones', icono: 'chart' },
+    { abrir: () => navegar('Calendario'), titulo: 'Calendario escolar', etiqueta: 'Consultar calendario escolar', icono: 'calendar' },
+    { abrir: () => navigation.navigate('Perfil', { screen: 'MiPerfil' }), titulo: 'Perfil y documentos', etiqueta: 'Perfil y documentos', icono: 'user' },
   ];
   return (
     <ScrollView contentContainerStyle={[base.contenidoLista, diseno.contenidoScroll]} style={[base.pantalla, diseno.pantallaScroll]}
@@ -112,7 +114,7 @@ export default function InicioScreen() {
         <View style={{ flex: 1, minWidth: 0 }}>
 
           <Text style={[estilos.saludo, diseno.columnas === 1 && { fontSize: 27, lineHeight: 34 }]} accessibilityRole="header">Hola, {sesion?.nombre || 'bienvenido'}</Text>
-          <TouchableOpacity accessibilityRole="button" accessibilityLabel="Consultar mi perfil" onPress={() => navegar('Perfil')} style={estilos.perfilEnlace}>
+          <TouchableOpacity accessibilityRole="button" accessibilityLabel="Consultar mi perfil" onPress={() => navigation.navigate('Perfil', { screen: 'MiPerfil' })} style={estilos.perfilEnlace}>
             <Text style={[estilos.enlace, { color: colores.enlace }]}>Ver mi perfil</Text><IconoAlumno nombre="chevron" tamano={14} color={colores.enlace} />
           </TouchableOpacity>
           <Text style={base.secundario}>{matricula ? `Matrícula: ${matricula}` : marca.nombreInstitucion}</Text>
@@ -137,8 +139,8 @@ export default function InicioScreen() {
         </TouchableOpacity>)}
       </View>
       <View style={estilos.grilla}>
-        {accesos.map(acceso => <TouchableOpacity key={acceso.ruta} accessibilityRole="button" accessibilityLabel={acceso.etiqueta}
-          onPress={() => navegar(acceso.ruta)} style={[estilos.acceso, { width: diseno.anchoAcceso }]}>
+        {accesos.map(acceso => <TouchableOpacity key={acceso.etiqueta} accessibilityRole="button" accessibilityLabel={acceso.etiqueta}
+          onPress={acceso.abrir} style={[estilos.acceso, { width: diseno.anchoAcceso }]}>
           <View style={estilos.iconoAcceso}><IconoAlumno nombre={acceso.icono} color={colores.enlace} tamano={21} /></View>
           <Text style={estilos.accesoTexto}>{acceso.titulo}</Text><IconoAlumno nombre="chevron" tamano={16} color={colores.gris} />
         </TouchableOpacity>)}
@@ -186,7 +188,7 @@ const crearEstilos = (colores: ColoresAlumno) => StyleSheet.create({
   saludoFila: { flexDirection: 'row', alignItems: 'center', gap: 24, padding: 22, marginBottom: 32, flexWrap: 'wrap', backgroundColor: colores.superficie, borderRadius: 16, borderWidth: 1, borderColor: colores.linea, borderLeftWidth: 4, borderLeftColor: colores.dorado },
   avatar: { width: 92, height: 92, borderRadius: 46, backgroundColor: colores.suave, alignItems: 'center', justifyContent: 'center' },
   saludo: { fontSize: 36, lineHeight: 45, letterSpacing: -1, color: colores.tinta, fontWeight: '700' },
-  perfilEnlace: { flexDirection: 'row', gap: 5, alignItems: 'center', minHeight: 38, alignSelf: 'flex-start' },
+  perfilEnlace: { flexDirection: 'row', gap: 5, alignItems: 'center', minHeight: 44, alignSelf: 'flex-start' },
   enlace: { fontSize: 13, fontWeight: '600' },
   botonAula: { minHeight: 50, paddingHorizontal: 18, borderWidth: 1, borderRadius: 8, flexDirection: 'row', gap: 12, alignItems: 'center' },
   tituloSeccion: { marginBottom: 20, gap: 5 }, subtitulo: { fontSize: 23, fontWeight: '700', letterSpacing: -.4, color: colores.tinta },

@@ -682,7 +682,7 @@ function AppInterna({ marca, setMarca }: { marca: Marca; setMarca: (marca: Marca
                   escritorio={escritorio}
                   menuAbierto={menuAbierto}
                   alternarMenu={() => setMenuAbierto(v => !v)}
-                  abrirPerfil={() => { if (navegacion.isReady()) navegacion.navigate("Perfil"); }}
+                  abrirPerfil={() => { if (navegacion.isReady()) navegacion.navigate("Perfil", { screen: "MiPerfil" }); }}
                 />
                 <AnchoPortalContext.Provider value={escritorio ? width - (menuAbierto ? 264 : 88) : width}>
                   <Tab.Navigator
