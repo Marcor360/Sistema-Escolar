@@ -1192,3 +1192,11 @@ dialog :is(.boton, button):focus-visible { outline: 3px solid var(--dorado); out
   min-height: 44px;
 }
 .expediente-egreso article + article { margin-top: 1rem; border-top: 1px solid var(--linea); }
+
+/* Búsqueda de navegación: conserva los colores configurados del menú. */
+.busqueda-modulos { display: grid; gap: 6px; min-width: 0; margin: 0 0 12px; color: var(--texto-sobre-pizarra); }
+.busqueda-modulos label { color: inherit; font-size: .875rem; font-weight: 600; }
+.busqueda-modulos input { width: 100%; min-width: 0; min-height: 44px; padding: 8px; background: #fff; color: #20313d; border-radius: var(--radio-sm); border: 1px solid var(--linea); font: inherit; }
+.busqueda-modulos input:focus-visible { outline: 2px solid var(--texto-sobre-pizarra); outline-offset: 3px; }
+.busqueda-modulos p { margin: 0; font-size: .875rem; overflow-wrap: anywhere; }
+.busqueda-modulos .boton { min-height: 44px; white-space: normal; }
