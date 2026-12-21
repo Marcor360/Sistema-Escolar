@@ -191,3 +191,19 @@ it('ubica el control de navegación al final de la barra, del mismo lado que el 
   const cabecera = boton.closest('.barra-superior');
   expect(cabecera?.lastElementChild).toBe(boton);
 });
+
+it('busca módulos sin distinguir acentos y no revela opciones de otros roles', () => {
+  contexto.roles = ['MAESTRO'];
+  abrirMenu();
+  const entrada = screen.getByRole('searchbox', { name: 'Buscar módulo' });
+  const nav = screen.getByRole('navigation', { name: 'Navegación principal' });
+  fireEvent.change(entrada, { target: { value: 'CALIFICACION' } });
+  expect(within(nav).getByRole('link', { name: 'Calificaciones' })).toBeTruthy();
+  expect(within(nav).queryByRole('link', { name: 'Mis clases' })).toBeNull();
+  fireEvent.change(entrada, { target: { value: 'finanzas' } });
+  expect(within(nav).queryByRole('link', { name: 'Finanzas' })).toBeNull();
+  fireEvent.change(entrada, { target: { value: 'zz-no-existe' } });
+  expect(screen.getByRole('status').textContent).toContain('0 módulos');
+  fireEvent.click(screen.getByRole('button', { name: 'Limpiar búsqueda' }));
+  expect(within(nav).getByRole('link', { name: 'Mis clases' })).toBeTruthy();
+});

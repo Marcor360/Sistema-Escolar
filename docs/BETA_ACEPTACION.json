@@ -1,6 +1,6 @@
 {
-  "version": "1.43.11",
-  "alcance": "Candidata 1.43.11. Estabilización de CI, auditorías de dependencias y verificación XLSX, sin cambios de biometría.",
+  "version": "1.43.12",
+  "alcance": "Candidata 1.43.12. Búsqueda accesible de módulos administrativos respetando los permisos vigentes.",
   "puertas": [
     {
       "id": "ci_ultimo_sha",

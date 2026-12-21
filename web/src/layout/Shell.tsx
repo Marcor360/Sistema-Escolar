@@ -89,6 +89,16 @@ export function Shell() {
   const pasosRecorrido = construirRecorrido(gruposMenu, secciones, sesion?.roles ?? []);
   const [errorCierre, setErrorCierre] = useState('');
   const [menuAbierto, setMenuAbierto] = useState(false);
+  const [buscarModulo, setBuscarModulo] = useState('');
+  const normalizar = (valor: string) => valor.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+  const terminoModulo = normalizar(buscarModulo);
+  const gruposVisibles = gruposMenu.map(grupo => ({
+    ...grupo,
+    opciones: grupo.rutas.map(ruta => secciones.find(seccion => seccion.destino === ruta)!)
+      .filter(seccion => seccion.destino === '/expedientes-egreso'
+        ? seccion.roles.some(r => sesion?.roles.includes(r)) : tieneRol(...seccion.roles))
+      .filter(seccion => normalizar(seccion.etiqueta + ' ' + grupo.titulo).includes(terminoModulo)),
+  })).filter(grupo => grupo.opciones.length > 0);
   const [sinConexion, setSinConexion] = useState(() => navigator.onLine === false);
   const [logoFallo, setLogoFallo] = useState(false);
   const botonMenu = useRef<HTMLButtonElement>(null);
@@ -110,6 +120,7 @@ export function Shell() {
   }, []);
 
   const navegarDesdeMenu = () => {
+    setBuscarModulo('');
     if (!menuAbierto) return;
     enfocarContenido.current = true;
     setMenuAbierto(false);
@@ -130,6 +141,7 @@ export function Shell() {
 
   useEffect(() => {
     setMenuAbierto(false);
+    setBuscarModulo('');
   }, [location.pathname]);
   useEffect(() => {
     if (!menuAbierto) return;
@@ -159,7 +171,7 @@ export function Shell() {
       }
       if (evento.key !== 'Tab' || !window.matchMedia('(max-width: 800px)').matches) return;
       const elementos = Array.from(
-        lateral.current?.querySelectorAll<HTMLElement>('a[href], button:not([disabled])') ?? [],
+        lateral.current?.querySelectorAll<HTMLElement>('a[href], button:not([disabled]), input:not([disabled])') ?? [],
       );
       if (!elementos.length) return;
       const primero = elementos[0];
@@ -223,16 +235,19 @@ export function Shell() {
           {sesion?.roles.includes('ALUMNO') ? marca.nombrePortalAlumno || 'Sistema Escolar Portal Alumno' : marca.nombreAdministrativo || 'Sistema Escolar Administrativo'}
         </p>
         <div className="menu-panel">
+          <div className="busqueda-modulos">
+            <label htmlFor="busqueda-modulos">Buscar módulo</label>
+            <input id="busqueda-modulos" type="search" placeholder="Ej. Alumnos" value={buscarModulo}
+              onChange={evento => setBuscarModulo(evento.target.value)} aria-controls="navegacion-escolar" />
+            {terminoModulo && <p role="status">{gruposVisibles.reduce((total, grupo) => total + grupo.opciones.length, 0)} módulos encontrados</p>}
+            {buscarModulo && <button type="button" className="boton fantasma" onClick={() => setBuscarModulo('')}>Limpiar búsqueda</button>}
+          </div>
           <nav id="navegacion-escolar" aria-label="Navegación principal">
-            {gruposMenu.map((grupo) => {
-              const opciones = grupo.rutas
-                .map((ruta) => secciones.find((seccion) => seccion.destino === ruta)!)
-                .filter((seccion) => seccion.destino === '/expedientes-egreso' ? seccion.roles.some(r=>sesion?.roles.includes(r)) : tieneRol(...seccion.roles));
-              if (!opciones.length) return null;
+            {gruposVisibles.map((grupo) => {
               return (
                 <div className="menu-grupo" key={grupo.titulo} role="group" aria-label={grupo.titulo}>
                   <p className="menu-grupo-titulo">{grupo.titulo}</p>
-                  {opciones.map((s) => (
+                  {grupo.opciones.map((s) => (
                     <NavLink key={s.destino} to={s.destino} end={s.destino === '/'} onClick={navegarDesdeMenu}>
                       <IconoTabler nombre={iconosPorRuta[s.destino]} />
                       <span>{s.etiqueta}</span>
