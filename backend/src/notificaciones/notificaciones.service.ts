@@ -9,6 +9,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import * as nodemailer from 'nodemailer';
 import { Notificacion } from '../entities/notificacion.entity';
+import { ListarAvisosDto } from './notificaciones.dto';
 import { proveedorCorreoPredeterminado } from '../common/proveedor-correo';
 import { CorreoMicrosoftService } from './correo-microsoft.service';
 import { Usuario } from '../entities/usuario.entity';
@@ -68,7 +69,27 @@ export class NotificacionesService {
   }
 
   misNotificaciones(usuarioId: number) {
-    return this.repo.find({ where: { usuarioId }, order: { createdAt: 'DESC' }, take: 100 });
+    return this.repo.find({ where: { usuarioId }, order: { createdAt: 'DESC', id: 'DESC' }, take: 100 });
+  }
+
+  async listarMisAvisos(usuarioId: number, query: ListarAvisosDto) {
+    const { pagina, porPagina, estado, tipo } = query;
+    const where = {
+      usuarioId,
+      ...(estado === 'NO_LEIDAS' ? { leida: false } : estado === 'LEIDAS' ? { leida: true } : {}),
+      ...(tipo ? { tipo } : {}),
+    };
+    const [[datos, total], noLeidas] = await Promise.all([
+      this.repo.findAndCount({
+        where,
+        select: ['id', 'titulo', 'mensaje', 'tipo', 'leida', 'createdAt'],
+        order: { createdAt: 'DESC', id: 'DESC' },
+        skip: (pagina - 1) * porPagina,
+        take: porPagina,
+      }),
+      this.repo.countBy({ usuarioId, leida: false }),
+    ]);
+    return { datos, total, pagina, porPagina, noLeidas };
   }
 
   async marcarLeida(id: number, usuarioId: number) {

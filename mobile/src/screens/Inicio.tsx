@@ -1,3 +1,4 @@
+import { BandejaAvisos } from '../components/BandejaAvisos';
 import { AvisoActualizacion } from '../components/AvisoActualizacion';
 import { useTemaAlumno, useEstilosAlumno, type ColoresAlumno } from "../tema-alumno";
 import { PendientesBoletas } from '../components/PendientesBoletas';
@@ -43,6 +44,7 @@ export default function InicioScreen() {
   const navigation = useNavigation<NavigationProp<PortalAlumnoParamList>>();
   const [saldo, setSaldo] = useState<number | null>(null);
   const [avisos, setAvisos] = useState<AvisoInicio[] | null>(null);
+  const [historialAbierto, setHistorialAbierto] = useState(false);
   const [eventos, setEventos] = useState<EventoInicio[] | null>(null);
   const [cargando, setCargando] = useState(false);
   const [cargaInicialCompleta, setCargaInicialCompleta] = useState(false);
@@ -79,16 +81,13 @@ export default function InicioScreen() {
     }, [cargar]),
   );
 
+  const marcarAvisoLocal = (id: number) => setAvisos(previos => previos?.map(a => a.id === id ? { ...a, leida: true } : a) ?? null);
+
   const leerAviso = async (aviso: AvisoInicio) => {
     if (aviso.leida) return;
     try {
       await api.patch(`/notificaciones/${aviso.id}/leer`);
-      setAvisos(
-        (previos) =>
-          previos?.map((a) =>
-            a.id === aviso.id ? { ...a, leida: true } : a,
-          ) ?? null,
-      );
+      marcarAvisoLocal(aviso.id);
     } catch (fallo) {
       setError(mensajeDeError(fallo));
     }
@@ -165,15 +164,19 @@ export default function InicioScreen() {
       </View>
       <View style={estilos.tituloSeccion}><Text accessibilityRole="header" style={estilos.subtitulo}>Agenda y avisos</Text></View>
       <CalendarioCiclo />
-      {cargaInicialCompleta && avisos === null && <Text style={base.secundario}>Avisos no disponibles. Intenta actualizar.</Text>}
-      {cargaInicialCompleta && avisos?.length === 0 && <Tarjeta><View style={estilos.vacioFila}><IconoAlumno nombre="bell" color={colores.gris} /><Text style={base.secundario}>Sin avisos por ahora.</Text></View></Tarjeta>}
-      {cargaInicialCompleta && avisos?.slice(0, 5).map(aviso => <TouchableOpacity key={aviso.id} onPress={() => leerAviso(aviso)} accessibilityRole="button"
+      {!historialAbierto && cargaInicialCompleta && avisos === null && <Text style={base.secundario}>Avisos no disponibles. Intenta actualizar.</Text>}
+      {!historialAbierto && cargaInicialCompleta && avisos?.length === 0 && <Tarjeta><View style={estilos.vacioFila}><IconoAlumno nombre="bell" color={colores.gris} /><Text style={base.secundario}>Sin avisos por ahora.</Text></View></Tarjeta>}
+      {!historialAbierto && cargaInicialCompleta && avisos?.slice(0, 5).map(aviso => <TouchableOpacity key={aviso.id} onPress={() => leerAviso(aviso)} accessibilityRole="button"
         accessibilityLabel={`Aviso: ${aviso.titulo}. ${aviso.leida ? 'Ya leído' : 'Marcar como leído'}`} accessibilityState={{ disabled: aviso.leida }} disabled={aviso.leida}>
         <View style={[base.tarjeta, !aviso.leida && { borderLeftWidth: 3, borderLeftColor: marca.colorAcento }]}>
           <Text style={base.tituloTarjeta}>{aviso.titulo}</Text><Text style={base.secundario}>{aviso.mensaje}</Text>
           <Text style={estilos.fecha}>{new Date(aviso.createdAt).toLocaleDateString('es-MX', { day: '2-digit', month: 'short' })}</Text>
         </View>
       </TouchableOpacity>)}
+      <TouchableOpacity accessibilityRole="button" accessibilityState={{ expanded: historialAbierto }} style={base.botonAccesible} onPress={() => setHistorialAbierto(abierto => !abierto)}>
+        <Text style={[estilos.enlace, { color: colores.enlace }]}>{historialAbierto ? 'Cerrar historial de avisos' : 'Ver todos los avisos'}</Text>
+      </TouchableOpacity>
+      {historialAbierto && <BandejaAvisos key={sesion?.sub} alLeer={marcarAvisoLocal} />}
       {cargaInicialCompleta && <Text style={[base.tituloTarjeta, { marginVertical: 16 }]}>Próximos eventos</Text>}
       {cargaInicialCompleta && eventos === null && <Text style={base.secundario}>Calendario no disponible. Intenta actualizar.</Text>}
       {cargaInicialCompleta && eventos?.length === 0 && <Text style={base.secundario}>Sin eventos en los próximos 30 días.</Text>}

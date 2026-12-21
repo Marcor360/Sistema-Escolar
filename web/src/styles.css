@@ -308,7 +308,15 @@ input:focus, select:focus, textarea:focus, button:focus-visible, a:focus-visible
   padding: 10px 14px;
   cursor: pointer;
 }
-.campana-item:hover { background: #fbfaf6; }
+.campana-item { cursor: default; overflow-wrap: anywhere; }
+.campana-item .boton { align-self: flex-start; min-height: 44px; margin-top: 6px; }
+.campana-filtros { display: grid; gap: 8px; padding: 12px 14px; border-bottom: 1px solid var(--linea); }
+.campana-filtros p { margin: 0; font-size: 13px; }
+.campana-filtros label { display: grid; gap: 4px; font-size: 13px; }
+.campana-filtros select { width: 100%; min-height: 44px; }
+.campana-paginacion { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; padding: 12px 14px; font-size: 12px; }
+.campana-paginacion .boton { min-height: 44px; }
+
 .campana-item.sin-leer { box-shadow: inset 3px 0 0 var(--dorado); background: #fdfbf5; }
 .campana-item-titulo { font-weight: 600; font-size: 13px; }
 .campana-item-mensaje { font-size: 12.5px; color: #444f4b; }

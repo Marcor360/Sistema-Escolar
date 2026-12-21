@@ -1,3 +1,4 @@
+import { BandejaAvisos } from '../components/BandejaAvisos';
 import { AvancePlan } from '../components/AvancePlan';
 import { PendientesBoletas } from '../components/PendientesBoletas';
 vi.mock("react-native-safe-area-context", () => ({
@@ -46,7 +47,7 @@ vi.mock("../sesion", () => ({
   }),
 }));
 vi.mock("../api/client", () => ({
-  api: { get: vi.fn(), post: vi.fn() },
+  api: { get: vi.fn(), post: vi.fn(), patch: vi.fn() },
   archivosBase: "https://e.test",
   mensajeDeError: () => "No se pudo completar",
 }));
@@ -1421,4 +1422,29 @@ it('Mi carrera distingue periodos sin confirmar y limpia los filtros al cambiar 
   await act(async()=>vista.root.findByProps({accessibilityLabel:'Carrera B · Campus QA · 2020'}).props.onPress());
   expect(texto()).toContain('Materia de otra carrera');
   expect(texto()).toContain('Materia futura');
+});
+
+it('bandeja alumno pagina, filtra y actualiza avisos leídos', async () => {
+  let leida = false;
+  const alLeer = vi.fn();
+  vi.mocked(api.get).mockImplementation(async () => ({
+    data: { datos: [{ id: 3, titulo: 'Aviso de prueba', mensaje: 'Contenido', tipo: 'ACADEMICA', leida, createdAt: '2026-12-01T12:00:00Z' }], total: 25, pagina: 1, porPagina: 10, noLeidas: leida ? 119 : 120 },
+  }));
+  vi.mocked(api.patch).mockImplementation(async () => { leida = true; return { data: { ok: true } }; });
+  await montar(<BandejaAvisos alLeer={alLeer} />);
+  expect(texto()).toContain('120 sin leer');
+  const presionar = async (etiqueta: string) => {
+    const boton = vista.root.findByProps({ accessibilityLabel: etiqueta });
+    expect(boton).toBeTruthy();
+    await act(async () => boton?.props.onPress());
+  };
+  await presionar('Siguiente');
+  expect(api.get).toHaveBeenLastCalledWith('/notificaciones/mias/listado', { params: { pagina: 2, porPagina: 10, estado: 'TODAS' } });
+  await presionar('Sin leer');
+  await presionar('Académico');
+  expect(api.get).toHaveBeenLastCalledWith('/notificaciones/mias/listado', { params: { pagina: 1, porPagina: 10, estado: 'NO_LEIDAS', tipo: 'ACADEMICA' } });
+  await presionar('Marcar como leído: Aviso de prueba');
+  expect(api.patch).toHaveBeenCalledWith('/notificaciones/3/leer');
+  expect(alLeer).toHaveBeenCalledWith(3);
+  expect(texto()).toContain('119 sin leer');
 });
