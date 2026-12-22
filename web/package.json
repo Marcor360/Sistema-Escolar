@@ -34,7 +34,7 @@
     "eslint": "^8.57.1",
     "eslint-plugin-react-hooks": "^4.6.2",
     "glob-legacy7": "file:vendor/glob-7.2.3-escolar.0.tgz",
-    "jsdom": "^26.1.0",
+    "jsdom": "^31.3.0",
     "minimatch-legacy3": "file:vendor/minimatch-3.1.5-escolar.0.tgz",
     "prettier": "^3.3.3",
     "typescript": "^5.7.2",
