@@ -60,9 +60,9 @@ export class ReferenciaIuaService {
         .leftJoin('sep_iua_v2_campus', 'cp', 'cp.lote=r.lote AND cp.id_institucion=r.id_institucion AND cp.clave_campus=r.clave_campus')
         .leftJoin('sep_iua_campus_vinculos', 'vc', 'vc.lote=cp.lote AND vc.id_institucion=cp.id_institucion AND vc.fila_campus=cp.fila_origen')
         .leftJoin('sep_iua_nivel_vinculos', 'vn', 'vn.lote=vc.lote AND vn.id_institucion=vc.id_institucion AND vn.fila_campus=vc.fila_campus AND vn.id_nivel=c.id_nivel')
-        .select(['r.id_carrera AS idCarrera', 'r.id_asignatura AS idAsignatura', 'r.clave_campus AS campus', 'r.clave_plan AS plan', 'r.no_rvoe AS rvoe', 'vc.plantel_id AS plantelId', 'vn.nivel_id AS nivelId']).getRawMany<RelacionReferencia>();
+        .select(['r.id_carrera AS idCarrera', 'r.id_asignatura AS idAsignatura', 'r.clave_campus AS campus', 'r.no_rvoe AS rvoe', 'vc.plantel_id AS plantelId', 'vn.nivel_id AS nivelId']).addSelect('r.clave_plan', 'plan').getRawMany<RelacionReferencia>();
       const propuestas = await base('sep_iua_v2_oferta_propuesta', ['id_carrera_origen', 'fila_campus_destino'])
-        .select(['r.id_carrera_origen AS idCarrera', 'r.fila_campus_destino AS filaCampus', 'r.rvoe_referencia AS rvoe', 'r.clave_plan_referencia AS plan', 'r.estado AS estado']).getRawMany<PropuestaReferencia>();
+        .select(['r.id_carrera_origen AS idCarrera', 'r.fila_campus_destino AS filaCampus', 'r.rvoe_referencia AS rvoe', 'r.estado AS estado']).addSelect('r.clave_plan_referencia', 'plan').getRawMany<PropuestaReferencia>();
       const publicaciones = await base('sep_iua_publicaciones', ['id_carrera'])
         .leftJoin('sep_iua_v2_campus', 'cp', 'cp.lote=r.lote AND cp.id_institucion=r.id_institucion AND cp.fila_origen=r.fila_campus')
         .select(['r.id_carrera AS idCarrera', 'r.carrera_id AS carreraId', 'r.no_rvoe AS rvoe', 'cp.clave_campus AS campus']).getRawMany<PublicacionReferencia>();
