@@ -90,6 +90,10 @@ export function registrarCargaAcademica(ctx: ContextoIntegracion) {
     const pub=await publicar();expect({status:pub.response.status,respuesta:pub.data}).toMatchObject({status:201,respuesta:{materias:1}});
     expect((await publicar()).data.yaPublicado).toBe(true);
     const ofertas=await ctx.api('/academico/referencia-iua/ofertas?lote='+lote,{token:root});expect(ofertas.response.status).toBe(200);expect(ofertas.data.datos).toEqual(expect.arrayContaining([expect.objectContaining({id_carrera:999001,carrera_id:pub.data.carreraId})]));
+    const rutaDiagnostico='/academico/referencia-iua/diagnostico?lote='+lote;
+    expect((await ctx.api(rutaDiagnostico,{token:admin})).response.status).toBe(403);
+    const diagnostico=await ctx.api(rutaDiagnostico,{token:root});
+    expect({status:diagnostico.response.status,respuesta:diagnostico.data}).toMatchObject({status:200,respuesta:{lote,conteos:{carreras:1,asignaturas:1,programas:1,publicaciones:1,propuestas:0},porPrograma:[{idCarrera:999001,publicacion:{carreraId:pub.data.carreraId},sinDistribuir:[1],sinMalla:[],contextos:[{plantelId:ctx.plantelId,nivelId:nivel.data.id}]}]}});
     expect(await ctx.dataSource.getRepository(Materia).countBy({clave:'IUA-999001-1'})).toBe(1);
     expect((await ctx.api('/academico/curricular/alumnos/'+ctx.alumnoId+'/planes?buscar=QA',{token:root})).response.status).toBe(200);
   });

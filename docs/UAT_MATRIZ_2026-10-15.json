@@ -1,6 +1,6 @@
 {
-  "version": "1.43.16",
-  "alcance": "Candidata 1.43.16. Bandeja de avisos propia paginada, filtros y contador completo para web administrativa, Portal Alumno y app.",
+  "version": "1.43.17",
+  "alcance": "Candidata 1.43.17. Diagnóstico de conciliación curricular por lote IUA, conteos, malla publicada y candidatos de materias compartidas sin cambios de datos.",
   "escenarios": [
     {
       "id": "UAT-01",

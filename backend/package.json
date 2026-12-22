@@ -1,6 +1,6 @@
 {
   "name": "escolar-backend",
-  "version": "1.43.16",
+  "version": "1.43.17",
   "description": "API del Sistema Escolar Multiplataforma (MVP) — NestJS + TypeORM (MySQL / SQL Server)",
   "private": true,
   "scripts": {
@@ -38,7 +38,7 @@
     "helmet": "^8.2.0",
     "mssql": "^12.8.5",
     "multer": "^2.5.0",
-    "mysql2": "^3.11.5",
+    "mysql2": "3.25.0",
     "nodemailer": "^10.1.4",
     "passport": "^0.7.0",
     "passport-jwt": "^4.0.1",

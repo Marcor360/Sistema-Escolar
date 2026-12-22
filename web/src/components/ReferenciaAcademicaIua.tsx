@@ -1,3 +1,4 @@
+import { DiagnosticoReferenciaIua } from './DiagnosticoReferenciaIua';
 import { PublicacionInstitucionalIua } from './PublicacionInstitucionalIua';
 import { CargaInstitucionalIua } from './CargaInstitucionalIua';
 import { FormEvent, useEffect, useState } from 'react';
@@ -65,6 +66,7 @@ export function ReferenciaAcademicaIua({ volver }: { volver: () => void }) {
     <Paginador total={lotes.total} pagina={paginaLote} porPagina={10} deshabilitado={cargandoLote} onCambio={n => { setPaginaLote(n); setLote(''); setPagina(1); }} etiqueta="Paginación de lotes" />
     {(errorLote || error) && <button type="button" onClick={() => setIntento(n => n + 1)}>Reintentar</button>}
     {lote && <>
+      <DiagnosticoReferenciaIua key={'diagnostico-' + lote} lote={lote} />
       <PublicacionInstitucionalIua key={lote} lote={lote} />
       <label htmlFor="iua-catalogo">Catálogo de referencia</label>
       <select id="iua-catalogo" value={tipo} onChange={e => { setTipo(e.target.value as Catalogo); setPagina(1); setBuscar(''); setFiltro(''); }}>
