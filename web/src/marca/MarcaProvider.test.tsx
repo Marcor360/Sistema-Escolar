@@ -68,3 +68,27 @@ it('ante fallo de red conserva la identidad cacheada y no borra logo ni colores'
   await screen.findByText(/Instituto desde servidor/);
   expect(localStorage.getItem(MARCA_CACHE_WEB)).toContain(identidad.logoUrl);
 });
+
+it('restaura el favicon ICO de IUA cuando se retira el PNG personalizado', async () => {
+  const icono = document.createElement('link');
+  icono.rel = 'icon';
+  icono.href = '/favicon.ico';
+  document.head.appendChild(icono);
+  try {
+    const personalizado = '/uploads/marca-favicon-administrativo-123abc.png';
+    vi.spyOn(api, 'get').mockResolvedValue({ data: { ...identidad, faviconAdministrativoUrl: personalizado } });
+    render(<MarcaProvider><LeerMarca /></MarcaProvider>);
+    await waitFor(() => expect(icono.href).toContain(personalizado));
+    act(() => {
+      window.dispatchEvent(new StorageEvent('storage', {
+        key: MARCA_CACHE_WEB,
+        newValue: JSON.stringify({ ...identidad, faviconAdministrativoUrl: null }),
+      }));
+    });
+    expect(icono.getAttribute('href')).toBe('/favicon.ico');
+    expect(icono.type).not.toBe('image/png');
+    expect(document.querySelectorAll('link[rel="icon"]')).toHaveLength(1);
+  } finally {
+    icono.remove();
+  }
+});

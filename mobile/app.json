@@ -2,7 +2,7 @@
   "expo": {
     "name": "Sistema Escolar Portal Alumno",
     "slug": "sistema-escolar",
-    "version": "1.43.16",
+    "version": "1.43.18",
     "orientation": "portrait",
     "userInterfaceStyle": "automatic",
     "ios": {
@@ -16,7 +16,12 @@
         "android.permission.READ_EXTERNAL_STORAGE",
         "android.permission.WRITE_EXTERNAL_STORAGE",
         "android.permission.SYSTEM_ALERT_WINDOW"
-      ]
+      ],
+      "adaptiveIcon": {
+        "backgroundColor": "#9D351D",
+        "foregroundImage": "./assets/iua/adaptativo.png",
+        "monochromeImage": "./assets/iua/adaptativo.png"
+      }
     },
     "plugins": [
       "expo-asset",
@@ -30,21 +35,27 @@
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#14343B",
-          "android": {
-            "drawable": {
-              "icon": "./assets/splashscreen_logo.xml"
-            }
-          }
+          "backgroundColor": "#9D351D",
+          "image": "./assets/iua/inicio.png",
+          "imageWidth": 164,
+          "resizeMode": "contain"
         }
       ],
-      "expo-notifications"
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/iua/notificacion.png",
+          "color": "#9D351D"
+        }
+      ]
     ],
     "web": {
       "bundler": "metro",
       "name": "Sistema Escolar Portal Alumno",
       "shortName": "Alumno",
-      "lang": "es"
-    }
+      "lang": "es",
+      "favicon": "./assets/iua/favicon.png"
+    },
+    "icon": "./assets/iua/icono.png"
   }
 }
