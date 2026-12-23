@@ -1,6 +1,6 @@
 {
-  "version": "1.43.16",
-  "alcance": "Candidata 1.43.16. Bandeja de avisos propia paginada, filtros y contador completo para web administrativa, Portal Alumno y app.",
+  "version": "1.43.18",
+  "alcance": "Candidata 1.43.18. Identidad IUA en favicons, iconos de la app, pantalla de inicio, notificaciones Android y logo de respaldo del alumno.",
   "puertas": [
     {
       "id": "ci_ultimo_sha",
