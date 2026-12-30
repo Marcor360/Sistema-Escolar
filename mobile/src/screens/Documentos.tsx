@@ -27,6 +27,13 @@ interface Boleta {
   grupo: string;
   plantel: string;
 }
+interface Emitido {
+  id: number;
+  folio: string;
+  tipo: "CONSTANCIA" | "KARDEX";
+  emitidoEn: string;
+  canceladoEn: string | null;
+}
 interface Materia {
   id: number;
   materia: { clave: string; nombre: string };
@@ -49,6 +56,7 @@ export default function DocumentosScreen() {
   const { sesion } = useSesion();
   const [boletas, setBoletas] = useState<Boleta[]>([]);
   const [materias, setMaterias] = useState<Materia[]>([]);
+  const [emitidos, setEmitidos] = useState<Emitido[] | null>(null);
   const [boletasConsultadas, setBoletasConsultadas] = useState(false);
   const [materiasConsultadas, setMateriasConsultadas] = useState(false);
   const [materiales, setMateriales] = useState<Record<number, Material[]>>({});
@@ -72,6 +80,7 @@ export default function DocumentosScreen() {
     solicitudArchivo.current++;
     aperturaEnCurso.current = false;
     setBoletas([]);
+    setEmitidos(null);
     setMaterias([]);
     setBoletasConsultadas(false);
     setMateriasConsultadas(false);
@@ -111,13 +120,14 @@ export default function DocumentosScreen() {
     setError("");
     void lectura.current.cargar(
       async () => {
-        const [b, m] = await Promise.allSettled([
+        const [b, m, d] = await Promise.allSettled([
           leerConCache("/reportes/mis-boletas", () => api.get<Boleta[]>("/reportes/mis-boletas")),
           leerConCache("/alumnos/me/materias", () => api.get<Materia[]>("/alumnos/me/materias")),
+          api.get<Emitido[]>("/documentos/mios"),
         ]);
-        return { b, m };
+        return { b, m, d };
       },
-      ({ b, m }) => {
+      ({ b, m, d }) => {
         const errores: string[] = [];
         const copias: number[] = [];
         if (b.status === "fulfilled") {
@@ -137,6 +147,12 @@ export default function DocumentosScreen() {
           setMaterias([]);
           setMateriasConsultadas(false);
           errores.push("materias: " + mensajeDeError(m.reason));
+        }
+        // Los documentos emitidos siempre se consultan en línea: pudieron cancelarse.
+        if (d.status === "fulfilled") setEmitidos(d.value.data);
+        else {
+          setEmitidos(null);
+          errores.push("constancias y kárdex: " + mensajeDeError(d.reason));
         }
         setSinConexion(copias.length > 0);
         setExpiraCache(copias.length ? Math.min(...copias) + VIDA_CACHE : 0);
@@ -192,7 +208,7 @@ export default function DocumentosScreen() {
     }
   };
 
-  const abrirArchivo = async (tipo: "boleta" | "material", id: number, cicloId?: number) => {
+  const abrirArchivo = async (tipo: "boleta" | "material" | "documento", id: number, cicloId?: number) => {
     if (aperturaEnCurso.current || sinConexion || !sesion?.sub) return;
     aperturaEnCurso.current = true;
     const actual = ++solicitudArchivo.current;
@@ -203,10 +219,10 @@ export default function DocumentosScreen() {
         ? (await api.get<{ url: string }>("/reportes/mi-boleta/enlace", {
             params: { cicloId, inscripcionId: id, formato: "informativa-pdf" },
           })).data.url
-        : (await api.get<{ url: string }>(`/archivos/materiales/${id}/enlace`)).data.url;
+        : (await api.get<{ url: string }>(tipo === "documento" ? `/documentos/${id}/enlace` : `/archivos/materiales/${id}/enlace`)).data.url;
       if (actual !== solicitudArchivo.current) return;
       await Linking.openURL(resolverEnlacePrivado(archivosBase, url, tipo,
-        tipo === "material" ? id : undefined));
+        tipo === "boleta" ? undefined : id));
     } catch (fallo) {
       if (actual === solicitudArchivo.current) setError(mensajeDeError(fallo));
     } finally {
@@ -228,6 +244,20 @@ export default function DocumentosScreen() {
       {error !== "" && <ErrorCarga mensaje={error} reintentar={cargar} />}
       {cargando && !inicialCompleta && <ActivityIndicator accessibilityLabel="Cargando documentos" />}
       {abriendo && <Text accessibilityRole="text">Solicitando enlace privado…</Text>}
+      <Text accessibilityRole="header" style={estilos.tituloSeccion}>Constancias y kárdex</Text>
+      {emitidos?.length === 0 && <Vacio mensaje="Aún no tienes documentos emitidos. Solicítalos en Trámites." />}
+      {emitidos?.map((d) => {
+        const nombre = `${d.tipo === "KARDEX" ? "Kárdex" : "Constancia de estudios"} ${d.folio}`;
+        const bloqueado = abriendo || sinConexion || d.canceladoEn !== null;
+        return (
+          <TouchableOpacity key={d.id} style={estilos.carpeta} accessibilityRole="button" accessibilityLabel={`Abrir ${nombre}`}
+            accessibilityState={{ disabled: bloqueado }} disabled={bloqueado}
+            onPress={() => { void abrirArchivo("documento", d.id); }}>
+            <Text style={base.tituloTarjeta}>📄 {nombre}</Text>
+            <Text style={base.secundario}>{d.canceladoEn ? "Cancelado por Control Escolar" : `Emitido el ${new Date(d.emitidoEn).toLocaleDateString("es-MX")} · PDF con código QR`}</Text>
+          </TouchableOpacity>
+        );
+      })}
       <Text accessibilityRole="header" style={estilos.tituloSeccion}>Boletas por ciclo escolar</Text>
       {inicialCompleta && boletasConsultadas && boletas.length === 0 && <Vacio mensaje="No hay boletas de inscripciones disponibles." />}
       {boletas.map((b) => (

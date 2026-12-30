@@ -11,6 +11,8 @@ const BoletasSeguimiento = lazy(() => import('./pages/BoletasSeguimiento'));
 const ExpedientesEgresoPage = lazy(() => import('./pages/ExpedientesEgreso'));
 const AsistenciasPage = lazy(() => import('./pages/Asistencias'));
 const SeguimientoPage = lazy(() => import('./pages/Seguimiento'));
+const DocumentosPage = lazy(() => import('./pages/Documentos'));
+const VerificarDocumentoPage = lazy(() => import('./pages/VerificarDocumento'));
 const HorariosPage = lazy(() => import('./pages/Horarios'));
 const TemariosPage = lazy(() => import('./pages/Temarios'));
 const CicloFichaPage = lazy(() => import('./pages/CicloFicha'));
@@ -60,6 +62,7 @@ export default function App() {
     <Routes>
       <Route path="/login" element={<LoginPage />} />
       <Route path="/pago-completado" element={<PagoCompletadoPage />} />
+      <Route path="/verificar/:codigo" element={<VerificarDocumentoPage />} />
       {sesion ? (
         <Route element={<Shell />}>
           <Route path="/" element={<DashboardPage />} />
@@ -87,6 +90,7 @@ export default function App() {
           </Route>
           <Route element={<RutaProtegida roles={['ADMINISTRATIVO']} />}>
             <Route path="/biblioteca" element={<ModuloTrabajo titulo="Biblioteca" acciones={[{titulo:'Consultar biblioteca',detalle:'Consultar carpetas y archivos privados',vista:'consulta'},{titulo:'Crear carpeta',detalle:'Organizar documentos por plantel',vista:'carpeta-nueva'},{titulo:'Subir archivo',detalle:'Validar y guardar un archivo privado',vista:'archivo-nuevo'}]}><BibliotecaPage /></ModuloTrabajo>} />
+            <Route path="/documentos" element={<DocumentosPage />} />
             <Route path="/docentes" element={<DocentesPage />} />
             <Route path="/materias" element={<ModuloTrabajo titulo="Materias y ciclos" acciones={[{titulo:'Registrar materia',detalle:'Clasificación y créditos',vista:'nuevo'},{titulo:'Consultar materias',detalle:'Buscar, editar y vincular planes y periodos',vista:'consulta'},{titulo:'Consultar ciclos',detalle:'Revisar preparación, activación y cierre',vista:'ciclos'},{titulo:'Preparar ciclo',detalle:'Registrar fechas sin activar el ciclo',vista:'ciclo-nuevo'}]} vistas={['editar', 'ciclo-editar', 'contextos']}><MateriasPage /></ModuloTrabajo>} />
             <Route path="/apertura-cartera" element={<AperturaCarteraPage />} />

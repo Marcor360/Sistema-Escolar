@@ -43,6 +43,11 @@ export function validarEntorno(entrada: Record<string, unknown>): Record<string,
     if (proveedorProduccion && url!.protocol !== 'https:') error(n);
     if (n === 'OPENPAY_BASE_URL' && !['https://api.openpay.mx/v1','https://sandbox-api.openpay.mx/v1'].includes(valor.replace(/\/$/,''))) error(n);
   }
+  const verificacion = texto('VERIFICACION_DOCUMENTOS_URL');
+  if (verificacion) {
+    let url: URL; try { url = new URL(verificacion); } catch { error('VERIFICACION_DOCUMENTOS_URL'); }
+    if (!['http:','https:'].includes(url!.protocol) || url!.username || url!.password || url!.search || url!.hash || (prod && url!.protocol !== 'https:')) error('VERIFICACION_DOCUMENTOS_URL');
+  }
   if (booleano('PUSH_ENABLED') && env.EXPO_ACCESS_TOKEN !== undefined && !texto('EXPO_ACCESS_TOKEN')) error('EXPO_ACCESS_TOKEN');
   return env;
 }

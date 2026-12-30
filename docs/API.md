@@ -356,3 +356,17 @@ Usuarios admite `GET /api/usuarios/listado?tipo=ALUMNO&activacionPendiente=true&
 [Reglas y límites](HORARIOS.md).
 
 - GET `/academico/referencia-iua/diagnostico?lote=SHA256` (SUPERADMIN): informe de conciliación de solo lectura del lote IUA, conteos, referencias, contexto, malla/distribución, candidatos y propuestas. No publica ni modifica datos.
+
+## Constancias y kárdex con QR · 1.48.0
+
+| Ruta | Contrato |
+|---|---|
+| GET /api/documentos?alumnoId=ID | ADMINISTRATIVO por plantel y SUPERADMIN; folio, tipo, emisión y cancelación |
+| POST /api/documentos | alumnoId y tipo CONSTANCIA o KARDEX; 409 si no cumple los requisitos |
+| GET /api/documentos/:id/pdf | PDF para personal con alcance |
+| POST /api/documentos/:id/cancelar | motivo de 5 a 300 caracteres; 409 si ya estaba cancelado |
+| GET /api/documentos/mios | ALUMNO, solo los propios |
+| GET /api/documentos/:id/enlace y /:id/descarga?t= | Enlace firmado de 5 minutos para el ALUMNO titular; no abre cancelados |
+| GET /api/documentos/verificar/:codigo | Pública, 30 por minuto; 404 si no existe |
+
+[Reglas y publicación](DOCUMENTOS_QR.md).

@@ -98,3 +98,4 @@ export * from './segundo-factor.entity';
 export * from './codigo-recuperacion.entity';
 export * from './salon.entity';
 export * from './horario-clase.entity';
+export * from './documento-emitido.entity';
