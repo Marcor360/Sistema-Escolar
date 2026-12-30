@@ -1,6 +1,6 @@
 {
-  "version": "1.43.20",
-  "alcance": "Candidata 1.43.20. Descarga segura de materiales y antivirus opcional en todas las cargas.",
+  "version": "1.43.21",
+  "alcance": "Candidata 1.43.21. Datos personales mínimos en tareas, entregas y clases",
   "escenarios": [
     {
       "id": "UAT-01",
