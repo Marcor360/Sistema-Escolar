@@ -32,6 +32,16 @@ it('autentica y limita el detalle de planteles a las asignaciones del usuario', 
     const fueraDeAlcance = await ctx.api(`/planteles/${ctx.otroPlantelId}`, { token });
     expect(fueraDeAlcance.response.status).toBe(403);
   });
+
+it('limita los intentos por cuenta sin bloquear a otra cuenta de la misma red', async () => {
+    const intentar = async (email: string) => (await ctx.api('/auth/login', {
+      method: 'POST', headers: { 'x-portal': 'WEB' }, body: { email, password: 'Incorrecta_1' },
+    })).response.status;
+    const atacada = `limite_${ctx.sufijo}@example.invalid`;
+    for (let i = 0; i < 5; i++) expect(await intentar(atacada)).toBe(401);
+    expect(await intentar(atacada.toUpperCase())).toBe(429);
+    expect(await intentar(`otra_${atacada}`)).toBe(401);
+  });
   },
   3: (ctx) => {
 it('no serializa hashes en login, perfil, alumnos, docentes ni usuarios', async () => {

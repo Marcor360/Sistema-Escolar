@@ -8,7 +8,7 @@ import { UnauthorizedException } from '@nestjs/common';
 import { JwtStrategy } from './jwt.strategy';
 
 describe('JwtStrategy.validate', () => {
-  const config = stub<ConfigService>({ get: jest.fn().mockReturnValue('test-secret') });
+  const config = stub<ConfigService>({ getOrThrow: jest.fn().mockReturnValue('test-secret') });
   const payload = {
     sub: 4,
     email: 'old@example.invalid',

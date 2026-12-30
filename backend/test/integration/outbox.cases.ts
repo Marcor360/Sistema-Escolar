@@ -8,7 +8,7 @@ import { ActivacionService } from '../../src/auth/activacion.service';
 import { AuthService } from '../../src/auth/auth.service';
 import { AuthCorreoEventosService } from '../../src/auth/auth-correo-eventos.service';
 import { NotificacionesService } from '../../src/notificaciones/notificaciones.service';
-import { ActivacionToken, AuthCorreoEvento, AuthCorreoOutbox, DispositivoAcceso, PasswordResetToken, Sesion, Usuario } from '../../src/entities';
+import { ActivacionToken, AuthCorreoEvento, AuthCorreoOutbox, DispositivoAcceso, PasswordResetToken, Sesion, Usuario, UsuarioPlantel } from '../../src/entities';
 import { ContextoIntegracion } from './contexto';
 
 export function registrarOutbox(ctx: ContextoIntegracion) {
@@ -88,6 +88,26 @@ export function registrarOutbox(ctx: ContextoIntegracion) {
       expect(await reiniciar().procesar()).toBeGreaterThanOrEqual(1);
       expect(correo).toHaveBeenCalledTimes(1);
       expect((await repo().findOneByOrFail({ id: trabajo.id })).estado).toBe('ACEPTADO');
+    } finally { correo.mockRestore(); }
+  });
+
+  it('outbox: avisa al plantel una sola vez al día por cuenta aunque se repita la recuperación', async () => {
+    const usuario = await nuevo('ayuda_plantel', false);
+    await ctx.dataSource.getRepository(UsuarioPlantel).save({ usuarioId: usuario.id, plantelId: ctx.plantelId, activo: true });
+    const correo = jest.spyOn(ctx.app.get(NotificacionesService), 'enviarEmail').mockResolvedValue({ simulado: false });
+    const recuperar = async () => {
+      correo.mockClear();
+      await ctx.app.get(AuthService).forgotPassword(usuario.email!);
+      await drenar();
+      const asuntos = correo.mock.calls.map(([, asunto]) => asunto);
+      return { codigos: asuntos.filter((a) => a.startsWith('Recuperación')).length, avisos: asuntos.filter((a) => a.startsWith('Apoyo de acceso')).length };
+    };
+    try {
+      const primera = await recuperar();
+      expect(primera.codigos).toBe(1);
+      expect(primera.avisos).toBeGreaterThan(0);
+      await repo().update({ usuarioId: usuario.id }, { proximoIntento: new Date(Date.now() - 65_000) });
+      expect(await recuperar()).toEqual({ codigos: 1, avisos: 0 });
     } finally { correo.mockRestore(); }
   });
 
