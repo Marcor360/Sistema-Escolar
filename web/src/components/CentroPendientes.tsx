@@ -1,15 +1,14 @@
+import { usePuedeVer } from '../auth/SoloConsulta';
 import { useEffect, useId, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api, mensajeDeError } from '../api/client';
-import { useAuth } from '../auth/AuthContext';
 interface Pendiente {
   titulo: string;
   cantidad: number;
   ruta: string;
 }
 export function CentroPendientes({ plantelIdExterno }: { plantelIdExterno?: string } = {}) {
-  const { sesion } = useAuth();
-  const puedeFiltrar = !!sesion?.roles.some((r) => ['SUPERADMIN', 'ADMINISTRATIVO', 'FINANZAS'].includes(r));
+  const puedeFiltrar = usePuedeVer()('ADMINISTRATIVO', 'FINANZAS');
   const [planteles, setPlanteles] = useState<{ id: number; nombre: string }[]>([]);
   const [plantelIdInterno, setPlantelIdInterno] = useState(''),
     [datos, setDatos] = useState<Pendiente[]>([]),

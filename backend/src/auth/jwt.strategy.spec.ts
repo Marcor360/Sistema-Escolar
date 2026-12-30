@@ -5,6 +5,7 @@ import type { Alumno } from '../entities/alumno.entity';
 import type { Docente } from '../entities/docente.entity';
 import { stub } from '../test-utils/stub';
 import { UnauthorizedException } from '@nestjs/common';
+import { SegundoFactorService } from './segundo-factor.service';
 import { JwtStrategy } from './jwt.strategy';
 
 describe('JwtStrategy.validate', () => {
@@ -34,6 +35,7 @@ describe('JwtStrategy.validate', () => {
       stub<Repository<Usuario>>(usuarios),
       stub<Repository<Alumno>>({}),
       stub<Repository<Docente>>({}),
+      stub<SegundoFactorService>({ pendiente: jest.fn().mockResolvedValue(false) }),
     );
     await expect(strategy.validate(payload)).rejects.toBeInstanceOf(UnauthorizedException);
     expect(usuarios.findOne).toHaveBeenCalledWith({ where: { id: 4, activo: true } });
@@ -60,6 +62,7 @@ describe('JwtStrategy.validate', () => {
       stub<Repository<Usuario>>(usuarios),
       stub<Repository<Alumno>>({ findOne: jest.fn().mockResolvedValue({ id: 3 }) }),
       stub<Repository<Docente>>({ findOne: jest.fn().mockResolvedValue({ id: 2 }) }),
+      stub<SegundoFactorService>({ pendiente: jest.fn().mockResolvedValue(false) }),
     );
     await expect(strategy.validate(payload)).resolves.toEqual({
       sub: 4,
@@ -67,6 +70,7 @@ describe('JwtStrategy.validate', () => {
       nombre: 'Nombre actualizado',
       roles: ['MAESTRO'],
       ver: 0,
+      segundoFactorPendiente: false,
       sid: 'test-session',
       kind: 'ACCESS',
     });
@@ -94,6 +98,7 @@ describe('JwtStrategy.validate', () => {
       stub<Repository<Usuario>>(usuarios),
       stub<Repository<Alumno>>({}),
       stub<Repository<Docente>>({}),
+      stub<SegundoFactorService>({ pendiente: jest.fn().mockResolvedValue(false) }),
     );
     await expect(strategy.validate({ ...payload, ver: 1 })).rejects.toBeInstanceOf(UnauthorizedException);
   });
@@ -121,6 +126,7 @@ describe('JwtStrategy.validate', () => {
       stub<Repository<Usuario>>(usuarios),
       stub<Repository<Alumno>>(alumnos),
       stub<Repository<Docente>>({}),
+      stub<SegundoFactorService>({ pendiente: jest.fn().mockResolvedValue(false) }),
     );
 
     await expect(strategy.validate(payload)).rejects.toBeInstanceOf(UnauthorizedException);
@@ -150,6 +156,7 @@ describe('JwtStrategy.validate', () => {
       stub<Repository<Usuario>>(usuarios),
       stub<Repository<Alumno>>({}),
       stub<Repository<Docente>>(docentes),
+      stub<SegundoFactorService>({ pendiente: jest.fn().mockResolvedValue(false) }),
     );
 
     await expect(strategy.validate(payload)).rejects.toBeInstanceOf(UnauthorizedException);

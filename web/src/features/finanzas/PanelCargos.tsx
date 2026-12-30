@@ -1,3 +1,4 @@
+import { SoloEdicion } from '../../auth/SoloConsulta';
 import type * as React from 'react';
 import { FormEvent } from 'react';
 import { pesos, selloDeCargo } from '../../utils/formato';
@@ -85,7 +86,7 @@ export function PanelCargos({ vista = 'legado', crearCargo, formCargo, setFormCa
                   <td>{c.fechaVencimiento ?? '—'}</td>
                   <td className="derecha monto">{pesos(c.monto - c.descuento)}</td>
                   <td className="derecha monto">{c.recargo > 0 ? pesos(c.recargo) : '—'}</td>
-                  <td><span className={`sello ${selloDeCargo(c.estatus)}`}>{c.estatus}</span></td><td>{c.estatus !== 'CANCELADO' && <button disabled={enviando} onClick={() => corregir('cargos', c.id)}>Cancelar cargo</button>}</td>
+                  <td><span className={`sello ${selloDeCargo(c.estatus)}`}>{c.estatus}</span></td><td><SoloEdicion>{c.estatus !== 'CANCELADO' && <button disabled={enviando} onClick={() => corregir('cargos', c.id)}>Cancelar cargo</button>}</SoloEdicion></td>
                 </tr>
               ))}
               {resultadoCargos.datos.length === 0 && <tr><td className="vacio" colSpan={8}>Sin cargos registrados.</td></tr>}

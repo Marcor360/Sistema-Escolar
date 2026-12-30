@@ -22,6 +22,7 @@ import { Sesion } from '../entities/sesion.entity';
 import { grupoVigente } from '../common/contexto-academico';
 import { ScopeService } from '../planteles/scope.service';
 import { JwtUser } from '../common/current-user.decorator';
+import { rolesDeConsulta } from '../common/politica-acceso';
 import { rolesDeSesion } from '../common/portales';
 
 type RecursoArchivo = 'temario' | 'material' | 'entrega' | 'biblioteca' | 'boleta' | 'calendario';
@@ -264,7 +265,7 @@ export class ArchivosService {
     )
       throw new UnauthorizedException('La sesión del enlace fue revocada');
     if (!usuario.email) throw new UnauthorizedException('La cuenta requiere correo institucional');
-    const roles = rolesDeSesion(usuario.roles.map((r) => r.clave), sesion.portal);
+    const roles = rolesDeConsulta(rolesDeSesion(usuario.roles.map((r) => r.clave), sesion.portal));
     if (sesion.portal === 'MOVIL' && !roles.includes('ALUMNO')) throw new UnauthorizedException('La sesión móvil requiere un alumno activo');
     return {
       sub: usuario.id,

@@ -1,3 +1,4 @@
+import { SoloEdicion } from '../../auth/SoloConsulta';
 import { FormEvent, useCallback, useEffect, useRef, useState } from 'react';
 import { api, mensajeDeError } from '../../api/client';
 import { Paginador } from '../../components/Paginador';
@@ -111,14 +112,14 @@ export function PanelSeguimientoPagos() {
     </div>
     <Paginador pagina={pagina} porPagina={10} total={datos.total} onCambio={setPagina} deshabilitado={cargando}/>
     <p className="texto-ayuda">{datos.nota}</p></>}
-    <form className="panel" onSubmit={avisar}>
+    <SoloEdicion><form className="panel" onSubmit={avisar}>
       <h3>Recordatorios por correo institucional</h3>
       <p>Los avisos se generan mediante la cola SMTP existente. Se respeta la casilla «Solo sin abonos pendientes», pero el filtro de vencimiento no limita el lote. Requiere SMTP real y plantilla de cobranza.</p>
       <label><input type="checkbox" required checked={permitido} onChange={e=>setPermitido(e.target.checked)}/>
         Confirmo autorización institucional y aviso de privacidad vigente para contactar a las personas destinatarias.</label>
       <button className="boton" type="submit" disabled={!plantelId||enviando||!permitido}>{enviando?'Preparando…':'Previsualizar y programar correos'}</button>
       <p className="texto-ayuda">Las llamadas y WhatsApp son acciones individuales iniciadas por personal. El envío masivo automatizado por esos canales requiere un proveedor oficial, consentimiento comprobable y configuración adicional. No se realiza sin ello.</p>
-    </form>
+    </form></SoloEdicion>
     <SeguimientoCobranza />
   </section>;
 }

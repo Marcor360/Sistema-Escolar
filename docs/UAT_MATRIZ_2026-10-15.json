@@ -1,6 +1,6 @@
 {
-  "version": "1.44.5",
-  "alcance": "Candidata 1.44.5. Actualización del backend a NestJS 12 y TypeORM 1",
+  "version": "1.46.0",
+  "alcance": "Candidata 1.46.0. Verificación en dos pasos y dirección en modo consulta",
   "escenarios": [
     {
       "id": "UAT-01",

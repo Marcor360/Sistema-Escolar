@@ -1,3 +1,4 @@
+import { rolesDeConsulta } from '../auth/roles';
 export interface PasoRecorrido {
   titulo: string;
   descripcion: string;
@@ -52,7 +53,10 @@ const paso = (titulo: string, destino: string, descripcion: string, comprobar: s
   comprobar,
 });
 const catalogo: (AreaRecorrido & { roles: string[] })[] = [
-  { id: 'direccion', titulo: 'Dirección y revisión de boletas', roles: ['DIRECTOR'], resumen: 'Consultar revisiones académicas y funciones de personal dentro del plantel.', pasos: [
+  { id: 'direccion', titulo: 'Dirección y revisión de boletas', roles: ['DIRECTOR'], resumen: 'Consultar la información académica y financiera del plantel, revisar boletas y asignar funciones.', pasos: [
+    paso('Consultar expedientes', '/alumnos?vista=consulta', 'Busca alumnos de tus planteles y abre su historial y boleta. Los cambios corresponden a Control Escolar.', 'Dirección consulta estos datos sin modificarlos.'),
+    paso('Consultar calificaciones', '/calificaciones?vista=consulta', 'Elige la clase y el parcial para ver notas, actas e historial de correcciones.', 'La captura corresponde al docente asignado.'),
+    paso('Consultar finanzas', '/finanzas?vista=indicadores', 'Revisa ingresos, saldos, cargos y pagos de tus planteles.', 'Los cobros y cancelaciones corresponden a Finanzas.'),
     paso('Revisar boletas pendientes', '/boletas', 'Filtra boletas pendientes de aceptación o con comentarios y abre el expediente correspondiente.', 'Verifica ciclo, alumno y versión de la boleta antes de dar seguimiento.'),
     paso('Consultar funciones del personal', '/roles-personal', 'Revisa las funciones y el alcance del personal del plantel. Los cambios se realizan solo mediante las acciones autorizadas.', 'Una función institucional y un permiso de acceso son conceptos distintos.'),
   ] },
@@ -318,6 +322,7 @@ const catalogo: (AreaRecorrido & { roles: string[] })[] = [
   },
 ];
 export function recorridosPorArea(secciones: readonly Seccion[], roles: readonly string[]): AreaRecorrido[] {
+  const visibles = rolesDeConsulta(roles);
   return catalogo
     .filter((a) => a.roles.some((r) => roles.includes(r)) || roles.includes('SUPERADMIN'))
     .map((a) => ({
@@ -327,7 +332,7 @@ export function recorridosPorArea(secciones: readonly Seccion[], roles: readonly
         const seccion = secciones.find((s) => s.destino === ruta);
         return (
           ruta === '/cuenta' ||
-          (!!seccion && (roles.includes('SUPERADMIN') || seccion.roles.some((r) => roles.includes(r))))
+          (!!seccion && (roles.includes('SUPERADMIN') || seccion.roles.some((r) => visibles.includes(r))))
         );
       }).map((p, indice) => ({ ...p, titulo: `${indice + 1}. ${p.titulo.replace(/^\d+\.\s*/, '')}` })),
     }))

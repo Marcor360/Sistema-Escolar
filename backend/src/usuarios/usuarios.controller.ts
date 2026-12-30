@@ -3,6 +3,7 @@ import { BadRequestException, Body, Controller, Delete, Get, Param, ParseIntPipe
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
 import { UsuariosService } from './usuarios.service';
+import { SegundoFactorService } from '../auth/segundo-factor.service';
 import { ActivacionService } from '../auth/activacion.service';
 import { ActualizarPersonalDto, ActualizarUsuarioDto, CrearPersonalDto, ListadoUsuariosDto, RestablecerPasswordAdministrativoDto, AsignarRolesPersonalDto, VincularAlumnoPersonalDto } from './usuarios.dto';
 import { PaginacionDto } from '../common/paginacion.dto';
@@ -17,7 +18,7 @@ import { CurrentUser, JwtUser } from '../common/current-user.decorator';
 @Roles('SUPERADMIN')
 @Controller('usuarios')
 export class UsuariosController {
-  constructor(private readonly service: UsuariosService, private readonly activacion: ActivacionService) {}
+  constructor(private readonly service: UsuariosService, private readonly activacion: ActivacionService, private readonly segundoFactor: SegundoFactorService) {}
 
   @Post('alumnos/:id/correo-institucional')
   @Roles('ADMINISTRATIVO')
@@ -51,6 +52,12 @@ export class UsuariosController {
   @ApiOperation({ summary: 'Restablecer contraseña con alcance de plantel, sin contraseña anterior; revoca todas las sesiones' })
   restablecerPassword(@Param('id', ParseIntPipe) id: number, @Body() dto: RestablecerPasswordAdministrativoDto, @CurrentUser() user: JwtUser) {
     return this.service.restablecerPasswordAdministrativo(id, dto.nueva, user);
+  }
+
+  @Delete(':id/segundo-factor')
+  @ApiOperation({ summary: 'Retirar la verificación en dos pasos de quien perdió su teléfono; cierra sus sesiones' })
+  restablecerSegundoFactor(@Param('id', ParseIntPipe) id: number, @CurrentUser() actor: JwtUser) {
+    return this.segundoFactor.restablecer(id, actor);
   }
 
   @Patch(':id/roles')

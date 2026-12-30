@@ -1,3 +1,4 @@
+import { SoloEdicion, useSoloConsulta } from '../auth/SoloConsulta';
 import { HistorialDistribucion } from '../components/HistorialDistribucion';
 import { ImportarDistribucion, PreviewDistribucion } from '../components/ImportarDistribucion';
 import { ControlDocumentalPlan } from '../components/ControlDocumentalPlan';
@@ -16,6 +17,7 @@ type Fila = {
 };
 const inicial = { revision: 0, duracion: '', modalidad: '', periodicidad: '', fuente: '' };
 export function DistribucionPlan({ id, volver }: { id: string; volver: () => void }) {
+  const soloConsulta = useSoloConsulta();
   const [cabecera, setCabecera] = useState(inicial);
   const [catalogo, setCatalogo] = useState<Materia[]>([]),
     [filas, setFilas] = useState<Fila[]>([]);
@@ -135,10 +137,10 @@ export function DistribucionPlan({ id, volver }: { id: string; volver: () => voi
       <h2>{titulo}</h2>
       {error && <p role="alert">{error}</p>}
       {mensaje && <p role="status">{mensaje}</p>}
-      {listo && <ImportarDistribucion key={id} ruta={ruta} deshabilitado={ocupado} aplicar={aplicarExcel}/>}
+      {listo && !soloConsulta && <ImportarDistribucion key={id} ruta={ruta} deshabilitado={ocupado} aplicar={aplicarExcel}/>}
       {listo && (
         <form onSubmit={guardar}>
-          <fieldset disabled={ocupado}>
+          <fieldset disabled={ocupado || soloConsulta}>
             <legend>Programa autorizado</legend>
             <label>
               Duración en periodos
@@ -183,7 +185,7 @@ export function DistribucionPlan({ id, volver }: { id: string; volver: () => voi
               />
             </label>
           </fieldset>
-          <fieldset disabled={ocupado}>
+          <fieldset disabled={ocupado || soloConsulta}>
             <legend>Materias por periodo</legend>
             <section className="panel" aria-label="Resumen curricular">
               <p role="status"><strong>{filas.length} materias distribuidas</strong> · {pendientes.length} pendientes · {periodos.filter(p => p >= 1 && p <= duracion).length} de {duracionValida ? duracion : '—'} periodos con materias</p>
@@ -347,7 +349,7 @@ export function DistribucionPlan({ id, volver }: { id: string; volver: () => voi
                 ))}
               </table>
             </div>
-            <button className="boton">Guardar distribución</button>
+            <SoloEdicion><button className="boton">Guardar distribución</button></SoloEdicion>
           </fieldset>
         </form>
       )}
