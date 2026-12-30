@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { mensajeDeError } from "./errores";
+import { ErrorVisible, mensajeDeError } from "./errores";
 
 describe("mensajeDeError móvil", () => {
   it("distingue desconexión y timeout", () => {
@@ -27,4 +27,8 @@ it("oculta detalles internos y tolera null", () => {
     }),
   ).not.toContain("passwordHash");
   expect(mensajeDeError(null)).toContain("No se pudo conectar");
+});
+it("muestra los avisos propios de la app y oculta los errores técnicos", () => {
+  expect(mensajeDeError(new ErrorVisible("Activa el permiso"))).toBe("Activa el permiso");
+  expect(mensajeDeError(new Error("Native module null"))).not.toContain("Native module");
 });
