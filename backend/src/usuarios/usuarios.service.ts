@@ -176,7 +176,7 @@ export class UsuariosService {
     const [filas, total] = await qb.orderBy('d.id', 'DESC').skip((pagina - 1) * porPagina).take(porPagina).getManyAndCount();
     const nombres = await this.plantelesPorUsuario(filas.map((d) => d.usuarioId), planteles);
     return { datos: filas.map((d) => ({
-      id: d.id, numEmpleado: d.numEmpleado, nombre: d.usuario.nombreCompleto,
+      id: d.id, usuarioId: d.usuarioId, numEmpleado: d.numEmpleado, nombre: d.usuario.nombreCompleto,
       correo: d.usuario.email, correoProveedor: d.usuario.correoProveedor, planteles: nombres.get(d.usuarioId) ?? [], estatus: d.estatus,
     })), total, pagina, porPagina };
   }

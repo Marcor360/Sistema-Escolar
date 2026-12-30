@@ -77,7 +77,7 @@ export default function App() {
             <Route path="/planteles" element={<ModuloTrabajo titulo="Planteles" acciones={[{titulo:'Registrar plantel',detalle:'Crear una sede',vista:'nuevo',roles:['SUPERADMIN']},{titulo:'Consultar planteles',detalle:'Buscar sedes, revisar director y personal',vista:'consulta'}]} vistas={['editar', 'detalle']} permisos={{editar:['SUPERADMIN']}}><PlantelesPage /></ModuloTrabajo>} />
           </Route>
 
-          <Route element={<RutaProtegida roles={['ADMINISTRATIVO', 'FINANZAS']} />}>
+          <Route element={<RutaProtegida soloEdicion roles={['ADMINISTRATIVO', 'FINANZAS']} />}>
             <Route path="/operaciones" element={<ModuloTrabajo titulo="Importar y promover" acciones={[{titulo:'Preparar carga académica',detalle:'Orden para cargar materias, grupos y alumnos',vista:'preparar'},{titulo:'Importar expedientes',detalle:'Previsualizar y confirmar CSV o Excel',vista:'importar'},{titulo:'Promover alumnos',detalle:'Promoción autorizada entre ciclos',vista:'promover',roles:['ADMINISTRATIVO']},{titulo:'Consultar bitácora',detalle:'Operaciones académicas auditadas',vista:'consulta',roles:['ADMINISTRATIVO']}]}><OperacionesPage /></ModuloTrabajo>} />
           </Route>
 
@@ -87,19 +87,22 @@ export default function App() {
           <Route element={<RutaProtegida roles={['ADMINISTRATIVO']} />}>
             <Route path="/biblioteca" element={<ModuloTrabajo titulo="Biblioteca" acciones={[{titulo:'Consultar biblioteca',detalle:'Consultar carpetas y archivos privados',vista:'consulta'},{titulo:'Crear carpeta',detalle:'Organizar documentos por plantel',vista:'carpeta-nueva'},{titulo:'Subir archivo',detalle:'Validar y guardar un archivo privado',vista:'archivo-nuevo'}]}><BibliotecaPage /></ModuloTrabajo>} />
             <Route path="/docentes" element={<DocentesPage />} />
-            <Route path="/docentes/nuevo" element={<DocenteFormulario />} />
-            <Route path="/docentes/:id/editar" element={<DocenteFormulario />} />
             <Route path="/materias" element={<ModuloTrabajo titulo="Materias y ciclos" acciones={[{titulo:'Registrar materia',detalle:'Clasificación y créditos',vista:'nuevo'},{titulo:'Consultar materias',detalle:'Buscar, editar y vincular planes y periodos',vista:'consulta'},{titulo:'Consultar ciclos',detalle:'Revisar preparación, activación y cierre',vista:'ciclos'},{titulo:'Preparar ciclo',detalle:'Registrar fechas sin activar el ciclo',vista:'ciclo-nuevo'}]} vistas={['editar', 'ciclo-editar', 'contextos']}><MateriasPage /></ModuloTrabajo>} />
             <Route path="/apertura-cartera" element={<AperturaCarteraPage />} />
-            <Route path="/apertura-cartera/nueva" element={<AperturaCarteraPage />} />
             <Route path="/apertura-cartera/:id" element={<DetalleApertura />} />
-            <Route path="/apertura-cartera/reinscribir" element={<ReinscribirAlumnoPage />} />
             <Route path="/programas-especiales" element={<ProgramasEspecialesPage />} />
             <Route path="/programas-especiales/:id" element={<ProgramasEspecialesPage />} />
             <Route path="/programas-especiales/:id/grupos/:grupo" element={<ProgramasEspecialesPage />} />
             <Route path="/catalogos-academicos" element={<CatalogosAcademicosPage />} />
-            <Route path="/catalogos-academicos/:tipo/:id" element={<CatalogosAcademicosPage />} />
             <Route path="/grupos" element={<ModuloTrabajo titulo="Grupos" acciones={[{titulo:'Registrar grupo',detalle:'Preparar un grupo independiente del alta de alumnos',vista:'nuevo'},{titulo:'Consultar grupos',detalle:'Buscar, asignar materias/docentes e inscribir alumnos',vista:'consulta'}]} vistas={['editar', 'administrar']}><GruposPage /></ModuloTrabajo>} />
+          </Route>
+
+          <Route element={<RutaProtegida soloEdicion roles={['ADMINISTRATIVO']} />}>
+            <Route path="/docentes/nuevo" element={<DocenteFormulario />} />
+            <Route path="/docentes/:id/editar" element={<DocenteFormulario />} />
+            <Route path="/apertura-cartera/nueva" element={<AperturaCarteraPage />} />
+            <Route path="/apertura-cartera/reinscribir" element={<ReinscribirAlumnoPage />} />
+            <Route path="/catalogos-academicos/:tipo/:id" element={<CatalogosAcademicosPage />} />
           </Route>
 
           <Route element={<RutaProtegida roles={['ADMINISTRATIVO', 'MAESTRO']} />}><Route path="/recursamientos" element={<RecursamientosPage />} /><Route path="/recursamientos/:id" element={<RecursamientosPage />} /></Route>
@@ -115,13 +118,13 @@ export default function App() {
 
           </Route>
 
-          <Route element={<RutaProtegida roles={['ADMINISTRATIVO']} />}>
+          <Route element={<RutaProtegida soloEdicion roles={['ADMINISTRATIVO']} />}>
             <Route path="/avisos" element={<ModuloTrabajo titulo="Avisos" acciones={[{titulo:'Redactar aviso',detalle:'Preparar y enviar un comunicado autorizado',vista:'nuevo'}]}><AvisosPage /></ModuloTrabajo>} />
           </Route>
 
+          <Route element={<RutaProtegida soloEdicion roles={['FINANZAS']} />}><Route path="/finanzas/reinscribir" element={<ReinscribirAlumnoPage />} /></Route>
           <Route element={<RutaProtegida roles={['FINANZAS']} />}>
-            <Route path="/finanzas/reinscribir" element={<ReinscribirAlumnoPage />} />
-            <Route path="/finanzas" element={<ModuloTrabajo titulo="Finanzas" acciones={[{titulo:'Reinscribir alumno',detalle:'Reinscribir por periodo, autorizar precio y conservar la cartera e historial previos',vista:'reinscribir'}, {titulo:'Indicadores de cobranza',detalle:'Ingresos, alumnos con saldo y evolución por mes',vista:'indicadores'}, {titulo:'Seguimiento de alumnos sin pago',detalle:'Consultar contactos y programar avisos institucionales',vista:'contactos'}, {titulo:'Consultar cargos',detalle:'Consultar y corregir cargos existentes',vista:'cargos'},{titulo:'Asignar cargos adicionales',detalle:'Titulación, certificados, recursamiento y otros servicios autorizados (sin colegiaturas)',vista:'cargo-nuevo'},{titulo:'Fichas BBVA y registro de depósitos',detalle:'Emitir fichas PDF por cargo y aplicar pagos cotejados',vista:'fichas'}, {titulo:'Programar colegiaturas y pagos',detalle:'Previsualizar anualidad, semestres, cuatrimestre o cuotas de un concepto adicional',vista:'programaciones'}, {titulo:'Generar colegiaturas',detalle:'Previsualizar y confirmar por plantel',vista:'colegiaturas'},{titulo:'Consultar pagos',detalle:'Consultar y anular pagos según permisos',vista:'pagos'},{titulo:'Registrar pago',detalle:'Registrar una operación con idempotencia',vista:'pago-nuevo'},{titulo:'Adeudos y cobranza',detalle:'Consultar saldos, exportar y enviar avisos',vista:'adeudos'},{titulo:'Conciliación',detalle:'Resolver incidencias y consultar auditoría',vista:'conciliacion'},{titulo:'Catálogo de conceptos',detalle:'Administrar conceptos y tarifas',vista:'conceptos'}]} vistas={[]}><FinanzasPage /></ModuloTrabajo>} />
+            <Route path="/finanzas" element={<ModuloTrabajo titulo="Finanzas" acciones={[{titulo:'Reinscribir alumno',detalle:'Reinscribir por periodo, autorizar precio y conservar la cartera e historial previos',vista:'reinscribir'}, {titulo:'Indicadores de cobranza',detalle:'Ingresos, alumnos con saldo y evolución por mes',vista:'indicadores'}, {titulo:'Seguimiento de alumnos sin pago',detalle:'Consultar contactos y programar avisos institucionales',vista:'contactos'}, {titulo:'Consultar cargos',detalle:'Consultar y corregir cargos existentes',vista:'cargos'},{titulo:'Asignar cargos adicionales',detalle:'Titulación, certificados, recursamiento y otros servicios autorizados (sin colegiaturas)',vista:'cargo-nuevo'},{titulo:'Fichas BBVA y registro de depósitos',detalle:'Emitir fichas PDF por cargo y aplicar pagos cotejados',vista:'fichas'}, {titulo:'Programar colegiaturas y pagos',detalle:'Previsualizar anualidad, semestres, cuatrimestre o cuotas de un concepto adicional',vista:'programaciones',soloEdicion:true}, {titulo:'Generar colegiaturas',detalle:'Previsualizar y confirmar por plantel',vista:'colegiaturas'},{titulo:'Consultar pagos',detalle:'Consultar y anular pagos según permisos',vista:'pagos'},{titulo:'Registrar pago',detalle:'Registrar una operación con idempotencia',vista:'pago-nuevo'},{titulo:'Adeudos y cobranza',detalle:'Consultar saldos, exportar y enviar avisos',vista:'adeudos'},{titulo:'Conciliación',detalle:'Resolver incidencias y consultar auditoría',vista:'conciliacion'},{titulo:'Catálogo de conceptos',detalle:'Administrar conceptos y tarifas',vista:'conceptos'}]} vistas={[]}><FinanzasPage /></ModuloTrabajo>} />
           </Route>
 
           <Route element={<RutaProtegida roles={['ADMINISTRATIVO', 'FINANZAS', 'MAESTRO']} />}>

@@ -1,3 +1,4 @@
+import { SoloEdicion, useSoloConsulta } from '../auth/SoloConsulta';
 import AperturaIntegral from './AperturaIntegral';
 import { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
@@ -13,17 +14,19 @@ export default function AperturaCarteraPage() {
 function Directorio() {
   const [q,setQ] = useSearchParams(), consulta = q.get('vista') === 'consulta', pagina = Number(q.get('pagina')) || 1;
   const [buscar,setBuscar] = useState(q.get('buscar') || ''), [datos,setDatos] = useState<Apertura[]>([]), [total,setTotal] = useState(0), [error,setError] = useState(''), [cargando,setCargando] = useState(false), [intento,setIntento] = useState(0);
-  const navigate = useNavigate();
+  const navigate = useNavigate(), soloConsulta = useSoloConsulta();
   useEffect(() => { if (!consulta) return; let vigente=true; setCargando(true); setError('');
     api.get('/cartera', { params: { pagina, porPagina: 10, buscar: q.get('buscar') || '', ...(q.get('estado') ? { estado: q.get('estado') } : {}), ...(q.get('plantelId') ? { plantelId: q.get('plantelId') } : {}) } }).then(r => { if(vigente){setDatos(r.data.datos);setTotal(r.data.total);} }).catch(e => {if(vigente)setError(mensajeDeError(e));}).finally(()=>{if(vigente)setCargando(false);});
     return ()=>{vigente=false;};
   },[consulta,pagina,q,intento]);
   return <><h1>Apertura de cartera</h1><p>Inscripción ordinaria y cargos con tarifas autorizadas por Finanzas.</p>{!consulta ? <PanelAccionesModulo titulo="Gestionar aperturas" acciones={[
+    ...(soloConsulta ? [] : [
     { titulo: 'Crear alumno y cartera', detalle: 'Registrar expediente sin correo institucional y preparar total y cuotas', ejecutar: ()=>navigate('/apertura-cartera/nueva') },
     { titulo: 'Asignar cartera a alumno existente', detalle: 'Seleccionar un alumno que todavía no tiene cartera', ejecutar: ()=>navigate('/apertura-cartera/nueva?modo=existente') },
     { titulo: 'Reinscribir alumno', detalle: 'Buscar expediente existente y preparar siguiente ciclo sin duplicar matrícula', ejecutar: ()=>navigate('/apertura-cartera/reinscribir') },
+    ]),
     { titulo: 'Consultar aperturas', detalle: 'Revisar asignaciones y solicitudes pendientes', ejecutar: ()=>setQ({vista:'consulta'}) },
-  ]}/> : <><Link to="/apertura-cartera/nueva">Nueva apertura</Link><button onClick={()=>setQ({})}>Volver a opciones</button>
+  ]}/> : <><SoloEdicion><Link to="/apertura-cartera/nueva">Nueva apertura</Link></SoloEdicion><button onClick={()=>setQ({})}>Volver a opciones</button>
     <form onSubmit={e=>{e.preventDefault();setQ(prev => { const next = new URLSearchParams(prev); next.set('vista','consulta'); next.set('buscar',buscar); next.delete('pagina'); return next; });}}><label htmlFor="buscar-cartera">Buscar por nombre o matrícula</label><input id="buscar-cartera" value={buscar} onChange={e=>setBuscar(e.target.value)}/><button>Buscar</button></form>
     {cargando&&<p role="status">Cargando…</p>}{error&&<p role="alert">{error}<button onClick={()=>setIntento(v=>v+1)}>Reintentar</button></p>}
     {q.get('estado') === 'PAUSA' && <p role="status">Mostrando carteras en pausa. <button onClick={() => setQ(prev => { const next = new URLSearchParams(prev); next.delete('estado'); next.delete('pagina'); return next; })}>Mostrar todos los estados</button></p>}

@@ -1,3 +1,4 @@
+import { SoloEdicion, useSoloConsulta } from '../auth/SoloConsulta';
 import { ConciliarMateriasGrupo } from '../features/grupos/ConciliarMateriasGrupo';
 import { MateriasPrevistas } from '../features/grupos/MateriasPrevistas';
 import { useModuloTrabajo } from '../components/ModuloTrabajo';
@@ -25,7 +26,7 @@ import { Paginador } from '../components/Paginador';
 
 
 export default function GruposPage() {
-  const confirmacion = useConfirmacion();
+  const confirmacion = useConfirmacion(), soloConsulta = useSoloConsulta();
   const [ciclos, setCiclos] = useState<Ciclo[]>([]);
   const [planteles, setPlanteles] = useState<Plantel[]>([]);
   const [filtroCiclo, setFiltroCiclo] = useState(new URLSearchParams(location.search).get('ciclo') || '');
@@ -235,8 +236,8 @@ export default function GruposPage() {
   return (
     <>{confirmacion.elemento}
       <Encabezado titulo="Grupos" detalle="Grupos por ciclo, materias asignadas e inscripciones" />
-      <p><Link className="boton secundario" to="/operaciones?vista=importar&tipo=GRUPOS">Importar grupos desde CSV o Excel</Link></p>
-      <p className="texto-ayuda">Orden recomendado: prepara el ciclo y las materias, registra docentes y alumnos. Para una inscripción ordinaria con cargos usa Apertura de cartera; Grupos permite consultar clases y corregir inscripciones existentes según la política institucional, sin generar cargos.</p>
+      <SoloEdicion><p><Link className="boton secundario" to="/operaciones?vista=importar&tipo=GRUPOS">Importar grupos desde CSV o Excel</Link></p></SoloEdicion>
+      <SoloEdicion><p className="texto-ayuda">Orden recomendado: prepara el ciclo y las materias, registra docentes y alumnos. Para una inscripción ordinaria con cargos usa Apertura de cartera; Grupos permite consultar clases y corregir inscripciones existentes según la política institucional, sin generar cargos.</p></SoloEdicion>
       {error && <p role="alert" className="mensaje-error">{error}</p>}{mensaje && <p role="status" className="mensaje-ok">{mensaje}</p>}
       {cargandoCatalogos && <p role="status">Cargando catálogos…</p>}
       {errorCatalogos && <div role="alert"><p>{errorCatalogos}</p><button className="boton secundario" onClick={() => { void cargarCatalogos(); }}>Reintentar catálogos</button></div>}
@@ -309,9 +310,9 @@ export default function GruposPage() {
               <>{!legado && <td data-etiqueta="Preparación"><ResumenPreparacionGrupo resumen={g.preparacion} /></td>}</>
               <td data-etiqueta="Acciones" className="derecha">
                 <span className="acciones-fila">
-                  <button className="boton secundario chico" disabled={enviando} onClick={() => {if(legado) void abrirGrupo(g); else trabajo.ir('administrar',g.id);}}>Administrar</button>
-                  <button className="boton secundario chico" disabled={enviando} onClick={() => editar(g)}>Editar</button>
-                  <button className="boton peligro chico" disabled={enviando} onClick={() => operar(`/academico/grupos/${g.id}`, 'delete')}>Desactivar grupo</button>
+                  <button className="boton secundario chico" disabled={enviando} onClick={() => {if(legado) void abrirGrupo(g); else trabajo.ir('administrar',g.id);}}>{soloConsulta ? 'Ver detalle' : 'Administrar'}</button>
+                  <SoloEdicion><button className="boton secundario chico" disabled={enviando} onClick={() => editar(g)}>Editar</button>
+                  <button className="boton peligro chico" disabled={enviando} onClick={() => operar(`/academico/grupos/${g.id}`, 'delete')}>Desactivar grupo</button></SoloEdicion>
                 </span>
               </td>
             </tr>
@@ -342,7 +343,7 @@ export default function GruposPage() {
           </section>
           {cargandoMaterias && <p role="status">Cargando materias para asignar…</p>}
           {errorMaterias && <div role="alert"><p>{errorMaterias}</p><button onClick={()=>void cargarMaterias()}>Reintentar catálogo de materias</button></div>}
-          {seleccionado.periodoAcademicoId && asignaciones.length === 0 && ['ACTIVO','PREPARACION'].includes(seleccionado.ciclo.estado) && <ConciliarMateriasGrupo key={seleccionado.id} grupoId={seleccionado.id} deshabilitado={enviando} actualizar={async () => { await abrirGrupo(seleccionado); setMensaje('Materias obligatorias conciliadas. Asigna los docentes antes de iniciar clases.'); }} />}
+          {!soloConsulta && seleccionado.periodoAcademicoId && asignaciones.length === 0 && ['ACTIVO','PREPARACION'].includes(seleccionado.ciclo.estado) && <ConciliarMateriasGrupo key={seleccionado.id} grupoId={seleccionado.id} deshabilitado={enviando} actualizar={async () => { await abrirGrupo(seleccionado); setMensaje('Materias obligatorias conciliadas. Asigna los docentes antes de iniciar clases.'); }} />}
           <MateriasGrupo seleccionado={seleccionado} reasignando={reasignando} nuevoDocente={nuevoDocente} setNuevoDocente={setNuevoDocente} enviando={enviando || cargandoMaterias || !!errorMaterias} operar={operar} setReasignando={setReasignando} asignarMateria={asignarMateria} materiaId={materiaId} setMateriaId={setMateriaId} materias={materias} docenteId={docenteId} setDocenteId={setDocenteId} asignaciones={asignaciones} />
 
           <InscripcionesGrupo seleccionado={seleccionado} motivo={motivoReactivar} setMotivo={setMotivoReactivar} documento={documentoReactivar} setDocumento={setDocumentoReactivar} inscribir={inscribir} alumnoId={alumnoId} setAlumnoId={setAlumnoId} enviando={enviando} inscritos={inscritos} operar={operar} />

@@ -1,3 +1,4 @@
+import { SoloEdicion, useSoloConsulta } from '../auth/SoloConsulta';
 import { EliminarRegistro } from '../components/EliminarRegistro';
 import { useConfirmacion } from '../components/useConfirmacion';
 import { useDialogoMotivo } from '../components/useDialogoMotivo';
@@ -29,7 +30,7 @@ export default function DocentesPage() {
   const paginaActual = Math.max(1, Number.parseInt(params.get('pagina') || '1', 10) || 1);
   const [termino, setTermino] = useState(buscar);
   const tituloListado = useRef<HTMLHeadingElement>(null);
-  const confirmacion = useConfirmacion();
+  const confirmacion = useConfirmacion(), soloConsulta = useSoloConsulta();
   const dialogoMotivo = useDialogoMotivo();
   const [resultado, setResultado] = useState<Resultado>({ datos: [], total: 0, pagina: 1, porPagina: 10 });
   const [planteles, setPlanteles] = useState<Plantel[]>([]);
@@ -120,9 +121,9 @@ export default function DocentesPage() {
     <>{confirmacion.elemento}{dialogoMotivo.elemento}
       <Encabezado titulo="Docentes" detalle="Plantilla docente y cuentas de acceso" />
       {vista === 'panel' && <PanelAccionesModulo titulo="Gestión de docentes" acciones={[
-        { titulo: 'Registrar docente', detalle: 'Crear expediente e invitar por correo', ejecutar: () => navigate('/docentes/nuevo') },
+        ...(soloConsulta ? [] : [{ titulo: 'Registrar docente', detalle: 'Crear expediente e invitar por correo', ejecutar: () => navigate('/docentes/nuevo') }]),
         { titulo: 'Consultar docentes', detalle: 'Buscar por plantel y revisar clases', ejecutar: () => cambiarConsulta({ vista: 'consulta' }) },
-        { titulo: 'Editar o dar de baja', detalle: 'Buscar primero el expediente que deseas gestionar', ejecutar: () => cambiarConsulta({ vista: 'consulta' }) },
+        ...(soloConsulta ? [] : [{ titulo: 'Editar o dar de baja', detalle: 'Buscar primero el expediente que deseas gestionar', ejecutar: () => cambiarConsulta({ vista: 'consulta' }) }]),
       ]} />}
       {vista !== 'panel' && <button type="button" className="boton secundario" onClick={() => { consultaDetalle.current++; setDetalle(null); setCargandoDetalle(false); cambiarConsulta({ vista: '' }); }}>Volver a opciones</button>}
       {error && <p role="alert" className="mensaje-error">{error}</p>}
@@ -132,11 +133,11 @@ export default function DocentesPage() {
 
       {cargandoDetalle && <p role="status">Cargando planteles y clases del docente…</p>}
       {detalle && <section className="panel"><h2>Planteles y clases</h2><fieldset><legend>Planteles del docente</legend>
-        {planteles.map((p) => <label key={p.id} className="casilla"><input type="checkbox" checked={detalle.plantelIds.includes(p.id)} onChange={() => setDetalle({ ...detalle,
+        {planteles.map((p) => <label key={p.id} className="casilla"><input type="checkbox" disabled={soloConsulta} checked={detalle.plantelIds.includes(p.id)} onChange={() => setDetalle({ ...detalle,
           plantelIds: detalle.plantelIds.includes(p.id) ? detalle.plantelIds.filter((id) => id !== p.id) : [...detalle.plantelIds, p.id] })} />{p.nombre}</label>)}
-      </fieldset><button disabled={enviando} onClick={guardarPlanteles}>{detalle.estatus === 'BAJA' ? 'Reactivar con estos planteles' : 'Guardar planteles'}</button><button type="button" onClick={() => { consultaDetalle.current += 1; setDetalle(null); setCargandoDetalle(false); }}>Cerrar</button>
+      </fieldset><SoloEdicion><button disabled={enviando} onClick={guardarPlanteles}>{detalle.estatus === 'BAJA' ? 'Reactivar con estos planteles' : 'Guardar planteles'}</button></SoloEdicion><button type="button" onClick={() => { consultaDetalle.current += 1; setDetalle(null); setCargandoDetalle(false); }}>Cerrar</button>
         {detalle.clases.map((c) => <p key={c.id}>{c.ciclo} · {c.plantel} · {c.grupo} · {c.nivel ?? 'Sin nivel registrado'} · {c.carrera ?? 'Sin carrera registrada'} {c.versionPlan ? `· Plan ${c.versionPlan}` : ''} · {c.periodo ?? 'Sin periodo registrado'} · {c.turno ?? 'Sin turno registrado'} · {c.materia} · {c.vigente ? 'Vigente' : 'Histórico'}</p>)}
-        <a href="/grupos">Reasignar clases desde Grupos</a>
+        <SoloEdicion><a href="/grupos">Reasignar clases desde Grupos</a></SoloEdicion>
       </section>}
       <div className="cabecera-listado"><h2 ref={tituloListado} tabIndex={-1}>Directorio de docentes</h2><p>{resultado.total} registros</p></div>
       {cargando && <p role="status">Cargando docentes…</p>}
@@ -155,7 +156,7 @@ export default function DocentesPage() {
               <td data-etiqueta="Especialidad">{d.especialidad ?? '—'}</td>
               <td data-etiqueta="Correo">{d.usuario.email}</td>
               <td data-etiqueta="Estatus"><span className={`sello ${d.estatus === 'ACTIVO' ? 'ok' : 'neutro'}`}>{d.estatus}</span></td>
-              <td data-etiqueta="Acciones" className="derecha"><span className="acciones-fila"><EliminarRegistro ruta={`/docentes/${d.id}`} nombre={`docente ${d.numEmpleado}`} deshabilitado={enviando} alEliminar={() => { consultaDetalle.current++; setDetalle(null); setMensaje('Docente y cuenta eliminados definitivamente'); cargar(1, filtroPlantel); }} /><button disabled={enviando} className="boton secundario chico" onClick={() => editar(d)}>Editar</button> <button disabled={enviando} className="boton secundario chico" onClick={() => verClases(d)}>Planteles y clases</button> {d.estatus === 'ACTIVO' && <button disabled={enviando} className="boton peligro chico" onClick={() => baja(d)}>Dar de baja</button>}</span></td>
+              <td data-etiqueta="Acciones" className="derecha"><span className="acciones-fila"><EliminarRegistro ruta={`/docentes/${d.id}`} nombre={`docente ${d.numEmpleado}`} deshabilitado={enviando} alEliminar={() => { consultaDetalle.current++; setDetalle(null); setMensaje('Docente y cuenta eliminados definitivamente'); cargar(1, filtroPlantel); }} /><SoloEdicion><button disabled={enviando} className="boton secundario chico" onClick={() => editar(d)}>Editar</button></SoloEdicion> <button disabled={enviando} className="boton secundario chico" onClick={() => verClases(d)}>Planteles y clases</button> {d.estatus === 'ACTIVO' && !soloConsulta && <button disabled={enviando} className="boton peligro chico" onClick={() => baja(d)}>Dar de baja</button>}</span></td>
             </tr>
           ))}
           {!cargando && resultado.datos.length === 0 && <tr><td className="vacio" colSpan={7}>Sin docentes registrados.</td></tr>}

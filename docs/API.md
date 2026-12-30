@@ -19,7 +19,14 @@ Para el resumen por rol y las decisiones que requieren validación institucional
 ## Autenticación
 | Método | Ruta | Rol | Descripción |
 |---|---|---|---|
-| POST | /auth/login | público | Devuelve `accessToken` y la sesión |
+| POST | /auth/login | público | Devuelve `accessToken` y la sesión, o `{segundoFactorRequerido, desafio}` si la cuenta usa verificación en dos pasos |
+| POST | /auth/login/verificacion | público con desafío vigente (5 min) | Completa el acceso con `{desafio, codigo}`; admite código de la aplicación o de recuperación |
+| GET | /auth/segundo-factor | personal autenticado | Disponibilidad, obligación, estado y códigos restantes de la cuenta propia |
+| POST | /auth/segundo-factor/iniciar | personal autenticado | Exige contraseña; devuelve la clave y el URI para la aplicación |
+| POST | /auth/segundo-factor/activar | personal autenticado | Confirma el primer código, cierra las demás sesiones y muestra una vez los códigos de recuperación |
+| POST | /auth/segundo-factor/codigos | personal autenticado | Sustituye los códigos de recuperación; exige un código |
+| POST | /auth/segundo-factor/desactivar | personal autenticado | Retira la verificación; exige contraseña y código |
+| DELETE | /usuarios/:id/segundo-factor | SUPERADMIN | Restablece la verificación de otra cuenta y cierra sus sesiones |
 | POST | /auth/refresh | público con refresh válido | Rotación controlada por sesión; web usa cookie HttpOnly y móvil envía refreshToken |
 | GET | /auth/me | autenticado | Perfil del usuario |
 | POST | /auth/logout | autenticado | Revoca la sesión/dispositivo actual y limpia su cookie; baja/cambio de contraseña invalidan todas las sesiones por versión |
