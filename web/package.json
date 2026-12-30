@@ -1,6 +1,6 @@
 {
   "name": "escolar-web",
-  "version": "1.43.16",
+  "version": "1.43.19",
   "private": true,
   "type": "module",
   "scripts": {
@@ -34,7 +34,7 @@
     "eslint": "^8.57.1",
     "eslint-plugin-react-hooks": "^4.6.2",
     "glob-legacy7": "file:vendor/glob-7.2.3-escolar.0.tgz",
-    "jsdom": "^26.1.0",
+    "jsdom": "^31.3.0",
     "minimatch-legacy3": "file:vendor/minimatch-3.1.5-escolar.0.tgz",
     "prettier": "^3.3.3",
     "typescript": "^5.7.2",
@@ -43,7 +43,7 @@
   },
   "overrides": {
     "follow-redirects": "1.16.2",
-    "minimatch@>=9": "11.0.10",
+    "minimatch@>=9": "11.0.31",
     "glob@>=9": "14.0.7",
     "minimatch@3": "$minimatch-legacy3",
     "glob@7": "$glob-legacy7",

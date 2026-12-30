@@ -1,6 +1,6 @@
 {
-  "version": "1.43.16",
-  "alcance": "Candidata 1.43.16. Bandeja de avisos propia paginada, filtros y contador completo para web administrativa, Portal Alumno y app.",
+  "version": "1.43.19",
+  "alcance": "Candidata 1.43.19. Actualización de dependencias con avisos de seguridad.",
   "puertas": [
     {
       "id": "ci_ultimo_sha",
