@@ -1,6 +1,6 @@
-import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { DataSource, Repository } from 'typeorm';
+import { Brackets, DataSource, Repository } from 'typeorm';
 import { OrdenPago } from '../entities/orden-pago.entity';
 import { Cargo } from '../entities/cargo.entity';
 import { AlumnosService } from '../alumnos/alumnos.service';
@@ -8,12 +8,14 @@ import { NotificacionesService } from '../notificaciones/notificaciones.service'
 import { CargosService } from './cargos.service';
 import { PagosService } from './pagos.service';
 import { OpenpayCharge, OpenpayService } from './openpay.service';
-import { BitacoraFinancieraService } from './bitacora-financiera.service';
+import { BitacoraFinancieraService, COBRO_SIN_CONCILIAR } from './bitacora-financiera.service';
 import { JwtUser } from '../common/current-user.decorator';
 
 /** Única responsabilidad: órdenes de pago en línea y su confirmación vía webhook. */
 @Injectable()
 export class OrdenesService {
+  private readonly logger = new Logger(OrdenesService.name);
+
   constructor(
     @InjectRepository(OrdenPago) private readonly ordenes: Repository<OrdenPago>,
     private readonly alumnos: AlumnosService,
@@ -28,14 +30,21 @@ export class OrdenesService {
   async incidencias(user: JwtUser, pagina = 1) {
     // Obtener el alumno mediante su scope es obligatorio también al resolver una incidencia.
     const qb = this.ordenes.createQueryBuilder('o').innerJoinAndSelect('o.alumno', 'a').leftJoinAndSelect('a.usuario', 'u')
-      .where('o.estatus IN (:...estatus)', { estatus: ['CREADA', 'PENDIENTE', 'FALLIDA'] });
+      .where(new Brackets((w) => w
+        .where('o.estatus IN (:...estatus)', { estatus: ['CREADA', 'PENDIENTE', 'FALLIDA'] })
+        // Una orden cerrada vuelve a revisión si Openpay informó después un cobro aprobado.
+        .orWhere(`o.estatus IN (:...cerradas) AND EXISTS (SELECT 1 FROM bitacora_financiera b
+          WHERE b.accion = :accion AND b.entidad = :entidad AND b.entidad_id = o.id)`,
+        { cerradas: ['CANCELADA', 'EXPIRADA'], accion: COBRO_SIN_CONCILIAR, entidad: 'orden_pago' })));
     if (!user.roles.includes('SUPERADMIN')) qb.andWhere(
       'EXISTS (SELECT 1 FROM usuario_planteles up WHERE up.usuario_id = :actor AND up.plantel_id = o.plantel_id AND up.activo = :activo)',
       { actor: user.sub, activo: true });
     const [datos, total] = await qb.orderBy('o.createdAt', 'ASC').addOrderBy('o.id', 'ASC').skip((pagina - 1) * 10).take(10).getManyAndCount();
+    const conCobro = await this.bitacora.ordenesConCobroSinConciliar(datos.map((o) => o.id));
     return { datos: datos.map((o) => ({ id: o.id, alumnoId: o.alumnoId, matricula: o.alumno.matricula, monto: o.monto,
       fecha: o.createdAt, referencia: o.idExterno ?? `ORD-${o.id}`, estatus: o.estatus,
-      motivo: o.estatus === 'CREADA' ? 'Creación ambigua: verificar con el proveedor' : 'Pendiente de resultado del proveedor' })), total, pagina, porPagina: 10 };
+      motivo: conCobro.has(o.id) ? 'Openpay informó un cobro aprobado que no se aplicó'
+        : o.estatus === 'CREADA' ? 'Creación ambigua: verificar con el proveedor' : 'Pendiente de resultado del proveedor' })), total, pagina, porPagina: 10 };
   }
 
   async conciliar(id: number, motivo: string, user: JwtUser) {
@@ -238,14 +247,22 @@ export class OrdenesService {
         orden = await this.ordenes.findOne({ where: { id: localId } });
       }
     }
-    if (!orden) return { ok: true, ignorado: true };
-    const expectedOrderId = `ORD-${orden.id}`;
-    if (idOrden !== expectedOrderId || tx.currency !== 'MXN' || tx.transaction_type !== 'charge' ||
-        Math.round(monto * 100) !== Math.round(Number(orden.monto) * 100)) {
+    const cobroAprobado = evento.type === 'charge.succeeded' && estatusPasarela === 'completed' &&
+      tx.transaction_type === 'charge';
+    const descartar = async (motivo: string) => {
+      if (cobroAprobado) await this.registrarCobroSinConciliar(orden, { idExterno, idOrden, monto, motivo });
       return { ok: true, ignorado: true };
+    };
+    if (!orden) return descartar('orden desconocida');
+    if (idOrden !== `ORD-${orden.id}`) return descartar('la referencia no corresponde a la orden');
+    if (tx.currency !== 'MXN' || tx.transaction_type !== 'charge') return descartar('moneda distinta de MXN');
+    if (Math.round(monto * 100) !== Math.round(Number(orden.monto) * 100)) return descartar('importe distinto al de la orden');
+    if (orden.idExterno && orden.idExterno !== idExterno) return descartar('la orden ya tiene otro cobro');
+    if (orden.estatus === 'COMPLETADA') return { ok: true };
+    if (['FALLIDA', 'CANCELADA', 'EXPIRADA'].includes(orden.estatus)) {
+      if (cobroAprobado) return descartar(`la orden estaba ${orden.estatus}`);
+      return { ok: true };
     }
-    if (orden.idExterno && orden.idExterno !== idExterno) return { ok: true, ignorado: true };
-    if (['COMPLETADA', 'FALLIDA', 'CANCELADA', 'EXPIRADA'].includes(orden.estatus)) return { ok: true };
 
     // Persist only allowlisted operational metadata; never cardholder/address data.
     const payloadSeguro = JSON.stringify({
@@ -287,6 +304,17 @@ export class OrdenesService {
         return { ok: true, ignorado: true };
     }
     return { ok: true };
+  }
+
+  /** Dinero cobrado que no se aplica solo: queda en bitácora para que Finanzas lo revise. */
+  private async registrarCobroSinConciliar(
+    orden: OrdenPago | null,
+    cobro: { idExterno: string; idOrden: string; monto: number; motivo: string },
+  ) {
+    const detalle = `openpay=${cobro.idExterno} $${cobro.monto}; referencia=${cobro.idOrden.slice(0, 60) || 'sin referencia'}; ${cobro.motivo}`;
+    if (await this.bitacora.registrarCobroSinConciliar(orden, detalle)) {
+      this.logger.error(`Cobro aprobado sin conciliar: ${detalle}`);
+    }
   }
 
   private async actualizarEstatusWebhook(

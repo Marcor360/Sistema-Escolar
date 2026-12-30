@@ -77,7 +77,7 @@ describe('resoluciones de conciliación paginadas', () => {
     expect(resultado).toEqual({ datos: [{ id: 15 }], total: 115, pagina, porPagina });
     expect(repo.findAndCount).toHaveBeenCalledWith({
       where: {
-        accion: expect.objectContaining({ _value: ['CONCILIAR_ORDEN', 'CONCILIAR_PAGO'] }),
+        accion: expect.objectContaining({ _value: ['CONCILIAR_ORDEN', 'CONCILIAR_PAGO', 'COBRO_SIN_CONCILIAR'] }),
         plantelId: expect.objectContaining({ _value: [2] }),
       },
       order: { createdAt: 'DESC', id: 'DESC' },
