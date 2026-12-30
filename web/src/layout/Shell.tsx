@@ -18,6 +18,7 @@ const secciones: { destino: string; etiqueta: string; roles: string[]; soloEdici
   { destino: '/boletas', etiqueta: 'Boletas y revisiones', roles: ['MAESTRO','ADMINISTRATIVO','DIRECTOR'] },
   { destino: '/seguimiento', etiqueta: 'Seguimiento y pendientes', roles: ['ALUMNO','MAESTRO','ADMINISTRATIVO','FINANZAS'] },
   { destino: '/expedientes-egreso', etiqueta: 'Expedientes de egreso', roles: ['DIRECTOR','ADMINISTRATIVO','FINANZAS'] },
+  { destino: '/documentos', etiqueta: 'Constancias y kárdex', roles: ['ADMINISTRATIVO'] },
   { destino: '/asistencias', etiqueta: 'Asistencias', roles: ['ALUMNO','MAESTRO','ADMINISTRATIVO'] },
   { destino: '/horarios', etiqueta: 'Horarios', roles: ['ALUMNO','MAESTRO','ADMINISTRATIVO'] },
   { destino: '/biblioteca', etiqueta: 'Biblioteca', roles: ['ADMINISTRATIVO'] },
@@ -47,13 +48,14 @@ const secciones: { destino: string; etiqueta: string; roles: string[]; soloEdici
 
 const gruposMenu = [
   { titulo: 'Inicio y seguimiento', rutas: ['/', '/boletas', '/seguimiento', '/asistencias', '/horarios', '/calendario', '/avisos'] },
-  { titulo: 'Control escolar', rutas: ['/alumnos','/expedientes-egreso', '/docentes', '/catalogos-academicos', '/apertura-cartera', '/recursamientos', '/programas-especiales', '/materias', '/grupos', '/operaciones'] },
+  { titulo: 'Control escolar', rutas: ['/alumnos','/documentos', '/expedientes-egreso', '/docentes', '/catalogos-academicos', '/apertura-cartera', '/recursamientos', '/programas-especiales', '/materias', '/grupos', '/operaciones'] },
   { titulo: 'Docencia', rutas: ['/maestro', '/temarios', '/calificaciones', '/conducta'] },
   { titulo: 'Finanzas e informes', rutas: ['/finanzas', '/analitica'] },
   { titulo: 'Administración', rutas: ['/planteles', '/biblioteca', '/usuarios', '/roles-personal', '/configuracion'] },
 ];
 
 const iconosPorRuta: Record<string, NombreIcono> = {
+  '/documentos': 'clipboard-check',
   '/expedientes-egreso': 'clipboard-check',
   '/boletas': 'clipboard-check',
   '/seguimiento': 'clipboard-check',

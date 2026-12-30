@@ -106,6 +106,7 @@ const server = http.createServer((req, res) => {
           data = { pendiente: false };
         }
         if (p.endsWith("/calendario/opciones")) data = { ciclos: [{ id: 1, nombre: "Octubre QA", activo: true, fechaInicio: "2026-10-01", fechaFin: "2026-11-30" }] };
+        if (p.endsWith("/documentos/mios")) data = [{ id: 5, folio: "CE-000005", tipo: "CONSTANCIA", emitidoEn: "2026-10-15T12:00:00Z", canceladoEn: null }];
         if (p.endsWith("/horarios/mio")) data = [{ id: 1, grupoMateriaId: 7, diaSemana: 1, inicio: "07:00", fin: "08:30", materia: "Matemáticas QA", grupo: "1A", docente: "Docente QA", salonId: 1, salon: "Aula QA" }];
         if (p.endsWith("/calendario")) {
           const global = { id: 1, titulo: "Evento institucional QA", fechaInicio: "2026-10-15T12:00:00Z", fechaFin: null, imagenNombre: null };

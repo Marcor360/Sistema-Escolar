@@ -110,3 +110,15 @@ it("al cambiar de alumno elimina carpetas visibles y no publica respuesta anteri
   await act(async () => { resolver({ data: [boleta] }); });
   expect(textos()).not.toContain("Boleta · 2026");
 });
+
+it("abre la constancia propia con enlace firmado y bloquea la cancelada", async () => {
+  const emitido = { id: 5, folio: "CE-000005", tipo: "CONSTANCIA", emitidoEn: "2026-12-30T12:00:00Z", canceladoEn: null };
+  vi.mocked(api.get).mockImplementation(async (ruta) => ({
+    data: ruta === "/documentos/mios" ? [emitido, { ...emitido, id: 6, folio: "KA-000006", tipo: "KARDEX", canceladoEn: "2026-12-30T13:00:00Z" }]
+      : ruta === "/documentos/5/enlace" ? { url: "/api/documentos/5/descarga?t=firmado" } : [],
+  }));
+  await montar();
+  await pulsar("Abrir Constancia de estudios CE-000005");
+  expect(Linking.openURL).toHaveBeenCalledWith("https://api.escuela.test/api/documentos/5/descarga?t=firmado");
+  expect(vista.root.findByProps({ accessibilityLabel: "Abrir Kárdex KA-000006" }).props.disabled).toBe(true);
+});

@@ -90,3 +90,7 @@ ADMINISTRATIVO/DIRECTOR por plantel y SUPERADMIN global asignan responsables act
 ## Horarios de clase · 1.47.0
 
 ADMINISTRATIVO programa clases y salones de sus planteles; SUPERADMIN, de todos. MAESTRO y ALUMNO solo consultan su propio horario del ciclo vigente. DIRECTOR consulta sin modificar en sus planteles. FINANZAS no recibe acceso por sí solo. [Reglas](HORARIOS.md).
+
+## Constancias y kárdex con QR · 1.48.0
+
+ADMINISTRATIVO emite, descarga y cancela en sus planteles; SUPERADMIN, en todos. ALUMNO descarga solo los propios vigentes. La verificación por código es pública y no muestra matrícula ni calificaciones por materia. DIRECTOR consulta y descarga en sus planteles, sin emitir ni cancelar. MAESTRO y FINANZAS no reciben acceso por sí solos. [Reglas](DOCUMENTOS_QR.md).

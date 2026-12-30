@@ -37,6 +37,7 @@ Entrada de lectura para la candidata 1.35.15. Revisión documental: 2 de noviemb
 | Aceptación institucional | [Puertas](BETA_ACEPTACION.json) y [QA UX](VALIDACION_UX_ONEST.md) |
 | Temarios y ficha integral de ciclo | [Temarios y ciclos](TEMARIOS_CICLOS.md) |
 | Horarios de clase y salones | [Horarios](HORARIOS.md) |
+| Constancias y kárdex con QR | [Documentos con QR](DOCUMENTOS_QR.md) |
 | Evaluación vigente y formatos | [Cuatro parciales y aprobación manual](EVALUACIONES_1.28.0.md) y [formatos escolares](FORMATOS_ESCOLARES.md) |
 
 ## Entregas recientes

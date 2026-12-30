@@ -8,6 +8,7 @@ const ayudas: Readonly<Record<string, string>> = {
   '/calendario': 'Publica eventos para una audiencia autorizada; revisa plantel, ciclo y fechas antes de guardar. Un evento no genera una actividad ni un cobro.',
   '/avisos': 'Prepara y revisa destinatarios antes de publicar comunicados. Guardar un borrador y enviarlo son acciones distintas.',
   '/alumnos': 'Primero se crea el expediente del alumno. La matrícula no significa que ya esté inscrito ni que tenga cargos: la apertura de cartera y asignación de grupo se gestionan aparte.',
+  '/documentos': 'Emite constancias de estudios y kárdex en PDF con folio y código QR. El contenido queda fijo al emitir; si hay un error, cancela el documento y emite otro. No sustituyen al certificado oficial.',
   '/planteles': 'La consulta permite revisar las sedes autorizadas. Crear o modificar un plantel es responsabilidad de Superadmin; Director administra sus funciones permitidas sin crear nuevas sedes.',
   '/docentes': 'Registra o consulta docentes y sus planteles. Crear un docente no le asigna automáticamente una clase; Control Escolar vincula después materia, grupo y profesor.',
   '/catalogos-academicos': 'Configura niveles como Secundaria, Bachillerato, Licenciatura o Maestría; vincula programas/planes y periodos según el plantel. Un periodo académico no es un parcial.',

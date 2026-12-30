@@ -11,6 +11,7 @@ import { registrarEvaluaciones } from './integration/evaluaciones.cases';
 import { registrarEntregasConservacion } from './integration/entregas-conservacion.cases';
 import { registrarSeguimiento } from './integration/seguimiento.cases';
 import { registrarHorarios } from './integration/horarios.cases';
+import { registrarDocumentos } from './integration/documentos.cases';
 import { registrarCalendarioCiclo } from './integration/calendario-ciclo.cases';
 import { registrarProgramacionesCobro } from './integration/programaciones-cobro.cases';
 import { registrarFichas } from './integration/fichas.cases';
@@ -574,6 +575,7 @@ Object.keys(casos).map(Number).sort((a,b) => a-b).forEach((id) => casos[id](cont
   registrarCalendarioCiclo(contexto);
   registrarSeguimiento(contexto);
   registrarHorarios(contexto);
+  registrarDocumentos(contexto);
   registrarEvaluaciones(contexto);
   registrarCicloOperativo(contexto);
   registrarAperturaFlexible(contexto);

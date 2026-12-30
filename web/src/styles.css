@@ -1225,3 +1225,8 @@ dialog :is(.boton, button):focus-visible { outline: 3px solid var(--dorado); out
 .horario-form { border: 0; margin: 0; padding: 0; min-width: 0; }
 .horario-form .campo { min-width: 0; max-width: 100%; }
 .horario-form select { max-width: 100%; }
+
+/* Verificación pública de constancias y kárdex. */
+.verificacion-datos { display: grid; gap: 10px; margin: 18px 0; }
+.verificacion-datos dt { color: var(--texto-secundario); font-size: .8125rem; }
+.verificacion-datos dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; }

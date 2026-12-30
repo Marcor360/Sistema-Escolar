@@ -25,7 +25,7 @@ import { JwtUser } from '../common/current-user.decorator';
 import { rolesDeConsulta } from '../common/politica-acceso';
 import { rolesDeSesion } from '../common/portales';
 
-type RecursoArchivo = 'temario' | 'material' | 'entrega' | 'biblioteca' | 'boleta' | 'calendario';
+type RecursoArchivo = 'temario' | 'material' | 'entrega' | 'biblioteca' | 'boleta' | 'calendario' | 'documento';
 
 interface EnlacePayload {
   sub: number;
@@ -174,6 +174,13 @@ export class ArchivosService {
       formatoBoleta: payload.formatoBoleta,
       respuestaId: payload.respuestaId,
     };
+  }
+
+  enlaceDocumento(id: number, user: JwtUser) {
+    return { url: `/api/documentos/${id}/descarga?t=${this.firmar({ sub: user.sub, rec: 'documento', id }, user)}` };
+  }
+  usuarioDocumento(id: number, token: string): Promise<JwtUser> {
+    return this.usuarioDesdeToken(this.verificarToken(token, 'documento', id));
   }
 
   // ---- Carga y validación ----
