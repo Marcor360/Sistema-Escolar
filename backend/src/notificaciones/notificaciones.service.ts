@@ -82,7 +82,7 @@ export class NotificacionesService {
     const [[datos, total], noLeidas] = await Promise.all([
       this.repo.findAndCount({
         where,
-        select: ['id', 'titulo', 'mensaje', 'tipo', 'leida', 'createdAt'],
+        select: { id: true, titulo: true, mensaje: true, tipo: true, leida: true, createdAt: true },
         order: { createdAt: 'DESC', id: 'DESC' },
         skip: (pagina - 1) * porPagina,
         take: porPagina,

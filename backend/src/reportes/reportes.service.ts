@@ -105,7 +105,7 @@ export class ReportesService {
 
   /** El maestro solo exporta sus clases; ADMINISTRATIVO y SUPERADMIN, cualquiera. */
   async validarAccesoAClase(grupoMateriaId: number, user: JwtUser): Promise<GrupoMateria> {
-    const gm = await this.grupoMaterias.findOne({ where: { id: grupoMateriaId }, relations: ['grupo.carrera', 'grupo.periodoAcademico'] });
+    const gm = await this.grupoMaterias.findOne({ where: { id: grupoMateriaId }, relations: { grupo: { carrera: true, periodoAcademico: true } } });
     if (!gm) throw new NotFoundException('Grupo-materia no encontrado');
     if (user.roles.includes('SUPERADMIN')) return gm;
     if (user.roles.includes('ADMINISTRATIVO')) {

@@ -42,7 +42,7 @@ export class TitulacionService {
     if (!carrera || carrera.plantelId !== alumno.plantelId) {
       throw new ConflictException('El programa académico no pertenece al plantel del egresado');
     }
-    const carreraEnHistorial = await this.inscripciones.exist({
+    const carreraEnHistorial = await this.inscripciones.exists({
       where: {
         alumnoId: egreso.alumnoId,
         grupo: { carreraId: carrera.id, plantelId: alumno.plantelId },

@@ -25,7 +25,7 @@ function escenario(plantelAlumno = 1, plantelCarrera = 1) {
   const egresos = { findOne: jest.fn().mockResolvedValue({ id: 7, alumnoId: 12 }) };
   const carreras = { findOne: jest.fn().mockResolvedValue({ id: 4, plantelId: plantelCarrera, activo: true }) };
   const alumnos = { findOne: jest.fn().mockResolvedValue({ id: 12, plantelId: plantelAlumno, estatus: 'EGRESADO' }) };
-  const inscripciones = { exist: jest.fn().mockResolvedValue(true) };
+  const inscripciones = { exists: jest.fn().mockResolvedValue(true) };
   const scope = { validarGestion: jest.fn().mockResolvedValue(undefined), plantelesDe: jest.fn().mockResolvedValue([1]) };
   const service = new TitulacionService(
     stub<Repository<TitulacionExpediente>>(expedientes),
@@ -61,7 +61,7 @@ describe('titulación: borradores con RVOE pendiente', () => {
   });
   it('rechaza carreras sin inscripción comprobable del egresado', async () => {
     const { service, inscripciones, expedientes } = escenario();
-    inscripciones.exist.mockResolvedValueOnce(false);
+    inscripciones.exists.mockResolvedValueOnce(false);
     await expect(service.crearBorrador({ egresoId: 7, carreraPlanId: 4 }, director))
       .rejects.toThrow('historial académico');
     expect(expedientes.save).not.toHaveBeenCalled();

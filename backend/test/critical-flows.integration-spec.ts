@@ -51,6 +51,7 @@ import { PushService } from '../src/notificaciones/push.service';
 import { NotificacionesService } from '../src/notificaciones/notificaciones.service';
 import { NestExpressApplication } from '@nestjs/platform-express';
 import { afterAll, beforeAll, describe, expect, it, jest } from '@jest/globals';
+import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import { NestFactory } from '@nestjs/core';
 import * as ExcelJS from 'exceljs';
 import { BitacoraFinanciera } from '../src/entities/bitacora-financiera.entity';
@@ -291,7 +292,7 @@ describe('Integración de flujos críticos (base aislada)', () => {
     if (!email) throw new Error('El fixture no tiene correo institucional para iniciar sesión');
     const usuario = await dataSource.getRepository(Usuario).findOneOrFail({
       where: { email },
-      relations: ['roles'],
+      relations: { roles: true },
     });
     const alumno = usuario.roles.some((r) => r.clave === 'ALUMNO')
       ? await dataSource.getRepository(Alumno).findOneBy({ usuarioId: usuario.id }) : null;
@@ -485,6 +486,11 @@ get emitirFinanzasB() { return emitirFinanzasB; },
 registrarCargaAcademica(contexto);
 const casos = { ...casos_baseline, ...casos_identidad, ...casos_academico, ...casos_calificaciones, ...casos_finanzas, ...casos_archivos, ...casos_calendario, ...casos_conducta, ...casos_analitica, ...casos_importaciones, ...casos_roles };
 Object.keys(casos).map(Number).sort((a,b) => a-b).forEach((id) => casos[id](contexto));
+
+  it('genera la documentación Swagger con todos los DTO', () => {
+    const documento = SwaggerModule.createDocument(app, new DocumentBuilder().build());
+    expect(Object.keys(documento.paths).length).toBeGreaterThan(100);
+  });
 
   it('persiste y corrige segundo nombre sin modificar nombres históricos ni admitir apellidos vacíos', async () => {
     const root = await emitirToken((await dataSource.getRepository(Usuario).findOneByOrFail({ id: superadminId })).email);
