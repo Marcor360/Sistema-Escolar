@@ -86,9 +86,8 @@ it('devuelve a conciliación una orden vencida cuando Openpay informa después e
     const evento = { type: 'charge.succeeded', transaction: {
       id: `tarde${ctx.sufijo}`, order_id: `ORD-${orden.id}`, amount: 80, currency: 'MXN', transaction_type: 'charge', status: 'completed',
     } };
-    for (let i = 0; i < 2; i++) {
-      expect((await ctx.api('/finanzas/webhook/openpay', { method: 'POST', body: evento })).data).toEqual({ ok: true, ignorado: true });
-    }
+    const avisos = await Promise.all(Array.from({ length: 4 }, () => ctx.api('/finanzas/webhook/openpay', { method: 'POST', body: evento })));
+    for (const aviso of avisos) expect(aviso.data).toEqual({ ok: true, ignorado: true });
 
     expect(await listar()).toEqual([expect.objectContaining({ motivo: 'Openpay informó un cobro aprobado que no se aplicó' })]);
     const bitacora = await ctx.api('/finanzas/conciliacion/resoluciones', { token });

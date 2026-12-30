@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { EntityManager, In, Repository } from 'typeorm';
 import { BitacoraFinanciera } from '../entities/bitacora-financiera.entity';
+import { OrdenPago } from '../entities/orden-pago.entity';
 import { ScopeService } from '../planteles/scope.service';
 import { PaginacionDto } from '../common/paginacion.dto';
 import { JwtUser } from '../common/current-user.decorator';
@@ -27,9 +28,15 @@ export class BitacoraFinancieraService {
 
   /** Openpay repite avisos: registra cada cobro una sola vez y devuelve si es nuevo. */
   async registrarCobroSinConciliar(orden: { id: number; plantelId: number } | null, detalle: string) {
-    if (await this.repo.existsBy({ accion: COBRO_SIN_CONCILIAR, detalle })) return false;
-    await this.registrar(null, COBRO_SIN_CONCILIAR, 'orden_pago', orden?.id ?? null, detalle, orden?.plantelId ?? null);
-    return true;
+    return this.repo.manager.transaction(async (manager) => {
+      // El bloqueo de la orden serializa los avisos simultáneos del mismo cobro.
+      if (orden) await manager.getRepository(OrdenPago).findOne({
+        where: { id: orden.id }, select: { id: true }, loadEagerRelations: false, lock: { mode: 'pessimistic_write' },
+      });
+      if (await manager.getRepository(BitacoraFinanciera).existsBy({ accion: COBRO_SIN_CONCILIAR, detalle })) return false;
+      await this.registrar(null, COBRO_SIN_CONCILIAR, 'orden_pago', orden?.id ?? null, detalle, orden?.plantelId ?? null, manager);
+      return true;
+    });
   }
 
   async ordenesConCobroSinConciliar(ordenIds: number[]) {
