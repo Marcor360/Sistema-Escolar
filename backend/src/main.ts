@@ -62,6 +62,9 @@ async function bootstrap() {
     SwaggerModule.setup('api/docs', app, SwaggerModule.createDocument(app, swagger));
   }
 
+  // Al detener el servicio, termina las peticiones en curso y cierra tareas y conexiones.
+  app.enableShutdownHooks();
+
   const port = Number(process.env.PORT) || 3000;
   const host = process.env.HOST || '0.0.0.0';
   await app.listen(port, host);

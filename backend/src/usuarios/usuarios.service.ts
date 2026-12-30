@@ -62,7 +62,7 @@ export class UsuariosService {
         if (claves.some((rol) => rol !== 'ALUMNO' && rol !== 'MAESTRO')) {
           throw new ForbiddenException('Solo puedes restablecer cuentas de alumnos y docentes');
         }
-        const permitidos = await this.scope.plantelesDe(actor);
+        const permitidos = await this.scope.plantelesDe(actor, manager);
         if (!permitidos?.length) throw new ForbiddenException('No tienes planteles autorizados');
         const alumno = await manager.getRepository(Alumno).findOne({ where: { usuarioId: id } });
         const docente = await manager.getRepository(Docente).findOne({ where: { usuarioId: id } });
@@ -95,7 +95,7 @@ export class UsuariosService {
       return await this.usuarios.manager.transaction(async m => {
         const alumno = await m.getRepository(Alumno).findOne({ where: { id: alumnoId }, lock: { mode: 'pessimistic_write' } });
         if (!alumno) throw new NotFoundException('Alumno no encontrado');
-        await this.scope.validarGestion(actor, alumno.plantelId);
+        await this.scope.validarGestion(actor, alumno.plantelId, m);
         const repo = m.getRepository(Usuario);
         const usuario = await repo.findOneOrFail({ where: { id: alumno.usuarioId }, lock: { mode: 'pessimistic_write' } });
         if (alumno.estatus !== 'ACTIVO' || !usuario.activo || !usuario.roles.some(r => r.clave === 'ALUMNO')) throw new ConflictException('El expediente no está activo');
@@ -349,7 +349,7 @@ export class UsuariosService {
         loadEagerRelations: false,
       });
       if (!alumno) throw new NotFoundException('Expediente del alumno no encontrado');
-      await this.scope.validarGestion({ ...actor, roles: rolesActor }, alumno.plantelId);
+      await this.scope.validarGestion({ ...actor, roles: rolesActor }, alumno.plantelId, manager);
       const usuarioAlumno = await usuarios.findOne({ where: { id: alumno.usuarioId, activo: true } });
       if (!usuarioAlumno || !usuarioAlumno.roles.some((rol) => rol.clave === 'ALUMNO')) {
         throw new ConflictException('El expediente no tiene una cuenta de alumno activa');

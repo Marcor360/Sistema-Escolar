@@ -1,3 +1,4 @@
+import { registrarConcurrencia, registrarConexionesAnidadas, vigilarConexiones } from './integration/conexiones-transaccion.cases';
 import { registrarDistribucionPlan } from './integration/distribucion-plan.cases';
 import { registrarAperturaFlexible } from './integration/apertura-flexible.cases';
 import { registrarCargaAcademica } from './integration/carga-academica.cases';
@@ -330,6 +331,8 @@ describe('Integración de flujos críticos (base aislada)', () => {
     return emitirToken(email);
   };
 
+  vigilarConexiones();
+
   beforeAll(async () => {
     if (process.env.RUN_DB_INTEGRATION !== '1') {
       throw new Error('Define RUN_DB_INTEGRATION=1 para habilitar pruebas contra la base aislada');
@@ -559,4 +562,6 @@ Object.keys(casos).map(Number).sort((a,b) => a-b).forEach((id) => casos[id](cont
   registrarEvaluaciones(contexto);
   registrarCicloOperativo(contexto);
   registrarAperturaFlexible(contexto);
+  registrarConcurrencia(contexto);
+  registrarConexionesAnidadas();
 });

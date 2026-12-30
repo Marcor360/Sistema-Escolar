@@ -21,7 +21,7 @@ export async function vincularPersonalDocente(m: EntityManager, d: VincularPerso
   validarCambioRolesPersonal({ sub: autor.id, roles: autor.roles.map(r => r.clave) }, usuario.id, anteriores, siguientes);
   const asignaciones = await m.getRepository(UsuarioPlantel).find({ where: { usuarioId: usuario.id, activo: true }, relations: { plantel: true } });
   if (!asignaciones.length || asignaciones.some(a => !a.plantel.activo)) throw new ConflictException('El personal requiere planteles activos');
-  for (const a of asignaciones) await scope.validarGestion({ ...actor, roles: autor.roles.map(r => r.clave) }, a.plantelId);
+  for (const a of asignaciones) await scope.validarGestion({ ...actor, roles: autor.roles.map(r => r.clave) }, a.plantelId, m);
   const docentes = m.getRepository(Docente);
   if (await docentes.exists({ where: [{ usuarioId: usuario.id }, { numEmpleado: d.numEmpleado }], withDeleted: true })) throw new ConflictException('La cuenta o el número de empleado ya tienen expediente docente');
   const rol = await m.getRepository(Rol).findOneBy({ clave: 'MAESTRO' });

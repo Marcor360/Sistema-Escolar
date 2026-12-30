@@ -18,12 +18,12 @@ export class TramitesService {
     private readonly ds: DataSource,
     private readonly scope: ScopeService,
   ) {}
-  private async autorizar(t: Tramite, u: JwtUser) {
+  private async autorizar(t: Tramite, u: JwtUser, m = this.ds.manager) {
     if (u.roles.includes('ALUMNO')) {
-      if (!(await this.ds.getRepository(Alumno).findOneBy({ id: t.alumnoId, usuarioId: u.sub })))
+      if (!(await m.getRepository(Alumno).findOneBy({ id: t.alumnoId, usuarioId: u.sub })))
         throw new ForbiddenException();
     } else if (u.roles.some((r) => ['SUPERADMIN', 'ADMINISTRATIVO'].includes(r)))
-      await this.scope.validarGestion(u, t.plantelId);
+      await this.scope.validarGestion(u, t.plantelId, m);
     else throw new ForbiddenException();
   }
   async listar(u: JwtUser) {
@@ -74,7 +74,7 @@ export class TramitesService {
       const repo = m.getRepository(Tramite),
         t = await repo.findOne({ where: { id }, lock: { mode: 'pessimistic_write' } });
       if (!t) throw new NotFoundException();
-      await this.autorizar(t, u);
+      await this.autorizar(t, u, m);
       if (t.revision !== d.revision) throw new ConflictException('El trámite cambió; recarga');
       if (['RESUELTO', 'RECHAZADO', 'CANCELADO'].includes(t.estado))
         throw new ConflictException('El trámite ya está cerrado');

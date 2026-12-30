@@ -1,6 +1,6 @@
 {
   "name": "escolar-web",
-  "version": "1.43.30",
+  "version": "1.44.3",
   "private": true,
   "engines": {
     "node": ">=24"

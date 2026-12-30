@@ -57,8 +57,8 @@ export class DocumentosEgresoService {
       relations: { alumno: { usuario: true }, ciclo: true },
     });
     if (!e) throw new NotFoundException('No se encontró un egreso conciliado para esa matrícula');
-    await this.scope.validarGestion(actor, e.alumno.plantelId);
-    const permitidos = await this.scope.plantelesDe(actor);
+    await this.scope.validarGestion(actor, e.alumno.plantelId, m);
+    const permitidos = await this.scope.plantelesDe(actor, m);
     if (permitidos !== null) {
       const inscripciones = await m.find(Inscripcion, {
         where: { alumnoId: e.alumnoId },

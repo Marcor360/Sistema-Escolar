@@ -16,6 +16,9 @@ export function nombreLogoPdf(logoUrl: string): string {
   return logoUrl.slice('/uploads/'.length).replace(/\.webp$/i, '.png');
 }
 
+/** Todas las sesiones web y móviles abiertas consultan la marca cada minuto. */
+const VIGENCIA_MARCA_MS = 30_000;
+
 const VALORES_INICIALES = {
   id: 1,
   nombreInstitucion: 'Sistema Escolar',
@@ -36,7 +39,20 @@ const VALORES_INICIALES = {
 export class ConfiguracionService {
   constructor(@InjectRepository(ConfiguracionMarca) private readonly repo: Repository<ConfiguracionMarca>) {}
 
-  async obtener(): Promise<MarcaPublicaDto> {
+  private marcaEnMemoria: { valor: Promise<MarcaPublicaDto>; vence: number } | null = null;
+
+  /** La vigencia corta acota el desfase si hay varias instancias; esta se actualiza al guardar. */
+  obtener(): Promise<MarcaPublicaDto> {
+    if (this.marcaEnMemoria && Date.now() < this.marcaEnMemoria.vence) return this.marcaEnMemoria.valor;
+    const valor = this.leer();
+    const entrada = { valor, vence: Date.now() + VIGENCIA_MARCA_MS };
+    this.marcaEnMemoria = entrada;
+    // Un fallo de lectura no se conserva: la siguiente consulta vuelve a la base.
+    valor.catch(() => { if (this.marcaEnMemoria === entrada) this.marcaEnMemoria = null; });
+    return valor;
+  }
+
+  private async leer(): Promise<MarcaPublicaDto> {
     let marca = await this.repo.findOne({ where: { id: 1 } });
     if (!marca) marca = await this.repo.save(this.repo.create(VALORES_INICIALES));
     return this.aPublica(marca);
@@ -162,8 +178,8 @@ export class ConfiguracionService {
   }
 
   private async modificar(cambio: (marca: ConfiguracionMarca) => void): Promise<MarcaPublicaDto> {
-    await this.obtener();
-    return this.repo.manager.transaction(async (manager) => {
+    await this.leer();
+    const publica = await this.repo.manager.transaction(async (manager) => {
       const repo = manager.getRepository(ConfiguracionMarca);
       const marca = await repo.findOneOrFail({ where: { id: 1 }, lock: { mode: 'pessimistic_write' } });
       const anterior = marca.logoUrl;
@@ -182,6 +198,8 @@ export class ConfiguracionService {
       }
       return this.aPublica(guardada);
     });
+    this.marcaEnMemoria = { valor: Promise.resolve(publica), vence: Date.now() + VIGENCIA_MARCA_MS };
+    return publica;
   }
 
   private aPublica(marca: ConfiguracionMarca): MarcaPublicaDto {

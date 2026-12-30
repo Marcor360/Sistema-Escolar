@@ -38,7 +38,7 @@ export class DistribucionService {
       ...(bloquear && { lock: { mode: 'pessimistic_write' as const } }),
     });
     if (!carrera) throw new NotFoundException('Carrera no encontrada');
-    await this.scope.validarGestion(user, carrera.plantelId);
+    await this.scope.validarGestion(user, carrera.plantelId, manager);
     return carrera;
   }
   private publicadas(manager: EntityManager, id: number) {

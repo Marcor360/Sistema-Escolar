@@ -144,7 +144,7 @@ export class ReinscripcionPeriodoService {
   }
   private async cotizar(m: EntityManager, d: ReinscripcionPeriodoDto, u: JwtUser): Promise<Cotizacion> {
     this.exigir(u, ['ADMINISTRATIVO', 'FINANZAS']);
-    await this.scope.validarGestion(u, d.plantelId);
+    await this.scope.validarGestion(u, d.plantelId, m);
     const primera = await m.getRepository(Inscripcion).findOneBy({ id: d.origenInscripcionId, alumnoId: d.alumnoId });
     if (!primera) throw new ConflictException('La inscripción de origen no corresponde al alumno');
     await m.getRepository(CicloEscolar).find({
@@ -377,7 +377,7 @@ export class ReinscripcionPeriodoService {
     return this.tx(async (m) => {
       const a = await m.getRepository(AutorizacionReinscripcion).findOneBy({ id: d.autorizacionId });
       if (!a) throw new NotFoundException('Autorización no encontrada');
-      await this.scope.validarGestion(u, a.plantelId);
+      await this.scope.validarGestion(u, a.plantelId, m);
       const p = JSON.parse(a.peticionJson) as ReinscripcionPeriodoDto;
       await m.getRepository(CicloEscolar).find({
         where: {
@@ -399,7 +399,7 @@ export class ReinscripcionPeriodoService {
       if (anterior) {
         if (anterior.creadoPorId !== u.sub || anterior.peticionHash !== peticionHash)
           throw new ConflictException('Idempotencia asociada a otra operación');
-        await this.scope.validarGestion(u, anterior.plantelId);
+        await this.scope.validarGestion(u, anterior.plantelId, m);
         return this.recibo(anterior);
       }
       const autorizacion = await m
@@ -424,6 +424,7 @@ export class ReinscripcionPeriodoService {
           roles: financiero.roles.map((r) => r.clave),
         },
         a.plantelId,
+        m,
       );
       const c = await this.cotizar(m, p, u);
       if (c.cotizacion !== d.cotizacion)
