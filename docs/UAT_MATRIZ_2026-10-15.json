@@ -1,6 +1,6 @@
 {
-  "version": "1.43.27",
-  "alcance": "Candidata 1.43.27. Versión de Node declarada y revisión semanal de dependencias.",
+  "version": "1.45.0",
+  "alcance": "Candidata 1.45.0. Cargas masivas de estructura académica, asignaciones, conceptos, cargos y pagos, con plantillas que incluyen los catálogos reales.",
   "escenarios": [
     {
       "id": "UAT-01",

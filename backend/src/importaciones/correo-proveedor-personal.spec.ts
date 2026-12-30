@@ -1,3 +1,4 @@
+import { CargosService } from '../finanzas/cargos.service';
 import { ConfigService } from '@nestjs/config';
 import { plainToInstance } from 'class-transformer';
 import { validate } from 'class-validator';
@@ -9,7 +10,7 @@ import { ImportacionesService } from './importaciones.service';
 
 const servicio = new ImportacionesService(
   {} as DataSource, {} as ScopeService,
-  { getOrThrow: () => 'clave-prueba-importacion' } as unknown as ConfigService,
+  { getOrThrow: () => 'clave-prueba-importacion' } as unknown as ConfigService, {} as CargosService
 );
 const docente = {
   email: 'docente@example.test', nombre: 'Ana', apellidoPaterno: 'Prueba', apellidoMaterno: 'Ficticia',
