@@ -1,4 +1,4 @@
-# Horarios de clase · 1.45.0
+# Horarios de clase · 1.47.0
 
 Control Escolar programa la semana de cada grupo. Docentes y alumnos consultan solo su propio horario.
 

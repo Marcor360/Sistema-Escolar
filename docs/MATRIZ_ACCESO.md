@@ -75,6 +75,6 @@ ALUMNO firma o solicita revisión solo sobre su boleta final publicada. El firma
 
 ADMINISTRATIVO/DIRECTOR por plantel y SUPERADMIN global asignan responsables activos y registran atención/resolución con motivo. MAESTRO mantiene comentarios solo en sus materias y consulta revisiones de sus grupos con expediente activo; ser responsable no concede gestión ni acceso a otras materias. ALUMNO consulta sus pendientes, respuestas e historial y descarga sus aceptaciones con nombre/confirmación, incluso históricas; el tutor sigue declarado desde su cuenta. Las constancias completas corresponden a familia y gestores, sin acceso adicional para FINANZAS ni MAESTRO. Consultas y descargas vuelven a validar el alcance en servidor.
 
-## Horarios de clase · 1.45.0
+## Horarios de clase · 1.47.0
 
 ADMINISTRATIVO programa clases y salones de sus planteles; SUPERADMIN, de todos. MAESTRO y ALUMNO solo consultan su propio horario del ciclo vigente. DIRECTOR y FINANZAS no reciben acceso por sí solos. [Reglas](HORARIOS.md).

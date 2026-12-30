@@ -335,7 +335,7 @@ Usuarios admite `GET /api/usuarios/listado?tipo=ALUMNO&activacionPendiente=true&
 
 `GET /boletas/seguimiento` amplía sus filtros con estado=PENDIENTE_RESPUESTA, cicloId, grupoId, buscar y atencion=PENDIENTE|EN_ATENCION|RESUELTA. Incluye inscripciones con boleta publicada sin respuesta. Aceptadas/REVISION conservan la consulta de la última respuesta histórica con indicador vigente. `GET /boletas/filtros?tipo=plantel|ciclo|grupo` devuelve metadatos paginados y autorizados; `GET /boletas/mis-pendientes` es exclusivo del alumno propietario. `POST /boletas/inscripciones/:id/atencion` requiere rol de gestión académico, responsable elegible, respuesta/version actual, comentario de 1–2000 y UUID. Requiere En atención antes de resolver. No edita notas ni la aceptación familiar. `GET /boletas/inscripciones/:id/constancias/:respuestaId/pdf` descarga un evento ACEPTADA para familia o gestores con alcance; el maestro no accede al comprobante completo. La app también obtiene enlace firmado con formato=constancia-aceptacion y respuestaId en /reportes/mi-boleta/enlace. No se envían correos ni push por estas operaciones.
 
-## Horarios de clase · 1.45.0
+## Horarios de clase · 1.47.0
 
 | Ruta | Contrato |
 |---|---|

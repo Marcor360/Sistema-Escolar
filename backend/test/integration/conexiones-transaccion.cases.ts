@@ -19,8 +19,10 @@ export function vigilarConexiones(): void {
   // Se parchea el prototipo, no con `jest.spyOn`: otros casos restauran todos los espías.
   beforeAll(() => {
     EntityManager.prototype.transaction = function (this: EntityManager, ...args: unknown[]) {
-      const operacion = args.pop() as (manager: EntityManager) => Promise<unknown>;
-      return Reflect.apply(transaccion, this, [...args, (manager: EntityManager) => enTransaccion.run(true, () => operacion(manager))]);
+      // `DataSource.transaction` siempre envía dos argumentos: la operación puede no ser el último.
+      const envueltos = args.map((arg) => typeof arg === 'function'
+        ? (manager: EntityManager) => enTransaccion.run(true, () => arg(manager)) : arg);
+      return Reflect.apply(transaccion, this, envueltos);
     } as typeof transaccion;
     DataSource.prototype.createQueryRunner = function (this: DataSource, modo) {
       if (enTransaccion.getStore()) conexionesAnidadas.add(origen());

@@ -1,6 +1,6 @@
 {
-  "version": "1.45.0",
-  "alcance": "Candidata 1.45.0. Horarios de clase por grupo, docente y salón, con aviso de choques.",
+  "version": "1.47.0",
+  "alcance": "Candidata 1.47.0. Horarios de clase por grupo, docente y salón, con aviso de choques.",
   "puertas": [
     {
       "id": "ci_ultimo_sha",

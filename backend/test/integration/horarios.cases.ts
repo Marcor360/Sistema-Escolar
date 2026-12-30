@@ -98,7 +98,16 @@ export function registrarHorarios(ctx: ContextoIntegracion) {
     expect((await enviar(`/horarios/${libre.data.id}`, undefined, adminB, 'DELETE')).response.status).toBe(403);
     expect((await enviar(`/horarios/${libre.data.id}`, undefined, admin, 'DELETE')).response.status).toBe(200);
     // Un ciclo cerrado conserva su horario sin cambios.
-    await ds.getRepository(CicloEscolar).update(ciclo.id, { estado: 'CERRADO', activo: false });
+    // El cierre gana aunque la baja ya haya pasado su primera validación.
+    let baja!: ReturnType<typeof enviar>;
+    await ds.transaction(async (manager) => {
+      const ciclos = manager.getRepository(CicloEscolar);
+      await ciclos.findOne({ where: { id: ciclo.id }, lock: { mode: 'pessimistic_write' } });
+      baja = enviar(`/horarios/${creada.id}`, undefined, admin, 'DELETE');
+      await new Promise((resolver) => setTimeout(resolver, 500));
+      await ciclos.update(ciclo.id, { estado: 'CERRADO', activo: false });
+    });
+    expect((await baja).response.status).toBe(409);
     expect((await enviar(`/horarios/${creada.id}`, undefined, admin, 'DELETE')).response.status).toBe(409);
     expect((await ctx.api('/horarios/mio', { token })).data).toEqual([]);
     expect(await ds.getRepository(HorarioClase).countBy({ grupoMateria: { grupoId: g1.id } })).toBe(2);

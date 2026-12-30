@@ -36,7 +36,7 @@ export class AuthService {
   async login(email: string, password: string, portal: Portal = 'WEB', ip?: string, agente?:string, alumnoWeb = false, dispositivoId?: string) {
     const usuario = await this.usuarios.findOne({
       where: { email, activo: true },
-      select: ['id', 'email', 'passwordHash', 'nombre', 'segundoNombre', 'apellidoPaterno', 'apellidoMaterno', 'sessionVersion', 'passwordChangeRequired', 'activacionPendiente'],
+      select: { id: true, email: true, passwordHash: true, nombre: true, segundoNombre: true, apellidoPaterno: true, apellidoMaterno: true, sessionVersion: true, passwordChangeRequired: true, activacionPendiente: true },
     });
     const coincide = await compararPassword(password, usuario?.passwordHash ?? HASH_SIN_CUENTA);
     if (!usuario || !coincide) {
@@ -195,7 +195,7 @@ export class AuthService {
     await this.dataSource.transaction(async (manager) => {
       const usuarios = manager.getRepository(Usuario);
       const usuario = await usuarios.findOne({
-        where: { id: usuarioId, activo: true }, select: ['id', 'passwordHash', 'sessionVersion'],
+        where: { id: usuarioId, activo: true }, select: { id: true, passwordHash: true, sessionVersion: true },
         loadEagerRelations: false, lock: { mode: 'pessimistic_write' },
       });
       if (!usuario || !(await compararPassword(actual, usuario.passwordHash))) {
@@ -230,7 +230,7 @@ export class AuthService {
       // Mismo orden de bloqueo que cambio de contraseña: usuario antes de tokens.
       const usuarios = manager.getRepository(Usuario);
       const usuario = await usuarios.findOne({
-        where: { id: registro.usuarioId, activo: true }, select: ['id', 'activacionPendiente'], lock: { mode: 'pessimistic_write' },
+        where: { id: registro.usuarioId, activo: true }, select: { id: true, activacionPendiente: true }, lock: { mode: 'pessimistic_write' },
       });
       if (!usuario) throw new UnauthorizedException('La cuenta ya no está activa');
       if (usuario.activacionPendiente) throw new UnauthorizedException('Activa primero la cuenta');

@@ -128,7 +128,7 @@ describe('Bandeja privada de avisos', () => {
       .resolves.toEqual({ datos: [{ id: 8, leida: false }], total: 21, pagina: 2, porPagina: 10, noLeidas: 120 });
     expect(repo.findAndCount).toHaveBeenCalledWith(expect.objectContaining({
       where: { usuarioId: 4, leida: false, tipo: 'ACADEMICA' },
-      select: ['id', 'titulo', 'mensaje', 'tipo', 'leida', 'createdAt'],
+      select: { id: true, titulo: true, mensaje: true, tipo: true, leida: true, createdAt: true },
       order: { createdAt: 'DESC', id: 'DESC' }, skip: 10, take: 10,
     }));
     expect(repo.countBy).toHaveBeenCalledWith({ usuarioId: 4, leida: false });
