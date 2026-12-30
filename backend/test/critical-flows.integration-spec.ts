@@ -208,6 +208,7 @@ async function instalarBaseline(): Promise<void> {
     password: process.env.DB_PASS,
     database: dbName,
     multipleStatements: true,
+    allowPublicKeyRetrieval: true,
   });
   try {
     const [tablas] = await conexion.query(

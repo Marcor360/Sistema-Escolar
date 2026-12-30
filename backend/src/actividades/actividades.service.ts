@@ -13,6 +13,7 @@ import {
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, In, IsNull, Repository } from 'typeorm';
+import { mimePorNombre } from '../common/tipos-archivo';
 import { validarContenidoArchivo } from '../common/validar-archivo';
 import { unlink } from 'fs/promises';
 import { resolve } from 'path';
@@ -439,7 +440,7 @@ export class ActividadesService {
           titulo: titulo || archivo.originalname,
           archivoNombre: archivo.originalname,
           archivoRuta: `/uploads/${archivo.filename}`,
-          mime: archivo.mimetype,
+          mime: mimePorNombre(archivo.originalname),
           tamanoKb: Math.round(archivo.size / 1024),
         }),
       );

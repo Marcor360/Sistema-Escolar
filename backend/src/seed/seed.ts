@@ -29,7 +29,7 @@ const dataSource = new DataSource({
   entities: [join(__dirname, '..', 'entities', '*.entity{.ts,.js}')],
   synchronize: false,
   namingStrategy: new SnakeNamingStrategy(),
-  ...(type === 'mssql' ? { options: { encrypt: false, trustServerCertificate: true } } : {}),
+  ...(type === 'mssql' ? { options: { encrypt: false, trustServerCertificate: true } } : { extra: { allowPublicKeyRetrieval: true } }),
 } as DataSourceOptions);
 
 export function validarEjecucionSeed(env: NodeJS.ProcessEnv = process.env): void {
