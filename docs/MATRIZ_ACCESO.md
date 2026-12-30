@@ -86,3 +86,7 @@ ADMINISTRATIVO/DIRECTOR por plantel y SUPERADMIN global asignan responsables act
 - El secreto se guarda cifrado (AES-256-GCM) y los diez códigos de recuperación como HMAC de un solo uso. Un código no puede reutilizarse; cinco fallos bloquean la verificación 15 minutos.
 - Activarla cierra las demás sesiones. SUPERADMIN la restablece desde Usuarios para quien perdió su teléfono, nunca para sí mismo: conviene contar con dos cuentas SUPERADMIN.
 - Si el único SUPERADMIN pierde teléfono y códigos, el responsable del servidor borra su fila de `auth_segundo_factor` tras comprobar su identidad; en el siguiente acceso volverá a activarla.
+
+## Horarios de clase · 1.47.0
+
+ADMINISTRATIVO programa clases y salones de sus planteles; SUPERADMIN, de todos. MAESTRO y ALUMNO solo consultan su propio horario del ciclo vigente. DIRECTOR consulta sin modificar en sus planteles. FINANZAS no recibe acceso por sí solo. [Reglas](HORARIOS.md).

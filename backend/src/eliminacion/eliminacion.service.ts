@@ -22,7 +22,7 @@ const nombresVinculos: Record<string, string> = {
   eventos_calendario: 'eventos del calendario', bitacora_academica: 'historial académico',
   bitacora_financiera: 'historial financiero', cobranza_envios: 'seguimiento de cobranza',
   biblioteca_carpetas: 'carpetas de biblioteca', biblioteca_archivos: 'archivos de biblioteca',
-  periodos_calificacion: 'cierres de evaluaciones', importacion_previews: 'importaciones',
+  salones: 'salones', periodos_calificacion: 'cierres de evaluaciones', importacion_previews: 'importaciones',
 };
 const referenciasUsuario = [
   'usuarioId', 'directorUsuarioId', 'creadoPorId', 'capturadaPorId', 'registradoPorId',

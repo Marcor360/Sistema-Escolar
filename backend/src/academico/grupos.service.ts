@@ -27,6 +27,7 @@ import { DocentesService } from '../docentes/docentes.service';
 import { JwtUser } from '../common/current-user.decorator';
 import { ScopeService } from '../planteles/scope.service';
 import { ActualizarGrupoDto, AsignarMateriaDto, GrupoDto, ListarGruposDto } from './academico.dto';
+import { bloquearHorariosDelCiclo, exigirDocenteDisponible } from '../horarios/choques-horario';
 import { esConflictoUnico } from './conflictos';
 @Injectable()
 export class GruposService {
@@ -265,9 +266,11 @@ async asignarDocente(grupoMateriaId: number, docenteId: number, user: JwtUser) {
       if (!asignacion) throw new ForbiddenException('El docente no está asignado al plantel del grupo');
     }
     return this.dataSource.transaction(async (manager) => {
+      await bloquearHorariosDelCiclo(manager, gm.grupo.cicloId);
       const actual = await manager.getRepository(Docente).findOne({ where: { id: docenteId }, lock: { mode: 'pessimistic_write' } });
       if (!actual || actual.estatus !== 'ACTIVO' || !actual.usuario.activo) throw new ConflictException('El docente no está activo');
       if (!await manager.getRepository(UsuarioPlantel).findOneBy({ usuarioId: actual.usuarioId, plantelId: gm.grupo.plantelId, activo: true })) throw new ConflictException('El docente ya no está asignado al plantel');
+      await exigirDocenteDisponible(manager, { id: gm.id, grupoId: gm.grupoId, cicloId: gm.grupo.cicloId }, docenteId);
       await manager.getRepository(GrupoMateria).update({ id: grupoMateriaId }, { docenteId });
       await manager.getRepository(BitacoraAcademica).insert({ usuarioId: user.sub, plantelId: gm.grupo.plantelId, accion: 'DOCENTE_REASIGNADO', entidadId: grupoMateriaId, detalle: `anteriorDocenteId=${gm.docenteId ?? 'sin asignar'}; docenteId=${docenteId}`, fecha: new Date() });
       return { ...gm, docenteId, docente: actual };

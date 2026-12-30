@@ -101,7 +101,7 @@ export default function InicioScreen() {
     { titulo: 'Mi aula', etiqueta: 'Materias y tareas', icono: 'aula', abrir: () => navigation.navigate('Materias') },
     { titulo: 'Mis calificaciones', etiqueta: 'Ver últimas calificaciones', icono: 'chart', abrir: () => navigation.navigate('Calificaciones') },
     { titulo: 'Mis asistencias', etiqueta: 'Consultar mis asistencias', icono: 'check', abrir: () => navigation.navigate('Tramites', { vista: 'asistencias' }) },
-    { titulo: 'Calendario escolar', etiqueta: 'Consultar calendario escolar', icono: 'calendar', abrir: () => navigation.navigate('Calendario') },
+    { titulo: 'Horario y calendario', etiqueta: 'Consultar horario y calendario', icono: 'calendar', abrir: () => navigation.navigate('Calendario') },
     { titulo: 'Mis finanzas', etiqueta: 'Estado de cuenta', icono: 'wallet', abrir: () => navigation.navigate('Pagos') },
     { titulo: 'Ventanilla de trámites', etiqueta: 'Ventanilla de trámites', icono: 'document', abrir: () => navigation.navigate('Tramites', { vista: 'tramites' }) },
     { titulo: 'Mi carrera', etiqueta: 'Consultar mi carrera', icono: 'book', abrir: () => navigation.navigate('Perfil', { screen: 'MiCarrera', initial: false }) },
