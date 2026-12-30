@@ -95,9 +95,14 @@ export class HorariosService {
   async eliminar(id: number, user: JwtUser) {
     const horario = await this.ds.getRepository(HorarioClase).findOneBy({ id });
     if (!horario) throw new NotFoundException('Horario no encontrado');
-    await this.claseEditable(horario.grupoMateriaId, user);
-    await this.ds.getRepository(HorarioClase).delete(id);
-    return { ok: true };
+    const clase = await this.claseEditable(horario.grupoMateriaId, user);
+    return this.ds.transaction(async (manager) => {
+      await bloquearHorariosDelCiclo(manager, clase.grupo.cicloId);
+      const actual = await manager.getRepository(GrupoMateria).findOneByOrFail({ id: clase.id });
+      exigirGrupoConfigurable(actual.grupo);
+      await manager.getRepository(HorarioClase).delete(id);
+      return { ok: true };
+    });
   }
 
   private async claseEditable(id: number, user: JwtUser) {
