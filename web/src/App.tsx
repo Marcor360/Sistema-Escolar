@@ -11,6 +11,7 @@ const BoletasSeguimiento = lazy(() => import('./pages/BoletasSeguimiento'));
 const ExpedientesEgresoPage = lazy(() => import('./pages/ExpedientesEgreso'));
 const AsistenciasPage = lazy(() => import('./pages/Asistencias'));
 const SeguimientoPage = lazy(() => import('./pages/Seguimiento'));
+const HorariosPage = lazy(() => import('./pages/Horarios'));
 const TemariosPage = lazy(() => import('./pages/Temarios'));
 const CicloFichaPage = lazy(() => import('./pages/CicloFicha'));
 const DetalleApertura = lazy(() => import('./pages/DetalleApertura').then(m => ({ default: m.DetalleApertura })));
@@ -65,7 +66,7 @@ export default function App() {
           <Route element={<RutaProtegida roles={['DIRECTOR','ADMINISTRATIVO','FINANZAS']} />}><Route path="/expedientes-egreso" element={<ExpedientesEgresoPage />} /></Route>
           <Route element={<RutaProtegida roles={['MAESTRO','ADMINISTRATIVO','DIRECTOR']} />}><Route path="/boletas" element={<BoletasSeguimiento />} /></Route>
           <Route path="/seguimiento" element={<SeguimientoPage />} />
-          <Route element={<RutaProtegida roles={['MAESTRO','ADMINISTRATIVO','ALUMNO']} />}><Route path="/asistencias" element={<AsistenciasPage />} /></Route>
+          <Route element={<RutaProtegida roles={['MAESTRO','ADMINISTRATIVO','ALUMNO']} />}><Route path="/asistencias" element={<AsistenciasPage />} /><Route path="/horarios" element={<HorariosPage />} /></Route>
           <Route path="/cuenta" element={<CuentaPage />} />
 
           <Route element={<RutaProtegida roles={['SUPERADMIN']} />}>

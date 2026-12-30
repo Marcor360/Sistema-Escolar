@@ -1,6 +1,6 @@
 {
-  "version": "1.44.0",
-  "alcance": "Candidata 1.44.0. Estabilidad de la API: transacciones con una sola conexión, importación rápida y marca en memoria.",
+  "version": "1.45.0",
+  "alcance": "Candidata 1.45.0. Horarios de clase por grupo, docente y salón, con aviso de choques.",
   "puertas": [
     {
       "id": "ci_ultimo_sha",

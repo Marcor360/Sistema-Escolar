@@ -17,6 +17,7 @@ const secciones = [
   { destino: '/seguimiento', etiqueta: 'Seguimiento y pendientes', roles: ['ALUMNO','MAESTRO','ADMINISTRATIVO','FINANZAS'] },
   { destino: '/expedientes-egreso', etiqueta: 'Expedientes de egreso', roles: ['DIRECTOR','ADMINISTRATIVO','FINANZAS'] },
   { destino: '/asistencias', etiqueta: 'Asistencias', roles: ['ALUMNO','MAESTRO','ADMINISTRATIVO'] },
+  { destino: '/horarios', etiqueta: 'Horarios', roles: ['ALUMNO','MAESTRO','ADMINISTRATIVO'] },
   { destino: '/biblioteca', etiqueta: 'Biblioteca', roles: ['ADMINISTRATIVO'] },
   { destino: '/operaciones', etiqueta: 'Importar y promover', roles: ['ADMINISTRATIVO'] },
   { destino: '/conducta', etiqueta: 'Conducta e incidencias', roles: ['ADMINISTRATIVO', 'MAESTRO'] },
@@ -43,7 +44,7 @@ const secciones = [
 ];
 
 const gruposMenu = [
-  { titulo: 'Inicio y seguimiento', rutas: ['/', '/boletas', '/seguimiento', '/asistencias', '/calendario', '/avisos'] },
+  { titulo: 'Inicio y seguimiento', rutas: ['/', '/boletas', '/seguimiento', '/asistencias', '/horarios', '/calendario', '/avisos'] },
   { titulo: 'Control escolar', rutas: ['/alumnos','/expedientes-egreso', '/docentes', '/catalogos-academicos', '/apertura-cartera', '/recursamientos', '/programas-especiales', '/materias', '/grupos', '/operaciones'] },
   { titulo: 'Docencia', rutas: ['/maestro', '/temarios', '/calificaciones', '/conducta'] },
   { titulo: 'Finanzas e informes', rutas: ['/finanzas', '/analitica'] },
@@ -55,6 +56,7 @@ const iconosPorRuta: Record<string, NombreIcono> = {
   '/boletas': 'clipboard-check',
   '/seguimiento': 'clipboard-check',
   '/asistencias': 'clipboard-check',
+  '/horarios': 'calendar',
   '/': 'layout-dashboard',
   '/biblioteca': 'book',
   '/operaciones': 'clipboard-check',

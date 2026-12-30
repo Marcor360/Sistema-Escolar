@@ -1,3 +1,4 @@
+import { HorariosModule } from './horarios/horarios.module';
 import { TitulacionModule } from './titulacion/titulacion.module';
 import { SeguimientoModule } from './seguimiento/seguimiento.module';
 import { TemariosModule } from './temarios/temarios.module';
@@ -39,7 +40,7 @@ import { HealthModule } from './health/health.module';
     ThrottlerModule.forRoot([{ ttl: 60_000, limit: 120 }, LIMITE_POR_CUENTA]),
     TypeOrmModule.forRootAsync({ inject: [ConfigService], useFactory: typeOrmConfig }),
     TypeOrmModule.forFeature([BitacoraActividad]),
-    AuthModule, EliminacionModule, SeguimientoModule, TitulacionModule,
+    AuthModule, EliminacionModule, SeguimientoModule, TitulacionModule, HorariosModule,
     UsuariosModule,
     AlumnosModule,
     DocentesModule,
