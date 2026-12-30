@@ -1,3 +1,4 @@
+import { CargosService } from '../finanzas/cargos.service';
 import { ConfigService } from '@nestjs/config';
 import { DataSource } from 'typeorm';
 import { ImportacionesService } from './importaciones.service';
@@ -5,7 +6,7 @@ import { ScopeService } from '../planteles/scope.service';
 
 const service = new ImportacionesService(
   {} as DataSource, {} as ScopeService,
-  { getOrThrow: () => 'clave-privada-de-prueba-para-importacion-parcial' } as unknown as ConfigService,
+  { getOrThrow: () => 'clave-privada-de-prueba-para-importacion-parcial' } as unknown as ConfigService, {} as CargosService
 );
 let identidad = 0;
 const alumno = (matricula: string, correo: string, proveedor = 'Microsoft 365') => ({

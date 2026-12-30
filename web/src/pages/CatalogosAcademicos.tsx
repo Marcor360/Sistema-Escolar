@@ -1,3 +1,4 @@
+import { SoloEdicion } from '../auth/SoloConsulta';
 import { DistribucionPlan } from './DistribucionPlan';
 import { ReferenciaAcademicaIua } from '../components/ReferenciaAcademicaIua';
 import { useAuth } from '../auth/AuthContext';
@@ -53,11 +54,11 @@ function Directorio() {
     {!tipo && auth?.tieneRol('SUPERADMIN') && <button className="boton secundario" onClick={() => setReferencia(true)}>Referencia académica oficial</button>}
     {!tipo ? <PanelAccionesModulo titulo="Selecciona un catálogo" acciones={tipos.map((t) => ({ titulo: etiquetas[t], detalle: explicaciones[t], ejecutar: () => cambiar('tipo', t) }))} /> : <>
       <button onClick={() => setQ({})}>Volver a catálogos</button><h2>{etiquetas[tipo]}</h2><p className="texto-ayuda">{explicaciones[tipo]}</p>
-      <button className="boton" onClick={() => navigate(`/catalogos-academicos/${tipo}/nuevo`)}>Registrar</button>
+      <SoloEdicion><button className="boton" onClick={() => navigate(`/catalogos-academicos/${tipo}/nuevo`)}>Registrar</button></SoloEdicion>
       <label htmlFor="catalogo-plantel">Plantel</label><select id="catalogo-plantel" value={plantelId} onChange={(e) => cambiar('plantel', e.target.value)}><option value="">Todos los permitidos</option>{planteles.map((p) => <option key={p.id} value={p.id}>{p.nombre}</option>)}</select>
       <label htmlFor="catalogo-buscar">Buscar por clave o nombre</label><input id="catalogo-buscar" value={termino} onChange={(e) => setTermino(e.target.value)} />
       {cargando && <p role="status">Cargando catálogo…</p>}
-      <div className="tabla-contenedor"><table className="tabla"><thead><tr><th>Clave</th><th>Nombre / plan</th><th>Estado</th><th>Acción</th></tr></thead><tbody>{resultado.datos.map((r) => <tr key={r.id}><td>{r.clave}</td><td>{r.nombre}{r.versionPlan && ` · ${r.versionPlan}`}</td><td>{r.activo ? 'Activo' : 'Inactivo'}</td><td><button onClick={() => navigate(`/catalogos-academicos/${tipo}/${r.id}`)}>Editar</button>{tipo === 'carreras' && <button onClick={()=>cambiar('distribucion',String(r.id))}>Distribución curricular</button>}</td></tr>)}{!cargando && !resultado.datos.length && <tr><td colSpan={4}>Sin registros. Registra el catálogo aprobado por la institución.</td></tr>}</tbody></table></div>
+      <div className="tabla-contenedor"><table className="tabla"><thead><tr><th>Clave</th><th>Nombre / plan</th><th>Estado</th><th>Acción</th></tr></thead><tbody>{resultado.datos.map((r) => <tr key={r.id}><td>{r.clave}</td><td>{r.nombre}{r.versionPlan && ` · ${r.versionPlan}`}</td><td>{r.activo ? 'Activo' : 'Inactivo'}</td><td><SoloEdicion><button onClick={() => navigate(`/catalogos-academicos/${tipo}/${r.id}`)}>Editar</button></SoloEdicion>{tipo === 'carreras' && <button onClick={()=>cambiar('distribucion',String(r.id))}>Distribución curricular</button>}</td></tr>)}{!cargando && !resultado.datos.length && <tr><td colSpan={4}>Sin registros. Registra el catálogo aprobado por la institución.</td></tr>}</tbody></table></div>
       <Paginador total={resultado.total} pagina={pagina} porPagina={10} deshabilitado={cargando} onCambio={(p) => cambiar('pagina', String(p))} />
     </>}
   </>;

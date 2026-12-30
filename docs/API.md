@@ -19,7 +19,14 @@ Para el resumen por rol y las decisiones que requieren validación institucional
 ## Autenticación
 | Método | Ruta | Rol | Descripción |
 |---|---|---|---|
-| POST | /auth/login | público | Devuelve `accessToken` y la sesión |
+| POST | /auth/login | público | Devuelve `accessToken` y la sesión, o `{segundoFactorRequerido, desafio}` si la cuenta usa verificación en dos pasos |
+| POST | /auth/login/verificacion | público con desafío vigente (5 min) | Completa el acceso con `{desafio, codigo}`; admite código de la aplicación o de recuperación |
+| GET | /auth/segundo-factor | personal autenticado | Disponibilidad, obligación, estado y códigos restantes de la cuenta propia |
+| POST | /auth/segundo-factor/iniciar | personal autenticado | Exige contraseña; devuelve la clave y el URI para la aplicación |
+| POST | /auth/segundo-factor/activar | personal autenticado | Confirma el primer código, cierra las demás sesiones y muestra una vez los códigos de recuperación |
+| POST | /auth/segundo-factor/codigos | personal autenticado | Sustituye los códigos de recuperación; exige un código |
+| POST | /auth/segundo-factor/desactivar | personal autenticado | Retira la verificación; exige contraseña y código |
+| DELETE | /usuarios/:id/segundo-factor | SUPERADMIN | Restablece la verificación de otra cuenta y cierra sus sesiones |
 | POST | /auth/refresh | público con refresh válido | Rotación controlada por sesión; web usa cookie HttpOnly y móvil envía refreshToken |
 | GET | /auth/me | autenticado | Perfil del usuario |
 | POST | /auth/logout | autenticado | Revoca la sesión/dispositivo actual y limpia su cookie; baja/cambio de contraseña invalidan todas las sesiones por versión |
@@ -212,7 +219,7 @@ Las rutas siguen omitiendo /api. El código/Swagger es el contrato detallado; es
 | GET | /health/live | Público; proceso y versión, sin certificar DB |
 | GET | /health/ready | Público; DB, historial de migraciones y permisos R/W de uploads; 503 si no está listo |
 | PATCH | /calendario/:id | MAESTRO/ADMINISTRATIVO, según autor/alcance; revision de 64 caracteres del registro completo; conflicto 409; valida origen/destino |
-| GET | /importaciones/plantilla?tipo= | ADMINISTRATIVO; XLSX ALUMNOS/DOCENTES/PERSONAL/INSCRIPCIONES, instrucciones y columnas de texto; PERSONAL se autoriza al procesar |
+| GET | /importaciones/plantilla?tipo= | Rol según el tipo ([tabla](CARGA_MASIVA_1.45.0.md)); XLSX con instrucciones, columnas de texto y listas de los catálogos vigentes dentro del alcance |
 | GET | /importaciones/calificaciones/plantilla?grupoMateriaId=&parcial= | MAESTRO/ADMINISTRATIVO; clase autorizada; 0=Final, 1–3=parciales |
 | GET | /reportes/grupo-materias/:id/plantilla-calificaciones.xlsx?parcial= | Alias de la misma plantilla/importador; rechaza clase sin inscritos o más de 500 |
 | POST | /importaciones/calificaciones/preview | Multipart archivo, grupoMateriaId, parcial y motivo; hasta 500 filas/5 MB; preview cifrado del actor, 15 minutos |

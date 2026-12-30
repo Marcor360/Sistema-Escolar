@@ -1,3 +1,4 @@
+import { SoloEdicion } from '../../auth/SoloConsulta';
 import type * as React from 'react';
 import { FormEvent } from 'react';
 import { pesos, selloDeCargo } from '../../utils/formato';
@@ -23,7 +24,7 @@ cargarCargos: (pagina?: number) => Promise<void>;
 }
 export function PanelCargos({ vista = 'legado', crearCargo, formCargo, setFormCargo, conceptos,  enviando, generarColegiaturas, formColegiaturas, setFormColegiaturas, ciclos, aplicarRecargos, resultadoCargos, corregir, cargarCargos }: Props) { return (<div id="panel-cargos" role="tabpanel" aria-label="Cargos" tabIndex={0}>
           {(vista === 'legado' || vista === 'nuevo') && <section className="panel">
-            <h2>Asignar cargo adicional</h2><p>Busca al alumno por su matrícula o nombre completo. Selecciona un concepto autorizado; el cargo aparecerá en su estado de cuenta. Las colegiaturas se gestionan por su flujo independiente. Registrar un cargo no significa que ya se haya pagado.</p><p className="texto-ayuda">¿Todavía no existe el concepto o falta autorizar su tarifa? <Link to="/finanzas?vista=conceptos">Revisa el catálogo de conceptos</Link> antes de emitir un cargo.</p>
+            <h2>Asignar cargo adicional</h2><p><Link className="boton secundario" to="/operaciones?vista=importar&tipo=CARGOS">Importar cargos desde CSV o Excel</Link></p><p>Busca al alumno por su matrícula o nombre completo. Selecciona un concepto autorizado; el cargo aparecerá en su estado de cuenta. Las colegiaturas se gestionan por su flujo independiente. Registrar un cargo no significa que ya se haya pagado.</p><p className="texto-ayuda">¿Todavía no existe el concepto o falta autorizar su tarifa? <Link to="/finanzas?vista=conceptos">Revisa el catálogo de conceptos</Link> antes de emitir un cargo.</p>
             <form onSubmit={crearCargo} className="fila">
               <SelectorBuscable<Alumno> ruta="/finanzas/alumnos" valor={formCargo.alumnoId} cambiar={(id) => setFormCargo({ ...formCargo, alumnoId: id })} etiqueta="Alumno" texto={(a) => `${a.matricula} — ${a.usuario.nombre} ${a.usuario.apellidoPaterno} ${a.usuario.apellidoMaterno ?? ''}`.trim()} />
               <div className="campo"><label htmlFor="finanzas-campo-1">Concepto</label>
@@ -85,7 +86,7 @@ export function PanelCargos({ vista = 'legado', crearCargo, formCargo, setFormCa
                   <td>{c.fechaVencimiento ?? '—'}</td>
                   <td className="derecha monto">{pesos(c.monto - c.descuento)}</td>
                   <td className="derecha monto">{c.recargo > 0 ? pesos(c.recargo) : '—'}</td>
-                  <td><span className={`sello ${selloDeCargo(c.estatus)}`}>{c.estatus}</span></td><td>{c.estatus !== 'CANCELADO' && <button disabled={enviando} onClick={() => corregir('cargos', c.id)}>Cancelar cargo</button>}</td>
+                  <td><span className={`sello ${selloDeCargo(c.estatus)}`}>{c.estatus}</span></td><td><SoloEdicion>{c.estatus !== 'CANCELADO' && <button disabled={enviando} onClick={() => corregir('cargos', c.id)}>Cancelar cargo</button>}</SoloEdicion></td>
                 </tr>
               ))}
               {resultadoCargos.datos.length === 0 && <tr><td className="vacio" colSpan={8}>Sin cargos registrados.</td></tr>}

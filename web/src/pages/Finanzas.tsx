@@ -1,3 +1,4 @@
+import { SoloEdicion } from '../auth/SoloConsulta';
 import { FichasCobro } from '../features/finanzas/FichasCobro';
 import ReinscribirAlumnoPage from './ReinscribirAlumno';
 import { PlanificadorPagos } from '../features/finanzas/PlanificadorPagos';
@@ -248,10 +249,10 @@ export default function FinanzasPage() {
       {cargando && <p role="status">Cargando {tab}…</p>}
 
       {(legado || modo === 'conciliacion') && <Conciliacion />}
-      {(legado || ['colegiaturas', 'adeudos'].includes(modo)) && <section className="panel"><label htmlFor="plantel-operacion">Plantel para operaciones masivas</label>
+      <SoloEdicion>{(legado || ['colegiaturas', 'adeudos'].includes(modo)) && <section className="panel"><label htmlFor="plantel-operacion">Plantel para operaciones masivas</label>
         <select id="plantel-operacion" value={plantelOperacion} onChange={(e) => setPlantelOperacion(e.target.value)}><option value="">Selecciona un plantel…</option>{planteles.map((p) => <option key={p.id} value={p.id}>{p.nombre}</option>)}</select>
         <p>Las colegiaturas, recargos y avisos requieren previsualización y confirmación para este plantel.</p>
-      </section>}
+      </section>}</SoloEdicion>
       <div aria-busy={cargando}>
       {tab === 'cargos' && (
         <PanelCargos vista={legado ? 'legado' : modo === 'cargo-nuevo' ? 'nuevo' : modo === 'colegiaturas' ? 'colegiaturas' : 'consulta'} crearCargo={crearCargo} formCargo={formCargo} setFormCargo={setFormCargo} conceptos={conceptos} enviando={enviando} generarColegiaturas={generarColegiaturas} formColegiaturas={formColegiaturas} setFormColegiaturas={setFormColegiaturas} ciclos={ciclos} aplicarRecargos={aplicarRecargos} resultadoCargos={resultadoCargos} corregir={corregir} cargarCargos={legado ? cargarCargos : async p => trabajo.actualizar({ pagina: String(p || 1) })} />

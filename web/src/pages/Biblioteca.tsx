@@ -1,3 +1,4 @@
+import { SoloEdicion } from '../auth/SoloConsulta';
 import { useModuloTrabajo } from '../components/ModuloTrabajo';
 import { FormEvent, useCallback, useEffect, useRef, useState } from 'react';
 import { api, archivosBase, mensajeDeError } from '../api/client';
@@ -319,9 +320,9 @@ export default function BibliotecaPage() {
                       <button disabled={ocupado} onClick={() => descargar(a.id)}>
                         Descargar
                       </button>
-                      <button disabled={ocupado} onClick={() => eliminar(a)}>
+                      <SoloEdicion><button disabled={ocupado} onClick={() => eliminar(a)}>
                         Eliminar
-                      </button>
+                      </button></SoloEdicion>
                     </td>
                   </tr>
                 ))}

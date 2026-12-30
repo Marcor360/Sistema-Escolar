@@ -2,6 +2,7 @@ import * as ExcelJS from 'exceljs';
 import { TIPOS_IMPORTACION } from './importaciones.dto';
 import { CABECERAS } from './importaciones.service';
 import { leerArchivo } from './lectura';
+import { quitarDescripciones } from './listas-plantilla';
 import { crearPlantillaImportacion, COLUMNAS_PLANTILLA } from './plantillas';
 
 for (const tipo of TIPOS_IMPORTACION) {
@@ -16,10 +17,14 @@ for (const tipo of TIPOS_IMPORTACION) {
     expect(datos.views[0]).toMatchObject({ state: 'frozen', ySplit: 1 });
     expect(datos.autoFilter).toBeTruthy();
     const guia = libro.getWorksheet('Instrucciones');
-    const filaGuia = tipo === 'ALUMNOS' ? 8 : ['INSCRIPCIONES','MATERIAS','GRUPOS'].includes(tipo) ? 6 : 7;
+    const filaGuia = tipo === 'ALUMNOS' ? 8 : ['DOCENTES','PERSONAL'].includes(tipo) ? 7 : 6;
     expect(guia?.getCell(`A${filaGuia}`).value).toBe('Campo técnico');
     expect(guia?.getCell(`B${filaGuia}`).value).toBe('Requerido');
     expect(guia?.rowCount).toBe(filaGuia + COLUMNAS_PLANTILLA[tipo].length);
+    COLUMNAS_PLANTILLA[tipo].forEach((campo, indice) => {
+      expect({ campo, ayuda: guia?.getCell(`C${filaGuia + indice + 1}`).value }).toEqual({ campo, ayuda: expect.stringMatching(/\S/) });
+      expect(JSON.stringify(datos.getRow(1).getCell(indice + 1).note)).not.toContain('undefined');
+    });
   });
 }
 
@@ -96,4 +101,22 @@ it.each(['DOCENTES', 'PERSONAL'] as const)('%s: selector de remitente opcional e
   });
   expect(hoja.rowCount).toBe(1);
   expect(String(libro.getWorksheet('Instrucciones')!.getCell('A6').value)).toContain('GoDaddy');
+});
+
+it('ofrece los catálogos reales como lista y lee de vuelta solo el valor elegido', async () => {
+  const opciones = { grupoId: ['12 | 1A · 2027-1 · Centro'], materiaClave: ['MAT-01 | Matemáticas'], numEmpleado: ['E-9 | Ana Ruiz · Centro'] };
+  const libro = crearPlantillaImportacion('ASIGNACIONES', opciones);
+  const hoja = libro.worksheets[0];
+  const reglas = (hoja as unknown as { dataValidations: { find: (rango: string) => { formulae: string[]; allowBlank: boolean } | undefined } }).dataValidations;
+  expect(hoja.name).toBe('ASIGNACIONES');
+  expect(reglas.find('A2:A501')).toMatchObject({ formulae: ['Catalogos!$A$2:$A$2'], allowBlank: false });
+  expect(reglas.find('C2:C501')).toMatchObject({ formulae: ['Catalogos!$C$2:$C$2'], allowBlank: true });
+  hoja.addRow([opciones.grupoId[0], opciones.materiaClave[0], opciones.numEmpleado[0]]);
+  const filas = await leerArchivo(Buffer.from(await libro.xlsx.writeBuffer()), 'asignaciones.xlsx');
+  expect(quitarDescripciones('ASIGNACIONES', filas)).toEqual([{ grupoId: '12', materiaClave: 'MAT-01', numEmpleado: 'E-9' }]);
+});
+
+it('conserva varios planteles y no altera columnas que no son de catálogo', () => {
+  const fila = { plantelIds: '1 | Centro; 2 | Norte', numEmpleado: 'E | 9' };
+  expect(quitarDescripciones('DOCENTES', [fila])).toEqual([{ plantelIds: '1;2', numEmpleado: 'E | 9' }]);
 });

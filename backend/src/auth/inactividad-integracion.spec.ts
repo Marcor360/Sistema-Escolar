@@ -11,6 +11,8 @@ const payload = { sub: 1, sid: 'sesion-uno', ver: 0, kind: 'ACCESS' as const, em
 const usuario = { id: 1, email: 'alumno@example.invalid', nombreCompleto: 'Alumno',
   sessionVersion: 0, activo: true, roles: [{ clave: 'ALUMNO' }] };
 
+const sinSegundoFactor = { activo: async () => false, pendiente: async () => false } as never;
+
 describe('Sesiones inactivas: seguridad de la API', () => {
   beforeEach(() => jest.useFakeTimers({ now: ahora }));
   afterEach(() => jest.useRealTimers());
@@ -27,7 +29,7 @@ describe('Sesiones inactivas: seguridad de la API', () => {
     const usuarios = { findOne: jest.fn().mockResolvedValue({ ...usuario, roles }),
       manager: { getRepository: jest.fn(() => sesiones) } };
     const strategy = new JwtStrategy({ getOrThrow: () => 'test-secret' } as never, usuarios as never,
-      { findOne: jest.fn().mockResolvedValue({ id: 1 }) } as never, {} as never);
+      { findOne: jest.fn().mockResolvedValue({ id: 1 }) } as never, {} as never, sinSegundoFactor);
     return { sesiones, strategy, builder };
   }
 
@@ -77,7 +79,7 @@ describe('Sesiones inactivas: seguridad de la API', () => {
     };
     const jwt = { verify: jest.fn(() => ({ sub: 1, sid: 'sesion-uno', kind: 'REFRESH', portal })) };
     const auth = new AuthService({} as never, {} as never, {} as never, jwt as never,
-      {} as never, {} as never, source as never);
+      {} as never, {} as never, source as never, sinSegundoFactor);
     return { auth, source };
   }
 
@@ -113,7 +115,7 @@ describe('Sesiones inactivas: seguridad de la API', () => {
     };
     const jwt = { verify: jest.fn(() => ({ sub: 1, sid: sesion.id, kind: 'REFRESH', portal: 'MOVIL' })), sign: jest.fn(() => 'token-nuevo') };
     const auth = new AuthService(usuarios as never, {} as never, {} as never, jwt as never,
-      {} as never, {} as never, source as never);
+      {} as never, {} as never, source as never, sinSegundoFactor);
     await expect(auth.refresh(token, 'MOVIL')).resolves.toMatchObject({ accessToken: 'token-nuevo' });
     expect(sesiones.save).toHaveBeenCalledWith(expect.objectContaining({ revocada: false }));
   });

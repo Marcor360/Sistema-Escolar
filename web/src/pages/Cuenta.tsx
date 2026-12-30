@@ -1,3 +1,4 @@
+import { SegundoFactorCuenta } from '../components/SegundoFactorCuenta';
 import { CampoPassword } from '../components/CampoPassword';
 import { FormEvent, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -112,6 +113,7 @@ export default function CuentaPage() {
           </fieldset>
         </form>
         </section>
+        {sesion && !sesion.roles.includes('ALUMNO') && <SegundoFactorCuenta />}
       </div>
     </>
   );

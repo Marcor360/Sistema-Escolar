@@ -2,6 +2,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-libra
 import { createMemoryRouter, RouterProvider } from 'react-router-dom';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { ModuloTrabajo, useModuloTrabajo } from './ModuloTrabajo';
+import { SoloConsulta } from '../auth/SoloConsulta';
 import { useEffect, useState } from 'react';
 import Materias from '../pages/Materias';
 import Finanzas from '../pages/Finanzas';
@@ -70,4 +71,21 @@ it('permite volver a opciones y registrar desde un módulo con consulta inicial'
   expect(await screen.findByRole('heading', { name: 'Gestión de calendario' })).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: /Registrar/ }));
   expect(await screen.findByText('Modo actual: nuevo')).toBeTruthy();
+});
+
+it('en solo consulta oculta los formularios aunque se pidan por dirección directa', async () => {
+  vi.spyOn(api, 'get').mockResolvedValue({ data: { datos: [{ id: 5, estatus: 'PENDIENTE', monto: 100, descuento: 0, recargo: 0, descripcion: 'Certificado', alumno: { matricula: 'A1' } }], total: 1, pagina: 1, porPagina: 10 } });
+  const abrir = (ruta: string) => {
+    const modulo = <ModuloTrabajo titulo="Finanzas" acciones={[{ titulo: 'Cargos', detalle: 'Consultar', vista: 'cargos' }, { titulo: 'Programar', detalle: 'Cuotas', vista: 'programaciones', soloEdicion: true }, { titulo: 'Registrar pago', detalle: 'Alta', vista: 'pago-nuevo' }]} vistas={['editar']}><Finanzas /></ModuloTrabajo>;
+    return render(<RouterProvider router={createMemoryRouter([{ path: '/finanzas', element: <SoloConsulta>{modulo}</SoloConsulta> }], { initialEntries: [ruta] })} />);
+  };
+  for (const vista of ['pago-nuevo', 'programaciones', 'editar&id=5']) {
+    const { unmount } = abrir(`/finanzas?vista=${vista}`);
+    expect(await screen.findByRole('button', { name: /Cargos/ })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /Registrar pago|Programar/ })).toBeNull();
+    unmount();
+  }
+  abrir('/finanzas?vista=cargos');
+  expect(await screen.findByText('Certificado')).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Cancelar cargo' })).toBeNull();
 });

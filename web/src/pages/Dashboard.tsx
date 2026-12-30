@@ -1,3 +1,4 @@
+import { usePuedeVer } from '../auth/SoloConsulta';
 import { ResumenControlEscolar } from '../components/ResumenControlEscolar';
 import { CentroPendientes } from '../components/CentroPendientes';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -35,7 +36,7 @@ interface Plantel {
 }
 
 export default function DashboardPage() {
-  const { sesion, tieneRol } = useAuth();
+  const { sesion, tieneRol } = useAuth(), puedeVer = usePuedeVer();
   const [plantelId, setPlantelId] = useState('');
   const rolPrincipal = sesion?.roles.includes('SUPERADMIN')
     ? 'SUPERADMIN'
@@ -43,7 +44,9 @@ export default function DashboardPage() {
       ? 'ADMINISTRATIVO'
       : sesion?.roles.includes('FINANZAS')
         ? 'FINANZAS'
-        : 'MAESTRO';
+        : sesion?.roles.includes('DIRECTOR')
+          ? 'DIRECTOR'
+          : 'MAESTRO';
   const contextoRol = {
     SUPERADMIN: {
       titulo: 'Supervisión institucional',
@@ -57,10 +60,14 @@ export default function DashboardPage() {
       titulo: 'Gestión financiera',
       detalle: 'Revisa cobranza, saldos pendientes y operaciones financieras.',
     },
+    DIRECTOR: {
+      titulo: 'Dirección de plantel',
+      detalle: 'Consulta alumnos, docentes, calificaciones y finanzas de tus planteles.',
+    },
     MAESTRO: { titulo: 'Espacio docente', detalle: 'Accede a tus clases, evaluaciones y actividades del calendario.' },
   }[rolPrincipal];
   const tieneVariosRoles = (sesion?.roles.length ?? 0) > 1 && !sesion?.roles.includes('SUPERADMIN');
-  const puedeVerResumen = tieneRol('SUPERADMIN', 'ADMINISTRATIVO', 'FINANZAS');
+  const puedeVerResumen = puedeVer('ADMINISTRATIVO', 'FINANZAS');
   const { datos: planteles } = useDatos<Plantel[]>(() => api.get('/planteles/mios').then((r) => r.data), []);
   const [resumen, setResumen] = useState<Resumen | null>(null);
   const [cargando, setCargando] = useState(false);
@@ -151,8 +158,8 @@ export default function DashboardPage() {
     (metrica) =>
       tieneRol('SUPERADMIN') ||
       (['Cobrado este mes', 'Saldo pendiente', 'Cargos con adeudo', 'Alumnos con saldo', 'Sin abonos pendientes', 'Con abonos parciales', 'Alumnos con vencidos'].includes(metrica.etiqueta)
-        ? tieneRol('FINANZAS')
-        : tieneRol('ADMINISTRATIVO')),
+        ? puedeVer('FINANZAS')
+        : puedeVer('ADMINISTRATIVO')),
   );
 
   const accesos = [
@@ -169,6 +176,14 @@ export default function DashboardPage() {
           { ruta: '/finanzas?vista=contactos', titulo: 'Seguimiento de pagos', detalle: 'Revisa alumnos con saldo y prepara recordatorios' },
           { ruta: '/finanzas', titulo: 'Finanzas', detalle: 'Da seguimiento a cargos y pagos' },
           { ruta: '/alumnos', titulo: 'Alumnos', detalle: 'Consulta datos de familias' },
+        ]
+      : []),
+    ...(sesion?.roles.includes('DIRECTOR')
+      ? [
+          { ruta: '/boletas', titulo: 'Boletas', detalle: 'Da seguimiento a revisiones y comentarios' },
+          { ruta: '/alumnos', titulo: 'Alumnos', detalle: 'Consulta expedientes e historial' },
+          { ruta: '/calificaciones', titulo: 'Calificaciones', detalle: 'Consulta notas y actas por clase' },
+          { ruta: '/finanzas', titulo: 'Finanzas', detalle: 'Consulta cobranza, cargos y pagos' },
         ]
       : []),
     ...(sesion?.roles.includes('MAESTRO')
@@ -244,9 +259,9 @@ export default function DashboardPage() {
         </section>
       )}
 
-      {plantelId && tieneRol('ADMINISTRATIVO','SUPERADMIN') && <ResumenControlEscolar key={plantelId} plantel={plantelId}/>}
+      {plantelId && puedeVer('ADMINISTRATIVO') && <ResumenControlEscolar key={plantelId} plantel={plantelId}/>}
       <CentroPendientes plantelIdExterno={plantelId} />
-      {tieneRol('FINANZAS') && <GraficaCobranza plantelId={plantelId} />}
+      {puedeVer('FINANZAS') && <GraficaCobranza plantelId={plantelId} />}
 
       <div className="dashboard-columnas">
         <section className="panel panel-eventos" aria-labelledby="titulo-eventos">

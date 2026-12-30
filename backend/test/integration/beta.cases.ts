@@ -9,7 +9,7 @@ import { hashPasswordNueva, compararPassword } from '../../src/common/password-b
 import { createHash, randomUUID } from 'crypto';
 import { instanteActividad } from '../../src/auth/sesion-inactividad';
 import { AuthService } from '../../src/auth/auth.service';
-import { ContextoIntegracion } from './contexto';
+import { ContextoIntegracion, conSesion } from './contexto';
 import { expect, it, jest } from '@jest/globals';
 import * as ExcelJS from 'exceljs';
 import {
@@ -32,7 +32,7 @@ export function registrarBeta(ctx: ContextoIntegracion) {
     const password = 'Activacion_Segura_42!';
     const nuevo = await usuarios.save({ email: `activacion_${ctx.sufijo}@example.invalid`, nombre: 'Activación', apellidoPaterno: 'Prueba', activo: true, activacionPendiente: false, passwordHash: await hashPasswordNueva(password), roles: root.roles });
     const auth = ctx.app.get(AuthService), activacion = ctx.app.get(ActivacionService);
-    const previa = await auth.login(nuevo.email, password, 'WEB');
+    const previa = await conSesion(auth.login(nuevo.email, password, 'WEB'));
     await usuarios.update(nuevo.id, { activacionPendiente: true });
     await expect(auth.login(nuevo.email, password, 'WEB')).rejects.toThrow();
     await expect(auth.refresh(previa.refreshToken, 'WEB')).rejects.toThrow();
@@ -90,7 +90,7 @@ export function registrarBeta(ctx: ContextoIntegracion) {
     const usuario = await ctx.dataSource.getRepository(Usuario).findOneByOrFail({ id: ctx.superadminId });
     await ctx.emitirToken(usuario.email);
     const auth = ctx.app.get(AuthService);
-    const tokens = await auth.login(usuario.email!, ctx.passwords.get(usuario.email!) ?? 'Integracion_Segura_42!', 'WEB');
+    const tokens = await conSesion(auth.login(usuario.email!, ctx.passwords.get(usuario.email!) ?? 'Integracion_Segura_42!', 'WEB'));
     const sid = JSON.parse(Buffer.from(tokens.accessToken.split('.')[1], 'base64url').toString()).sid as string;
     const repo = ctx.dataSource.getRepository(Sesion);
     await repo.update({ id: sid }, { ultimaActividadEn: new Date(Date.now() - 120000) });

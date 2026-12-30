@@ -2,7 +2,7 @@
   "expo": {
     "name": "Sistema Escolar Portal Alumno",
     "slug": "sistema-escolar",
-    "version": "1.44.8",
+    "version": "1.46.0",
     "orientation": "portrait",
     "userInterfaceStyle": "automatic",
     "ios": {

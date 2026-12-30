@@ -1,3 +1,4 @@
+import { ActivarSegundoFactor } from '../components/ActivarSegundoFactor';
 import { CampoPassword } from '../components/CampoPassword';
 import { createContext, useContext, useEffect, useRef, useState, ReactNode } from 'react';
 import { api, establecerToken, obtenerTokenSesion, renovarSesion, mensajeDeError, registrarSesionExpirada } from '../api/client';
@@ -9,13 +10,18 @@ export interface Sesion {
   nombre: string;
   roles: string[];
   passwordChangeRequired?: boolean;
+  segundoFactorPendiente?: boolean;
 }
+
+type Acceso = { accessToken: string; usuario: Sesion };
 
 interface AuthValue {
   sesion: Sesion | null;
   cargando: boolean;
   errorInicio: boolean;
-  login: (email: string, password: string) => Promise<void>;
+  /** Devuelve el desafío cuando la cuenta usa verificación en dos pasos. */
+  login: (email: string, password: string) => Promise<string | null>;
+  verificarSegundoFactor: (desafio: string, codigo: string) => Promise<void>;
   logout: () => Promise<void>;
   finalizarSesionLocal: () => void;
   tieneRol: (...roles: string[]) => boolean;
@@ -54,12 +60,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       return;
     }
     renovarSesion().then(() => api.get<{
-      id: number; email: string; nombreCompleto: string; roles: { clave: string }[]; passwordChangeRequired: boolean;
+      id: number; email: string; nombreCompleto: string; roles: { clave: string }[]; passwordChangeRequired: boolean; segundoFactorPendiente?: boolean;
     }>('/auth/me')).then(({ data }) => {
       if (!activo || cierreLocalActivo()) return;
       const actual: Sesion = {
         sub: data.id, email: data.email, nombre: data.nombreCompleto,
         roles: data.roles.map((rol) => rol.clave), passwordChangeRequired: data.passwordChangeRequired,
+        segundoFactorPendiente: data.segundoFactorPendiente,
       };
 
       setSesion(actual);
@@ -77,14 +84,26 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => { registrarSesionExpirada(() => setSesion(null)); return () => registrarSesionExpirada(null); }, []);
 
+  const abrirSesion = ({ accessToken, usuario }: Acceso) => {
+    iniciarActividadAutenticada();
+    establecerToken(accessToken);
+    setSesion(usuario);
+  };
+
   const login = async (email: string, password: string) => {
     // Un refresh de logout antiguo no debe sobrescribir la cookie del login nuevo.
     cancelarRevocacion.current?.abort();
     await revocacion.current;
-    const { data } = await api.post('/auth/login', { email, password, dispositivoId: dispositivoDelNavegador() });
-    iniciarActividadAutenticada();
-    establecerToken(data.accessToken);
-    setSesion(data.usuario);
+    const { data } = await api.post<Acceso | { segundoFactorRequerido: true; desafio: string }>('/auth/login',
+      { email, password, dispositivoId: dispositivoDelNavegador() });
+    if ('desafio' in data) return data.desafio;
+    abrirSesion(data);
+    return null;
+  };
+
+  const verificarSegundoFactor = async (desafio: string, codigo: string) => {
+    const { data } = await api.post<Acceso>('/auth/login/verificacion', { desafio, codigo, dispositivoId: dispositivoDelNavegador() });
+    abrirSesion(data);
   };
 
   const cerrarLocal = (motivo: 'manual' | 'inactividad') => {
@@ -213,13 +232,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     (sesion.roles.includes('SUPERADMIN') || roles.some((r) => sesion.roles.includes(r)));
 
   return (
-    <AuthContext.Provider value={{ sesion, cargando, errorInicio, login, logout, finalizarSesionLocal, tieneRol }}>
-      {sesion?.passwordChangeRequired ? <CambiarTemporal alCambiar={finalizarSesionLocal} /> : children}
+    <AuthContext.Provider value={{ sesion, cargando, errorInicio, login, verificarSegundoFactor, logout, finalizarSesionLocal, tieneRol }}>
+      {sesion?.passwordChangeRequired ? <CambiarTemporal alCambiar={finalizarSesionLocal} />
+        : sesion?.segundoFactorPendiente ? (
+          <ExigirSegundoFactor salir={() => void logout()} alTerminar={() => setSesion({ ...sesion, segundoFactorPendiente: false })} />
+        ) : children}
     </AuthContext.Provider>
   );
 }
 
 export const useAuth = () => useContext(AuthContext);
+
+function ExigirSegundoFactor({ alTerminar, salir }: { alTerminar: () => void; salir: () => void }) {
+  return <main className="panel pantalla-verificacion"><h1>Activa la verificación en dos pasos</h1>
+    <p>Tu rol da acceso a información sensible. Antes de continuar, vincula tu teléfono para proteger la cuenta.</p>
+    <ActivarSegundoFactor alTerminar={alTerminar} />
+    <button type="button" className="enlace" onClick={salir}>Cerrar sesión</button></main>;
+}
 
 function CambiarTemporal({ alCambiar }: { alCambiar: () => void }) {
   const [actual, setActual] = useState(''); const [nueva, setNueva] = useState('');
