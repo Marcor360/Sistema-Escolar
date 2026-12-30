@@ -13,6 +13,7 @@ import { Plantel } from './plantel.entity';
 import { Usuario } from './usuario.entity';
 import type { TipoTramite } from '../seguimiento/tipos-tramite';
 @Entity('tramites')
+@Index('idx_tramite_alumno', ['alumnoId'])
 @Index('idx_tramite_plantel_estado', ['plantelId', 'estado'])
 export class Tramite {
   @PrimaryGeneratedColumn() id!: number;

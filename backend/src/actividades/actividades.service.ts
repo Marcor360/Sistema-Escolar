@@ -1,5 +1,7 @@
 import { ClaseEvaluacion, escalaDe, esRegimenNuevo, notaEnEscala, parcialesDe } from '../common/regimen-evaluacion';
-import { clasesRecursadas, recursaClase } from '../recursamientos/acceso-recursamiento';
+import { recursaClase } from '../recursamientos/acceso-recursamiento';
+import { clasesDeAlumno } from '../common/clases-alumno';
+import { PaginacionDto } from '../common/paginacion.dto';
 import { programarLimpieza } from '../archivos/archivo-limpieza.service';
 import { basename } from 'path';
 import { BitacoraAcademica } from '../entities/bitacora-academica.entity';
@@ -22,6 +24,8 @@ import { Entrega } from '../entities/entrega.entity';
 import { Material } from '../entities/material.entity';
 import { GrupoMateria } from '../entities/grupo-materia.entity';
 import { Inscripcion } from '../entities/inscripcion.entity';
+import { Alumno } from '../entities/alumno.entity';
+import { ParticipacionAsignatura } from '../entities/participacion-asignatura.entity';
 import { AlumnosService } from '../alumnos/alumnos.service';
 import { DocentesService } from '../docentes/docentes.service';
 import { JwtUser } from '../common/current-user.decorator';
@@ -40,6 +44,9 @@ async function limpiarArchivoFallido(archivo?: Express.Multer.File): Promise<voi
     await unlink(archivo.path).catch((): undefined => undefined);
   }
 }
+
+/** Bloquea solo la fila pedida; con las relaciones se bloquearían también docente, plantel, ciclo y roles. */
+const bloqueoDeFila = { lock: { mode: 'pessimistic_write' }, loadEagerRelations: false } as const;
 
 @Injectable()
 export class ActividadesService {
@@ -230,6 +237,34 @@ export class ActividadesService {
     return { datos: datos.map((e) => this.proyectarEntrega(e, actividad.grupoMateria)), total, pagina: q.pagina, porPagina: q.porPagina };
   }
 
+  /** Alumnos de la clase, inscritos o recursantes, que aún no entregan la actividad. */
+  async alumnosSinEntrega(id: number, q: PaginacionDto, user: JwtUser) {
+    const actividad = await this.obtener(id);
+    const clase = await this.validarPropiedad(actividad.grupoMateriaId, user);
+    const consulta = this.dataSource.getRepository(Alumno).createQueryBuilder('al');
+    const existe = (entidad: typeof Inscripcion | typeof ParticipacionAsignatura | typeof Entrega, alias: string, condicion: string) =>
+      `EXISTS (${consulta.subQuery().select('1').from(entidad, alias).where(`${alias}.alumno_id = al.id AND ${condicion}`).getQuery()})`;
+    const [alumnos, total] = await consulta
+      .innerJoin('al.usuario', 'u')
+      .select(['al.id', 'al.matricula', 'u.id', 'u.nombre', 'u.apellidoPaterno'])
+      .where('al.estatus = :alumnoActivo AND u.activo = :activo', { alumnoActivo: 'ACTIVO', activo: true })
+      .andWhere(
+        `(${existe(Inscripcion, 'i', 'i.grupo_id = :grupoId AND i.estatus = :activa')}
+          OR ${existe(ParticipacionAsignatura, 'p', 'p.grupo_materia_id = :claseId AND p.estado = :activa')})`,
+        { grupoId: clase.grupoId, claseId: clase.id, activa: 'ACTIVA' },
+      )
+      .andWhere(`NOT ${existe(Entrega, 'e', 'e.actividad_id = :id')}`, { id })
+      .orderBy('al.matricula', 'ASC')
+      .skip((q.pagina - 1) * q.porPagina)
+      .take(q.porPagina)
+      .getManyAndCount();
+    return {
+      datos: alumnos.map(({ id: alumnoId, matricula, usuario: { nombre, apellidoPaterno } }) => (
+        { id: alumnoId, matricula, nombre, apellidoPaterno })),
+      total, pagina: q.pagina, porPagina: q.porPagina,
+    };
+  }
+
   async listarPorGrupoMateria(grupoMateriaId: number, user: JwtUser) {
     if (user.roles.includes('ALUMNO')) await this.validarAlumnoEnGrupoMateria(grupoMateriaId, user);
     else await this.validarPropiedad(grupoMateriaId, user);
@@ -262,7 +297,7 @@ export class ActividadesService {
     if (dto.parcial !== undefined && ![0,...parcialesDe(clase)].includes(dto.parcial)) throw new BadRequestException('Parcial no válido para la clase');
     return this.dataSource.transaction(async (manager) => {
       const actividades = manager.getRepository(Actividad);
-      const actividad = await actividades.findOne({ where: { id }, lock: { mode: 'pessimistic_write' } });
+      const actividad = await actividades.findOne({ where: { id }, ...bloqueoDeFila });
       if (!actividad) throw new NotFoundException('Actividad no encontrada');
       Object.assign(actividad, {
         titulo: dto.titulo ?? actividad.titulo,
@@ -277,7 +312,8 @@ export class ActividadesService {
               ? new Date(dto.fechaEntrega)
               : null,
       });
-      return this.proyectarActividad(await actividades.save(actividad));
+      const guardada = await actividades.save(actividad);
+      return this.proyectarActividad({ ...guardada, grupoMateria: referencia.grupoMateria });
     });
   }
 
@@ -286,7 +322,7 @@ export class ActividadesService {
     await this.validarPropiedad(actividad.grupoMateriaId, user);
     return this.dataSource.transaction(async (manager) => {
       const actividades = manager.getRepository(Actividad);
-      const actual = await actividades.findOne({ where: { id }, lock: { mode: 'pessimistic_write' } });
+      const actual = await actividades.findOne({ where: { id }, ...bloqueoDeFila });
       if (!actual) throw new NotFoundException('Actividad no encontrada');
       await actividades.update(id, { activo: false });
       return { ok: true };
@@ -305,18 +341,19 @@ export class ActividadesService {
     try {
       if (archivo) await validarContenidoArchivo(archivo);
       const resultado = await this.dataSource.transaction(async (manager) => {
-        const actividad = await manager.getRepository(Actividad).findOne({
-          where: { id: actividadId },
-          lock: { mode: 'pessimistic_write' },
-        });
+        const actividad = await manager.getRepository(Actividad).findOne({ where: { id: actividadId }, ...bloqueoDeFila });
         if (!actividad) throw new NotFoundException('Actividad no encontrada');
         if (!actividad.activo) throw new ConflictException('La actividad ya no admite entregas');
-        const { alumno } = await this.validarAlumnoEnGrupoMateria(actividad.grupoMateriaId, user, manager);
+        const { alumno, gm } = await this.validarAlumnoEnGrupoMateria(actividad.grupoMateriaId, user, manager);
         const entregas = manager.getRepository(Entrega);
-        const previa = await entregas.findOne({
+        // Se localiza sin bloquear: en MySQL, bloquear una entrega inexistente reserva el hueco del índice
+        // y dos envíos a actividades contiguas se bloquean entre sí.
+        const existente = await entregas.findOne({
           where: { actividadId, alumnoId: alumno.id },
-          lock: { mode: 'pessimistic_write' },
+          select: { id: true },
+          loadEagerRelations: false,
         });
+        const previa = existente && (await entregas.findOne({ where: { id: existente.id }, ...bloqueoDeFila }));
         const entrega = previa ?? entregas.create({ actividadId, alumnoId: alumno.id });
         if (previa?.estatus === 'CALIFICADA') throw new ConflictException('Una entrega calificada no admite reentrega');
         if (dto.respuestaTexto !== undefined) {
@@ -339,7 +376,7 @@ export class ActividadesService {
         const ahora = new Date();
         entrega.estatus = actividad.fechaEntrega !== null && ahora > actividad.fechaEntrega ? 'TARDE' : 'ENTREGADA';
         entrega.fechaEntregado = ahora;
-        return this.proyectarEntregaPropia(await entregas.save(entrega), actividad.grupoMateria);
+        return this.proyectarEntregaPropia(await entregas.save(entrega), gm);
       });
       if (reemplazo.anterior && archivo) {
         const nombre = reemplazo.anterior.replace(/^\/uploads\//, '');
@@ -370,7 +407,7 @@ export class ActividadesService {
     if (dto.calificacion < 0 || dto.calificacion > escala) throw new BadRequestException(`Calificación entre 0 y ${escala}`);
     return this.dataSource.transaction(async (manager) => {
       const entregas = manager.getRepository(Entrega);
-      const actual = await entregas.findOne({ where: { id: entregaId }, lock: { mode: 'pessimistic_write' } });
+      const actual = await entregas.findOne({ where: { id: entregaId }, ...bloqueoDeFila });
       if (!actual) throw new NotFoundException('Entrega no encontrada');
       const anterior = actual.calificacion, escalaAnterior = actual.escalaMaxima ?? 100;
       if (actual.calificacion === null || notaEnEscala({calificacion:actual.calificacion,escalaMaxima:actual.escalaMaxima},clase) !== dto.calificacion) {
@@ -384,36 +421,37 @@ export class ActividadesService {
     });
   }
 
+  /** Primero lo pendiente, por fecha límite; al final lo entregado, de lo más reciente a lo más antiguo. */
   async consultarMisTareas(user: JwtUser, q: ConsultarClaseDto) {
     const alumno = await this.alumnos.obtenerPorUsuario(user.sub);
-    const inscripciones = await this.inscripciones.find({ where: { ...inscripcionVigente, alumnoId: alumno.id } });
-    const recursadas = await clasesRecursadas(this.dataSource.manager, alumno.id);
-    if (!inscripciones.length && !recursadas.length)
-      return { datos: [], total: 0, pagina: q.pagina, porPagina: q.porPagina };
-    const gms = await this.grupoMaterias.find({
-      where: [
-        ...(inscripciones.length ? [{ grupoId: In(inscripciones.map((i) => i.grupoId)) }] : []),
-        ...(recursadas.length ? [{ id: In(recursadas) }] : []),
-      ],
-    });
-    const ids = gms.filter((g) => g.grupo.activo).map((g) => g.id);
-    if (!ids.length) return { datos: [], total: 0, pagina: q.pagina, porPagina: q.porPagina };
-    const [datos, total] = await this.actividades.findAndCount({
-      where: { grupoMateriaId: In(ids), activo: true },
-      order: { fechaEntrega: 'ASC', id: 'ASC' },
-      skip: (q.pagina - 1) * q.porPagina,
-      take: q.porPagina,
-    });
-    const entregas = datos.length
-      ? await this.entregas.find({ where: { alumnoId: alumno.id, actividadId: In(datos.map((a) => a.id)) } })
-      : [];
+    const clases = await clasesDeAlumno(this.dataSource.manager, alumno.id);
+    const pagina = { pagina: q.pagina, porPagina: q.porPagina };
+    if (!clases.length) return { datos: [], total: 0, ...pagina };
+    const total = await this.actividades.countBy({ grupoMateriaId: In(clases), activo: true });
+    const orden = await this.actividades
+      .createQueryBuilder('a')
+      .leftJoin(Entrega, 'e', 'e.actividad_id = a.id AND e.alumno_id = :alumnoId', { alumnoId: alumno.id })
+      .select('a.id', 'id')
+      .where('a.grupo_materia_id IN (:...clases) AND a.activo = :activo', { clases, activo: true })
+      .orderBy('CASE WHEN e.id IS NULL THEN 0 ELSE 1 END', 'ASC')
+      .addOrderBy('e.fecha_entregado', 'DESC')
+      .addOrderBy('CASE WHEN a.fecha_entrega IS NULL THEN 1 ELSE 0 END', 'ASC')
+      .addOrderBy('a.fecha_entrega', 'ASC')
+      .addOrderBy('a.id', 'ASC')
+      .offset((q.pagina - 1) * q.porPagina)
+      .limit(q.porPagina)
+      .getRawMany<{ id: number }>();
+    const tareas = await this.tareasConEntrega(orden.map((fila) => fila.id), alumno.id);
+    const porId = new Map(tareas.map((t) => [t.id, t]));
+    return { datos: orden.flatMap((fila) => porId.get(fila.id) ?? []), total, ...pagina };
+  }
+
+  private async tareasConEntrega(ids: number[], alumnoId: number) {
+    if (!ids.length) return [];
+    const actividades = await this.actividades.find({ where: { id: In(ids) }, order: { fechaEntrega: 'ASC' } });
+    const entregas = await this.entregas.find({ where: { alumnoId, actividadId: In(ids) }, loadEagerRelations: false });
     const porActividad = new Map(entregas.map((e) => [e.actividadId, e]));
-    return {
-      datos: datos.map((a) => this.proyectarTarea(a, porActividad.get(a.id))),
-      total,
-      pagina: q.pagina,
-      porPagina: q.porPagina,
-    };
+    return actividades.map((a) => this.proyectarTarea(a, porActividad.get(a.id)));
   }
 
   async siguientePendiente(id:number,user:JwtUser){
@@ -426,41 +464,22 @@ export class ActividadesService {
   async tareaAlumno(id:number,user:JwtUser){
     const actividad=await this.obtener(id);
     if(!actividad.activo)throw new NotFoundException('La actividad ya no está disponible');
-    const {alumno,gm}=await this.validarAlumnoEnGrupoMateria(actividad.grupoMateriaId,user);
+    const {alumno}=await this.validarAlumnoEnGrupoMateria(actividad.grupoMateriaId,user);
     const entrega=await this.entregas.findOne({where:{alumnoId:alumno.id,actividadId:id},loadEagerRelations:false});
-    return {id,titulo:actividad.titulo,tipo:actividad.tipo,parcial:actividad.parcial,fechaEntrega:actividad.fechaEntrega,
-      grupoMateria:{materia:{clave:gm.materia.clave,nombre:gm.materia.nombre}},
-      entrega:entrega?{estatus:entrega.estatus,...this.notaEntrega(entrega,gm),respuestaTexto:entrega.respuestaTexto,comentarioAlumno:entrega.comentarioAlumno,comentarioDocente:entrega.comentarioDocente}:null};
+    return this.proyectarTarea(actividad,entrega??undefined);
   }
 
   /** Tareas del alumno autenticado con el estado de su entrega. */
   async misTareas(user: JwtUser) {
     const alumno = await this.alumnos.obtenerPorUsuario(user.sub);
-    const inscripciones = await this.inscripciones.find({
-      where: { ...inscripcionVigente, alumnoId: alumno.id },
-    });
-    const recursadas = await clasesRecursadas(this.dataSource.manager, alumno.id);
-    if (!inscripciones.length && !recursadas.length) return [];
-    const gms = await this.grupoMaterias.find({
-      where: [
-        ...(inscripciones.length ? [{ grupoId: In(inscripciones.map((i) => i.grupoId)) }] : []),
-        ...(recursadas.length ? [{ id: In(recursadas) }] : []),
-      ],
-    });
-    const gruposActivos = gms.filter((gm) => gm.grupo.activo);
-    if (gruposActivos.length === 0) return [];
-
+    const clases = await clasesDeAlumno(this.dataSource.manager, alumno.id);
+    if (!clases.length) return [];
     const actividades = await this.actividades.find({
-      where: { grupoMateriaId: In(gruposActivos.map((g) => g.id)), activo: true },
-      order: { fechaEntrega: 'ASC' },
+      where: { grupoMateriaId: In(clases), activo: true },
+      select: { id: true },
+      loadEagerRelations: false,
     });
-    if (actividades.length === 0) return [];
-
-    const entregas = await this.entregas.find({
-      where: { alumnoId: alumno.id, actividadId: In(actividades.map((a) => a.id)) },
-    });
-    const porActividad = new Map(entregas.map((e) => [e.actividadId, e]));
-    return actividades.map((a) => this.proyectarTarea(a, porActividad.get(a.id)));
+    return this.tareasConEntrega(actividades.map((a) => a.id), alumno.id);
   }
 
   // ---- Materiales ----

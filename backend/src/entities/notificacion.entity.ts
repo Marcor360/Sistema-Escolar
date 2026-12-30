@@ -1,6 +1,7 @@
-import { Column, CreateDateColumn, Entity, PrimaryGeneratedColumn } from 'typeorm';
+import { Column, Index, CreateDateColumn, Entity, PrimaryGeneratedColumn } from 'typeorm';
 
 @Entity('notificaciones')
+@Index('idx_notificacion_usuario', ['usuarioId', 'createdAt'])
 export class Notificacion {
   @PrimaryGeneratedColumn() id!: number;
   @Column() usuarioId!: number;

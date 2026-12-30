@@ -15,6 +15,7 @@ export type PagoEstatus = 'CONFIRMADO' | 'PENDIENTE' | 'FALLIDO' | 'CANCELADO';
   where: 'orden_pago_id IS NOT NULL',
 })
 @Entity('pagos')
+@Index('idx_pago_cargo', ['cargoId'])
 export class Pago {
   @PrimaryGeneratedColumn() id!: number;
   @Index('idx_pago_plantel') @Column() plantelId!: number;

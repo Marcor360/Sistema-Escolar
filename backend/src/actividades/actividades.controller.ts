@@ -24,6 +24,7 @@ import {
   CrearActividadDto,
   EntregarDto,
 } from './actividades.dto';
+import { PaginacionDto } from '../common/paginacion.dto';
 import { JwtAuthGuard } from '../common/jwt-auth.guard';
 import { RolesGuard } from '../common/roles.guard';
 import { Roles } from '../common/roles.decorator';
@@ -83,6 +84,12 @@ export class ActividadesController {
     @CurrentUser() user: JwtUser,
   ) {
     return this.service.consultarEntregas(id, q, user);
+  }
+
+  @Get('actividades/:id/sin-entrega')
+  @Roles('MAESTRO', 'ADMINISTRATIVO')
+  sinEntrega(@Param('id', ParseIntPipe) id: number, @Query() q: PaginacionDto, @CurrentUser() user: JwtUser) {
+    return this.service.alumnosSinEntrega(id, q, user);
   }
 
   @Get('alumnos/me/tareas/listado')

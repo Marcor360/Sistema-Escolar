@@ -1,8 +1,9 @@
-import { Column, CreateDateColumn, Entity, JoinColumn, ManyToOne, PrimaryGeneratedColumn, Unique } from 'typeorm';
+import { Column, CreateDateColumn, Entity, Index, JoinColumn, ManyToOne, PrimaryGeneratedColumn, Unique } from 'typeorm';
 import { Alumno } from './alumno.entity';
 import { Grupo } from './grupo.entity';
 
 @Entity('inscripciones')
+@Index('idx_inscripcion_grupo', ['grupoId', 'estatus'])
 @Unique('uq_insc', ['alumnoId', 'grupoId'])
 export class Inscripcion {
   @PrimaryGeneratedColumn() id!: number;

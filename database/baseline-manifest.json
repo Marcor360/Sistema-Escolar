@@ -78,7 +78,9 @@
         "migracion_resoluciones_documentadas.sql",
         "migracion_revision_resoluciones.sql",
         "migracion_historial_distribucion.sql",
-        "migracion_revision_curricular_alumno.sql"
+        "migracion_revision_curricular_alumno.sql",
+        "migracion_indices_aula.sql",
+        "migracion_temas_cuatro_parciales.sql"
       ]
     },
     "sqlserver": {
@@ -157,7 +159,9 @@
         "migracion_resoluciones_documentadas.sql",
         "migracion_revision_resoluciones.sql",
         "migracion_historial_distribucion.sql",
-        "migracion_revision_curricular_alumno.sql"
+        "migracion_revision_curricular_alumno.sql",
+        "migracion_indices_aula.sql",
+        "migracion_temas_cuatro_parciales.sql"
       ]
     }
   }

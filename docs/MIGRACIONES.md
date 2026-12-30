@@ -86,3 +86,10 @@ El manifiesto define 19 incrementales, en este orden para ambos motores (corte 2
 La octava agrega carpetas/archivos de biblioteca y sus referencias e índices. La novena agrega sesiones.ultima_actividad_en nullable; sesiones anteriores requieren reautenticación al activar el control de API. Aplicar el esquema antes del backend y actualizar clientes web/Expo coordinados. La décima agrega usuarios.activacion_pendiente con default false y activacion_tokens; no cambia las cuentas históricas. La conexión de altas y clientes se incorporó después en #62–#66; requiere SMTP institucional operativo. Aplicarla tras respaldo antes de desplegar el servicio de activación. El baseline no se reemplaza. Las migraciones antiguas declaradas en incluye ya forman parte del baseline v1; no reaplicarlas por seguir una lista histórica.
 
 Pendientes en el manifiesto significa posteriores al baseline, no necesariamente sin aplicar en un servidor. Consultar el historial mediante db:migrate:status y contrastarlo con el esquema real. La depuración documental no aplica migraciones ni modifica datos.
+
+## Aula y tareas 1.48.2
+
+- `migracion_indices_aula.sql`: índices por clase, alumno y usuario. MySQL ya indexaba las claves foráneas; SQL Server no lo hace por sí solo. En SQL Server también repone, solo si faltan, tres índices ausentes en `baseline_v1`.
+- `migracion_temas_cuatro_parciales.sql`: `temas.parcial` admite 1 a 4. La API sigue rechazando el cuarto parcial en clases históricas de tres.
+
+Ninguna modifica ni elimina registros.

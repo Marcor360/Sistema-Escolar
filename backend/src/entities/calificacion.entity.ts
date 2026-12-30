@@ -1,5 +1,5 @@
 import {
-  Column, CreateDateColumn, Entity, JoinColumn, ManyToOne,
+  Column, CreateDateColumn, Entity, Index, JoinColumn, ManyToOne,
   PrimaryGeneratedColumn, Unique, UpdateDateColumn,
 } from 'typeorm';
 import { decimalTransformer } from '../common/decimal.transformer';
@@ -8,6 +8,7 @@ import { GrupoMateria } from './grupo-materia.entity';
 
 /** Nota original y escala de captura; parcial 0 = sustitución Final manual. */
 @Entity('calificaciones')
+@Index('idx_calificacion_clase', ['grupoMateriaId'])
 @Unique('uq_calif', ['alumnoId', 'grupoMateriaId', 'parcial'])
 export class Calificacion {
   @PrimaryGeneratedColumn() id!: number;

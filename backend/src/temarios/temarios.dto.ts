@@ -16,8 +16,8 @@ export class CamposTemaDto {
   @IsOptional() @IsDateString({ strict: true }) @Matches(/(Z|[+-]\d{2}:\d{2})$/) desde?: string | null;
   @ApiPropertyOptional({type:String,format:'date-time',nullable:true})
   @IsOptional() @IsDateString({ strict: true }) @Matches(/(Z|[+-]\d{2}:\d{2})$/) hasta?: string | null;
-  @ApiPropertyOptional({minimum:1,maximum:3,nullable:true})
-  @IsOptional() @IsInt() @Min(1) @Max(3) parcial?: number | null;
+  @ApiPropertyOptional({minimum:1,maximum:4,nullable:true})
+  @IsOptional() @IsInt() @Min(1) @Max(4) parcial?: number | null;
   @ApiPropertyOptional({type:String,nullable:true,description:'Enlace HTTPS'})
   @IsOptional() @IsUrl({ protocols: ['https'], require_protocol: true, require_valid_protocol: true }) @MaxLength(1000) enlace?: string | null;
 }

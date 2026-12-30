@@ -11,6 +11,8 @@ import { ScopeService } from '../planteles/scope.service';
 import { exigirGrupoVigente, inscripcionVigente } from '../common/contexto-academico';
 import { recursaClase } from '../recursamientos/acceso-recursamiento';
 import { validarContenidoArchivo } from '../common/validar-archivo';
+import { parcialesDe } from '../common/regimen-evaluacion';
+import { mimePorNombre } from '../common/tipos-archivo';
 import { uploadsPath } from '../common/uploads-path';
 import { programarLimpieza } from '../archivos/archivo-limpieza.service';
 import { CancelarTemaDto, ConsultarTemasDto, CrearTemaDto, EditarTemaDto } from './temarios.dto';
@@ -58,7 +60,8 @@ export class TemariosService {
     if (t.desde && t.hasta && t.hasta < t.desde) throw new BadRequestException('La fecha límite debe ser posterior a la publicación');
     if (t.enlace && new URL(t.enlace).protocol !== 'https:') throw new BadRequestException('Solo se admiten enlaces HTTPS');
   }
-  private aplicar(t: Tema, dto: Partial<CrearTemaDto>) {
+  private aplicar(t: Tema, dto: Partial<CrearTemaDto>, clase: GrupoMateria) {
+    if (dto.parcial && !parcialesDe(clase).includes(dto.parcial)) throw new BadRequestException('Parcial no válido para la clase');
     for (const k of ['indice', 'titulo', 'contenido', 'estado', 'parcial', 'enlace'] as const) if (dto[k] !== undefined) Object.assign(t, { [k]: dto[k] });
     if (dto.desde !== undefined) t.desde = dto.desde ? new Date(dto.desde) : null;
     if (dto.hasta !== undefined) t.hasta = dto.hasta ? new Date(dto.hasta) : null;
@@ -73,10 +76,10 @@ export class TemariosService {
   private async bloqueado(m: EntityManager, id: number, revision: number, user: JwtUser) {
     const t = await m.getRepository(Tema).findOne({ where: { id }, lock: { mode: 'pessimistic_write' } });
     if (!t) throw new NotFoundException('Tema no encontrado');
-    await this.autorizarClase(t.grupoMateriaId, user, true, m);
+    const clase = await this.autorizarClase(t.grupoMateriaId, user, true, m);
     if (t.estado === 'CANCELADO') throw new ConflictException('El tema fue cancelado; conserva su historial');
     if (t.revision !== revision) throw new ConflictException('El tema cambió; vuelve a consultarlo antes de guardar');
-    return t;
+    return { tema: t, clase };
   }
   private conflicto(error: unknown): never {
     const code = (error as { driverError?: { code?: string; number?: number } }).driverError;
@@ -87,19 +90,19 @@ export class TemariosService {
     await this.autorizarClase(dto.grupoMateriaId, user, true);
     let id: number;
     try { id = await this.ds.transaction(async m => {
-      await this.autorizarClase(dto.grupoMateriaId, user, true, m);
+      const clase = await this.autorizarClase(dto.grupoMateriaId, user, true, m);
       const t = m.getRepository(Tema).create({ grupoMateriaId: dto.grupoMateriaId, creadorId: user.sub, revision: 1, estado: 'BORRADOR', desde: null, hasta: null, parcial: null, enlace: null });
-      this.aplicar(t, dto); await m.save(t); await this.registrar(m, t, user, 'TEMA_CREADO'); return t.id;
+      this.aplicar(t, dto, clase); await m.save(t); await this.registrar(m, t, user, 'TEMA_CREADO'); return t.id;
     }); } catch (e) { return this.conflicto(e); }
     return this.obtener(id, user);
   }
   async editar(id: number, dto: EditarTemaDto, user: JwtUser) {
-    try { await this.ds.transaction(async m => { const t = await this.bloqueado(m, id, dto.revision, user); this.aplicar(t, dto); t.revision++; await m.save(t); await this.registrar(m, t, user, 'TEMA_EDITADO'); }); } catch (e) { return this.conflicto(e); }
+    try { await this.ds.transaction(async m => { const { tema: t, clase } = await this.bloqueado(m, id, dto.revision, user); this.aplicar(t, dto, clase); t.revision++; await m.save(t); await this.registrar(m, t, user, 'TEMA_EDITADO'); }); } catch (e) { return this.conflicto(e); }
     return this.obtener(id, user);
   }
   async cancelar(id: number, dto: CancelarTemaDto, user: JwtUser) {
     if (!dto.motivo.trim()) throw new BadRequestException('Indica el motivo de cancelación');
-    await this.ds.transaction(async m => { const t = await this.bloqueado(m, id, dto.revision, user); t.estado = 'CANCELADO'; t.revision++; await m.save(t); await this.registrar(m, t, user, 'TEMA_CANCELADO', dto.motivo.trim()); });
+    await this.ds.transaction(async m => { const { tema: t } = await this.bloqueado(m, id, dto.revision, user); t.estado = 'CANCELADO'; t.revision++; await m.save(t); await this.registrar(m, t, user, 'TEMA_CANCELADO', dto.motivo.trim()); });
     return this.obtener(id, user);
   }
   async adjuntar(id: number, revision: number, archivo: Express.Multer.File | undefined, user: JwtUser) {
@@ -108,9 +111,9 @@ export class TemariosService {
       if (!archivo) throw new BadRequestException('Selecciona un archivo');
       await validarContenidoArchivo(archivo);
       await this.ds.transaction(async m => {
-        const t = await this.bloqueado(m, id, revision, user);
+        const { tema: t } = await this.bloqueado(m, id, revision, user);
         if (await m.getRepository(TemaAdjunto).countBy({ temaId: id, activo: true }) >= 20) throw new ConflictException('Máximo veinte adjuntos por tema');
-        await m.getRepository(TemaAdjunto).save({ temaId: id, archivoNombre: archivo.originalname, archivoRuta: '/uploads/' + archivo.filename, mime: archivo.mimetype, tamanoKb: Math.ceil(archivo.size / 1024), activo: true });
+        await m.getRepository(TemaAdjunto).save({ temaId: id, archivoNombre: archivo.originalname, archivoRuta: '/uploads/' + archivo.filename, mime: mimePorNombre(archivo.originalname), tamanoKb: Math.ceil(archivo.size / 1024), activo: true });
         t.revision++; await m.save(t); await this.registrar(m, t, user, 'TEMA_ADJUNTO');
       });
       persistido = true;
@@ -119,7 +122,7 @@ export class TemariosService {
   }
   async retirar(id: number, adjuntoId: number, revision: number, user: JwtUser) {
     await this.ds.transaction(async m => {
-      const t = await this.bloqueado(m, id, revision, user);
+      const { tema: t } = await this.bloqueado(m, id, revision, user);
       const a = await m.getRepository(TemaAdjunto).findOneBy({ id: adjuntoId, temaId: id, activo: true });
       if (!a) throw new NotFoundException('Adjunto no encontrado');
       a.activo = false; await m.save(a); await programarLimpieza(m, a.archivoRuta);

@@ -869,7 +869,7 @@ CREATE TABLE temas (
  created_at DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME(),
  CONSTRAINT uq_tema_clase_indice UNIQUE (grupo_materia_id, indice),
  CONSTRAINT ck_tema_estado CHECK (estado IN ('BORRADOR','PUBLICADO','CANCELADO')),
- CONSTRAINT ck_tema_numeros CHECK (indice BETWEEN 1 AND 10000 AND revision >= 1 AND (parcial IS NULL OR parcial BETWEEN 1 AND 3)),
+ CONSTRAINT ck_tema_numeros CHECK (indice BETWEEN 1 AND 10000 AND revision >= 1 AND (parcial IS NULL OR parcial BETWEEN 1 AND 4)),
  CONSTRAINT ck_tema_fechas CHECK (desde IS NULL OR hasta IS NULL OR hasta >= desde),
  CONSTRAINT fk_tema_clase FOREIGN KEY (grupo_materia_id) REFERENCES grupo_materias(id),
  CONSTRAINT fk_tema_creador FOREIGN KEY (creador_id) REFERENCES usuarios(id)
@@ -1359,3 +1359,20 @@ CREATE TABLE revisiones_curriculares_alumno (
   FOREIGN KEY (carrera_id,revision) REFERENCES distribuciones_plan_historial(carrera_id,revision),
   FOREIGN KEY (usuario_id) REFERENCES usuarios(id)
 );
+
+-- Índices por clase, alumno y usuario.
+CREATE INDEX idx_actividad_clase ON actividades(grupo_materia_id, activo);
+CREATE INDEX idx_material_clase ON materiales(grupo_materia_id);
+CREATE INDEX idx_entrega_alumno ON entregas(alumno_id);
+CREATE INDEX idx_inscripcion_grupo ON inscripciones(grupo_id, estatus);
+CREATE INDEX idx_clase_docente ON grupo_materias(docente_id);
+CREATE INDEX idx_calificacion_clase ON calificaciones(grupo_materia_id);
+CREATE INDEX idx_participacion_clase ON participaciones_asignatura(grupo_materia_id, estado);
+CREATE INDEX idx_notificacion_usuario ON notificaciones(usuario_id, created_at);
+CREATE INDEX idx_pago_cargo ON pagos(cargo_id);
+CREATE INDEX idx_orden_pago_alumno ON ordenes_pago(alumno_id);
+CREATE INDEX idx_orden_pago_cargo ON ordenes_pago(cargo_id);
+CREATE INDEX idx_tramite_alumno ON tramites(alumno_id);
+CREATE INDEX idx_alumnos_plantel ON alumnos(plantel_id);
+CREATE INDEX idx_eventos_plantel ON eventos_calendario(plantel_id);
+CREATE INDEX idx_eventos_fecha_inicio ON eventos_calendario(fecha_inicio);
