@@ -219,7 +219,7 @@ export class CalendarioService {
     });
   }
 
-  private async preparar(dto: EventoDto, user: JwtUser) {
+  private async preparar(dto: EventoDto, user: JwtUser, manager = this.eventos.manager) {
     const inicio = new Date(dto.fechaInicio).getTime();
     const fin = dto.fechaFin ? new Date(dto.fechaFin).getTime() : inicio;
     if (!Number.isFinite(inicio) || !Number.isFinite(fin) || fin < inicio) {
@@ -230,21 +230,21 @@ export class CalendarioService {
     let plantelId = dto.plantelId ?? null;
     if (maestroPuro) {
       if (!dto.grupoId) throw new ForbiddenException('El maestro debe seleccionar uno de sus grupos');
-      const docente = await this.docentes.findOne({ where: { usuarioId: user.sub } });
+      const docente = await manager.getRepository(Docente).findOne({ where: { usuarioId: user.sub } });
       const gm = docente
-        ? await this.grupoMaterias.findOne({ where: { grupoId: dto.grupoId, docenteId: docente.id } })
+        ? await manager.getRepository(GrupoMateria).findOne({ where: { grupoId: dto.grupoId, docenteId: docente.id } })
         : null;
       if (!gm) throw new ForbiddenException('Solo puedes crear eventos para tus grupos');
       if (!gm.grupo.activo) throw new ForbiddenException('No puedes crear eventos para un grupo inactivo');
       plantelId = gm.grupo.plantelId;
     } else if (!superadmin) {
       if (!plantelId) throw new ForbiddenException('Solo SUPERADMIN puede crear eventos globales');
-      await this.scope.validarGestion(user, plantelId);
+      await this.scope.validarGestion(user, plantelId, manager);
     } else if (plantelId) {
-      await this.scope.validarGestion(user, plantelId);
+      await this.scope.validarGestion(user, plantelId, manager);
     }
     if (dto.grupoId) {
-      const grupo = await this.grupos.findOne({ where: { id: dto.grupoId } });
+      const grupo = await manager.getRepository(Grupo).findOne({ where: { id: dto.grupoId } });
       if (!grupo) throw new NotFoundException('Grupo no encontrado');
       exigirGrupoConfigurable(grupo);
       if (maestroPuro && !grupo.activo) throw new ForbiddenException('No puedes crear eventos para un grupo inactivo');
@@ -254,16 +254,16 @@ export class CalendarioService {
     }
     let nivelId = dto.nivelId ?? null;
     if (dto.grupoId) {
-      const grupo = await this.grupos.findOne({ where: { id: dto.grupoId } });
+      const grupo = await manager.getRepository(Grupo).findOne({ where: { id: dto.grupoId } });
       if (nivelId && grupo?.nivelId !== nivelId) throw new BadRequestException('El nivel no coincide con el grupo');
       nivelId = grupo?.nivelId ?? nivelId;
     }
     if (nivelId) {
-      const nivel = await this.eventos.manager.getRepository(NivelAcademico).findOneBy({ id: nivelId, activo: true });
+      const nivel = await manager.getRepository(NivelAcademico).findOneBy({ id: nivelId, activo: true });
       if (!nivel || nivel.plantelId !== plantelId) throw new BadRequestException('El nivel no pertenece al plantel');
     }
     if (dto.cicloId) {
-      const ciclo = await this.eventos.manager.getRepository(CicloEscolar).findOneBy({ id: dto.cicloId });
+      const ciclo = await manager.getRepository(CicloEscolar).findOneBy({ id: dto.cicloId });
       if (!ciclo) throw new BadRequestException('Ciclo no encontrado');
       const desde = new Date(ciclo.fechaInicio + 'T00:00:00-06:00').getTime();
       const hasta = new Date(ciclo.fechaFin + 'T23:59:59-06:00').getTime();
@@ -274,7 +274,7 @@ export class CalendarioService {
     if (dto.marcadorClave) {
       if (!plantelId) throw new BadRequestException('El marcador requiere un plantel');
       if (!MARCADORES_INICIALES.some((m) => m.clave === dto.marcadorClave) &&
-        !await this.eventos.manager.getRepository(MarcadorCalendario).existsBy({ plantelId, clave: dto.marcadorClave }))
+        !await manager.getRepository(MarcadorCalendario).existsBy({ plantelId, clave: dto.marcadorClave }))
         throw new BadRequestException('El marcador no pertenece al plantel');
     }
     return {
@@ -316,19 +316,19 @@ export class CalendarioService {
       .digest('hex');
   }
 
-  private async autorizarOrigen(evento: EventoCalendario, user: JwtUser) {
+  private async autorizarOrigen(evento: EventoCalendario, user: JwtUser, manager = this.eventos.manager) {
     if (user.roles.includes('SUPERADMIN')) return;
     if (esMaestroRestringido(user) && !user.roles.includes('FINANZAS')) {
       if (evento.creadoPorId !== user.sub || !evento.grupoId)
         throw new ForbiddenException('Solo puedes modificar eventos propios de tus grupos actuales');
-      const docente = await this.docentes.findOne({ where: { usuarioId: user.sub } });
+      const docente = await manager.getRepository(Docente).findOne({ where: { usuarioId: user.sub } });
       const gm = docente
-        ? await this.grupoMaterias.findOne({ where: { grupoId: evento.grupoId, docenteId: docente.id } })
+        ? await manager.getRepository(GrupoMateria).findOne({ where: { grupoId: evento.grupoId, docenteId: docente.id } })
         : null;
       if (!gm || !grupoVigente(gm.grupo)) throw new ForbiddenException('El grupo ya no está asignado o vigente');
     } else {
       if (!evento.plantelId) throw new ForbiddenException('Solo SUPERADMIN puede modificar eventos globales');
-      await this.scope.validarGestion(user, evento.plantelId);
+      await this.scope.validarGestion(user, evento.plantelId, manager);
     }
   }
 
@@ -358,7 +358,7 @@ export class CalendarioService {
       const repo = manager.getRepository(EventoCalendario);
       const evento = await repo.findOne({ where: { id }, lock: { mode: 'pessimistic_write' } });
       if (!evento) throw new NotFoundException('Evento no encontrado');
-      await this.autorizarOrigen(evento, user);
+      await this.autorizarOrigen(evento, user, manager);
       if (dto.revision !== this.revision(evento))
         throw new ConflictException('El evento cambió; recarga antes de editar');
       const destino = await this.preparar(
@@ -376,6 +376,7 @@ export class CalendarioService {
           grupoId: dto.grupoId === undefined ? (evento.grupoId ?? undefined) : dto.grupoId,
         },
         user,
+        manager,
       );
       Object.assign(evento, destino, { creadoPorId: evento.creadoPorId });
       const actualizado = await repo.save(evento);
@@ -389,7 +390,7 @@ export class CalendarioService {
       const repo=manager.getRepository(EventoCalendario);
       const evento=await repo.findOne({where:{id},lock:{mode:'pessimistic_write'}});
       if(!evento)throw new NotFoundException('Evento no encontrado');
-      await this.autorizarOrigen(evento,user);
+      await this.autorizarOrigen(evento, user, manager);
       await this.registrarCambio(manager,evento,user,'ELIMINAR');
       await repo.delete(id);
       if(evento.imagenNombre)await programarLimpieza(manager,'/uploads/'+evento.imagenNombre);
@@ -537,7 +538,7 @@ export class CalendarioService {
         const repo = manager.getRepository(EventoCalendario);
         const evento = await repo.findOne({ where: { id }, lock: { mode: 'pessimistic_write' } });
         if (!evento) throw new NotFoundException();
-        await this.autorizarOrigen(evento, user);
+        await this.autorizarOrigen(evento, user, manager);
         if (dto.revision !== this.revision(evento)) throw new ConflictException('El evento cambió; recarga');
         if (!evento.cicloId || !evento.nivelId) throw new BadRequestException('La imagen requiere ciclo y nivel');
         if (evento.imagenNombre) await programarLimpieza(manager, '/uploads/' + evento.imagenNombre);

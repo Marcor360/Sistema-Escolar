@@ -116,7 +116,7 @@ export class PagosService {
             lock: { mode: 'pessimistic_write' },
           });
           if (!cargo) throw new NotFoundException('Cargo no encontrado');
-          await this.scope.validarGestion(user, cargo.plantelId);
+          await this.scope.validarGestion(user, cargo.plantelId, manager);
           if (cargo.alumnoId !== dto.alumnoId) {
             throw new BadRequestException('El cargo no pertenece al alumno indicado');
           }
@@ -208,11 +208,11 @@ export class PagosService {
         .getRepository(Cargo)
         .findOne({ where: { id: cargoId }, lock: { mode: 'pessimistic_write' } });
       if (!cargo) throw new NotFoundException('Cargo no encontrado');
-      await this.scope.validarGestion(user, cargo.plantelId);
+      await this.scope.validarGestion(user, cargo.plantelId, manager);
       const pagos = manager.getRepository(Pago);
       const pago = await pagos.findOne({ where: { id }, lock: { mode: 'pessimistic_write' } });
       if (!pago) throw new NotFoundException('Pago no encontrado');
-      await this.scope.validarGestion(user, pago.plantelId);
+      await this.scope.validarGestion(user, pago.plantelId, manager);
       if (pago.plantelId !== cargo.plantelId)
         throw new ConflictException('El pago y cargo deben pertenecer al mismo plantel de origen');
       if (pago.cargoId !== null || pago.estatus !== 'CONFIRMADO')
@@ -258,7 +258,7 @@ export class PagosService {
       if (pago.metodo === 'PASARELA')
         throw new ConflictException('Los pagos de pasarela requieren conciliación o devolución en el proveedor');
       if (pago.cargoId !== previo.cargoId) throw new ConflictException('El pago cambió; vuelve a consultar');
-      await this.scope.validarGestion(user, pago.plantelId);
+      await this.scope.validarGestion(user, pago.plantelId, manager);
       pago.estatus = 'CANCELADO';
       await pagos.save(pago);
       if (pago.cargoId) await this.cargos.recalcularEstatus(pago.cargoId, manager);

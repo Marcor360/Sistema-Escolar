@@ -146,7 +146,7 @@ async eliminarGrupo(id: number, user: JwtUser) {
       const grupos = manager.getRepository(Grupo);
       const grupo = await grupos.findOne({ where: { id }, lock: { mode: 'pessimistic_write' } });
       if (!grupo) throw new NotFoundException('Grupo no encontrado');
-      await this.scope.validarGestion(user, grupo.plantelId);
+      await this.scope.validarGestion(user, grupo.plantelId, manager);
       if (grupo.tipo === 'ESPECIAL') throw new ConflictException('Cierra o cancela el programa especial conservando su historial');
       const inscripcionesActivas = await manager.getRepository(Inscripcion).count({
         where: { grupoId: id, estatus: 'ACTIVA' },

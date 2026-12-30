@@ -31,7 +31,7 @@ export class ProgramasEspecialesService {
   private async bloquear(m: EntityManager, id: number, user: JwtUser, exigirActivo = true) {
     const anterior = await m.getRepository(ProgramaEspecial).findOneBy({ id });
     if (!anterior) throw new NotFoundException('Programa no encontrado');
-    await this.scope.validarGestion(user, anterior.plantelId);
+    await this.scope.validarGestion(user, anterior.plantelId, m);
     const plantel = await m.getRepository(Plantel).findOne({ where: { id: anterior.plantelId }, lock: { mode: 'pessimistic_write' } });
     const programa = await m.getRepository(ProgramaEspecial).findOneOrFail({ where: { id }, lock: { mode: 'pessimistic_write' } });
     if (exigirActivo) {

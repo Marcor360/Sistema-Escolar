@@ -21,7 +21,7 @@ export class AgrupacionRegularService {
         !(reinscripcionValidada && u.roles.includes('FINANZAS'))) {
       throw new ForbiddenException('Apertura reservada a Control Escolar; Finanzas requiere una reinscripción validada');
     }
-    await this.scope.validarGestion(u, d.plantelId);
+    await this.scope.validarGestion(u, d.plantelId, m);
     const plantel = await m.getRepository(Plantel).findOne({ where: { id: d.plantelId }, lock: { mode: 'pessimistic_write' } });
     const ciclo = await m.getRepository(CicloEscolar).findOneBy({ id: d.cicloId });
     if (!plantel?.activo || !ciclo || !['ACTIVO','PREPARACION'].includes(ciclo.estado)) throw new ConflictException('Plantel y ciclo no disponibles');

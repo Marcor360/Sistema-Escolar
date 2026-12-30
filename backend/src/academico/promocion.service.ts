@@ -17,7 +17,7 @@ export class PromocionService {
     const repo = manager.getRepository(Grupo);
     let origen = await repo.findOneBy({ id: dto.origenGrupoId }); let destino = await repo.findOneBy({ id: dto.destinoGrupoId });
     if (!origen || !destino) throw new NotFoundException('Selecciona grupos existentes');
-    await this.scope.validarGestion(user, origen.plantelId); await this.scope.validarGestion(user, destino.plantelId);
+    await this.scope.validarGestion(user, origen.plantelId, manager); await this.scope.validarGestion(user, destino.plantelId, manager);
     const ciclos = await manager.getRepository(CicloEscolar).find({ where: { id: In([origen.cicloId, destino.cicloId]) }, order: { id: 'ASC' }, lock: { mode: 'pessimistic_write' } });
     // Ciclos -> plantel -> grupos -> alumnos: orden determinista, igual que cierre/captura.
     const plantel = await manager.getRepository(Plantel).findOne({ where: { id: destino.plantelId }, lock: { mode: 'pessimistic_write' } });
@@ -27,7 +27,7 @@ export class PromocionService {
     const cicloOrigen = ciclos.find((c) => c.id === origen!.cicloId), cicloDestino = ciclos.find((c) => c.id === destino!.cicloId);
     if (!cicloOrigen || !cicloDestino) throw new ConflictException('El contexto académico cambió; vuelve a consultar');
     origen.ciclo = cicloOrigen; destino.ciclo = cicloDestino;
-    await this.scope.validarGestion(user, origen.plantelId); await this.scope.validarGestion(user, destino.plantelId);
+    await this.scope.validarGestion(user, origen.plantelId, manager); await this.scope.validarGestion(user, destino.plantelId, manager);
     if (origen.tipo === 'ESPECIAL' || destino.tipo === 'ESPECIAL') throw new ConflictException('La promoción ordinaria excluye programas especiales');
     if (origen.cicloId === destino.cicloId || ciclos.find((c) => c.id === origen.cicloId)?.estado !== 'CERRADO' || ciclos.find((c) => c.id === destino.cicloId)?.estado !== 'PREPARACION') throw new ConflictException('La promoción requiere origen cerrado y destino en preparación');
     if (destino.ciclo.fechaInicio <= origen.ciclo.fechaFin) throw new ConflictException('El ciclo de destino debe ser posterior al de origen');

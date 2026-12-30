@@ -1,6 +1,6 @@
 # Sistema Escolar Multiplataforma · IUA
 
-**Versión candidata: `1.43.29`** · Identidad visual IUA en iconos de ambos portales, app y notificaciones. CI, UAT y despliegue pendientes.
+**Versión candidata: `1.44.2`** · Identidad visual IUA en iconos de ambos portales, app y notificaciones. CI, UAT y despliegue pendientes.
 
 Sistema escolar multiplataforma para operación académica, administrativa y financiera. Monorepo TypeScript con una API NestJS como única fuente de reglas de negocio; frontend web React/Vite y aplicación Expo **exclusiva para ALUMNO**. Las funciones de gestión, docentes, finanzas y superadministración solo están en web.
 

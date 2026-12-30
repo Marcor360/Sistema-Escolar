@@ -23,7 +23,7 @@ export class TemariosService {
     const gm = await manager.getRepository(GrupoMateria).findOneBy({ id });
     if (!gm) throw new NotFoundException('Clase no encontrada');
     if (user.roles.includes('SUPERADMIN')) { if (escritura) exigirGrupoVigente(gm.grupo); return gm; }
-    if (user.roles.includes('ADMINISTRATIVO')) { await this.scope.validarGestion(user, gm.grupo.plantelId); if (escritura) exigirGrupoVigente(gm.grupo); return gm; }
+    if (user.roles.includes('ADMINISTRATIVO')) { await this.scope.validarGestion(user, gm.grupo.plantelId, manager); if (escritura) exigirGrupoVigente(gm.grupo); return gm; }
     if (user.roles.includes('MAESTRO') && gm.docente?.usuarioId === user.sub) { if (escritura) exigirGrupoVigente(gm.grupo); return gm; }
     if (!escritura && user.roles.includes('ALUMNO')) {
       exigirGrupoVigente(gm.grupo);
