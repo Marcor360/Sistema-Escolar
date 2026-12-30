@@ -1,6 +1,6 @@
 {
-  "version": "1.43.21",
-  "alcance": "Candidata 1.43.21. Datos personales mínimos en tareas, entregas y clases",
+  "version": "1.43.22",
+  "alcance": "Candidata 1.43.22. Datos personales mínimos en tareas, entregas y clases",
   "puertas": [
     {
       "id": "ci_ultimo_sha",
