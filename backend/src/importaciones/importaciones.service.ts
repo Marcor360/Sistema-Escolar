@@ -1,4 +1,4 @@
-import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, HttpException, Injectable, NotFoundException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { DataSource, EntityManager, In, LessThan } from 'typeorm';
 import { randomBytes, randomUUID } from 'crypto';
@@ -12,11 +12,16 @@ import { ScopeService } from '../planteles/scope.service';
 import { JwtUser } from '../common/current-user.decorator';
 import { Alumno, Docente, Usuario, UsuarioPlantel, Plantel, Grupo, CicloEscolar, Inscripcion, BitacoraAcademica, Rol, ImportacionPreview, ImportacionFila } from '../entities';
 import { exigirGrupoConfigurable } from '../common/contexto-academico';
+import { esConflictoTransaccional, esConflictoUnico } from '../academico/conflictos';
 import { leerArchivo } from './lectura';
 import { TipoImportacion } from './importaciones.dto';
 import { proveedorCorreoPredeterminado } from '../common/proveedor-correo';
 import { COLUMNAS_ACADEMICAS, evaluarCargaAcademica, guardarCargaAcademica } from './carga-academica';
 import { PreviewCifrado } from './preview-cifrado';
+import { CargosService } from '../finanzas/cargos.service';
+import { cargaDe, COLUMNAS_LOTE, esCargaLote, TipoLote } from './cargas-lote';
+import { opcionesDePlantilla, quitarDescripciones } from './listas-plantilla';
+import type { TipoPlantilla } from './plantillas';
 type Fila = Record<string,string>;
 interface Catalogos {
   permitidos: Set<number> | null; planteles: Map<number,Plantel>; grupos: Map<number,Grupo>; alumnos: Map<string,Alumno>;
@@ -25,6 +30,7 @@ interface Catalogos {
 const trozos = <T>(filas: T[]) => Array.from({ length: Math.ceil(filas.length / 100) }, (_, i) => filas.slice(i*100,(i+1)*100));
 export const CABECERAS: Record<TipoImportacion, string[]> = {
   ...COLUMNAS_ACADEMICAS,
+  ...COLUMNAS_LOTE,
   ALUMNOS: ['correoInstitucional', 'correoPersonal', 'correoProveedor', 'nombre', 'segundoNombre', 'apellidoPaterno', 'apellidoMaterno', 'matricula', 'plantelId', 'curp', 'fechaNacimiento', 'telefono', 'tutorNombre', 'tutorTelefono', 'direccion', 'email'],
   DOCENTES: ['email', 'nombre', 'segundoNombre', 'apellidoPaterno', 'apellidoMaterno', 'numEmpleado', 'plantelIds', 'cedulaProfesional', 'cedulaPendiente', 'especialidad', 'telefono', 'correoProveedor'],
   PERSONAL: ['email', 'nombre', 'segundoNombre', 'apellidoPaterno', 'apellidoMaterno', 'roles', 'plantelIds', 'telefono', 'correoProveedor'],
@@ -34,8 +40,12 @@ export const CABECERAS: Record<TipoImportacion, string[]> = {
 @Injectable()
 export class ImportacionesService {
   private readonly cifrado: PreviewCifrado;
-  constructor(private readonly ds: DataSource, private readonly scope: ScopeService, config: ConfigService) { this.cifrado = new PreviewCifrado(config.getOrThrow<string>('JWT_SECRET')); }
+  constructor(private readonly ds: DataSource, private readonly scope: ScopeService, config: ConfigService, private readonly cargos: CargosService) { this.cifrado = new PreviewCifrado(config.getOrThrow<string>('JWT_SECRET')); }
   private autorizar(tipo: TipoImportacion, user: JwtUser) {
+    if (esCargaLote(tipo)) {
+      if (user.roles.includes('SUPERADMIN') || user.roles.includes(cargaDe(tipo).rol)) return;
+      throw new ForbiddenException('No tienes permiso para importar este tipo de registros');
+    }
     if (tipo === 'MATERIAS' || tipo === 'GRUPOS') {
       if (user.roles.some(r=>['ADMINISTRATIVO','SUPERADMIN'].includes(r))) return;
       throw new ForbiddenException('La carga académica requiere Administrativo o Superadmin');
@@ -47,6 +57,10 @@ export class ImportacionesService {
     throw new ForbiddenException('No tienes permiso para importar este tipo de registros');
   }
   validarTipo(tipo: TipoImportacion, user: JwtUser) { this.autorizar(tipo, user); }
+  async opcionesPlantilla(tipo: TipoPlantilla, user: JwtUser) {
+    this.autorizar(tipo, user);
+    return opcionesDePlantilla(tipo, this.ds.manager, user, await this.scope.resolverFiltro(user), this.cargos);
+  }
   private preparar(tipo: TipoImportacion, fila: Fila) {
     if (Object.keys(fila).some((k) => !CABECERAS[tipo].includes(k))) throw new BadRequestException('Hay columnas no admitidas; descarga la plantilla');
     const datos: Record<string, unknown> = Object.fromEntries(Object.entries(fila).filter(([, v]) => v !== ''));
@@ -183,11 +197,17 @@ export class ImportacionesService {
   private aad(p: ImportacionPreview, posicion: number) { return `${p.id}:${p.actorId}:${p.tipo}:${posicion}`; }
   async preview(tipo: TipoImportacion, buffer: Buffer, nombre: string, user: JwtUser) {
     this.autorizar(tipo, user);
-    const filas = await leerArchivo(buffer, nombre);
+    const filas = quitarDescripciones(tipo, await leerArchivo(buffer, nombre));
     const errores: { fila: number; mensaje: string }[] = [];
     let duplicados: { fila: number; mensaje: string }[] = [];
     let validos = 0;
+    const permitidos = esCargaLote(tipo) ? await this.scope.resolverFiltro(user) : null;
     await this.ds.transaction(async (manager) => {
+      if (esCargaLote(tipo)) {
+        const resultado = await cargaDe(tipo).evaluar({ manager, filas, user, permitidos, bloquear: false, cargos: this.cargos });
+        errores.push(...resultado.errores); duplicados = resultado.duplicados; validos = resultado.validas.length;
+        return;
+      }
       if (tipo === 'MATERIAS' || tipo === 'GRUPOS') {
         const resultado = await evaluarCargaAcademica(manager,tipo,filas,user,this.scope,false);
         errores.push(...resultado.errores); duplicados=resultado.duplicados; validos=resultado.validas.length;
@@ -234,9 +254,10 @@ export class ImportacionesService {
     }
     return {
       previewId, registros: filas.length, validos, duplicados, errores,
-      identificadores: filas.map((f, i) => ({ fila: i + 2, identificador: f.matricula ?? f.numEmpleado ?? f.correoInstitucional ?? f.email ?? f.clave ?? f.nombre ?? '' })),
+      identificadores: filas.map((f, i) => ({ fila: i + 2, identificador: f.materiaClave ?? f.matricula ?? f.numEmpleado ?? f.correoInstitucional ?? f.email ?? f.clave ?? f.nombre ?? '' })),
       regla: tipo === 'ALUMNOS'
         ? 'Solo se incorporarán alumnos nuevos y válidos. Los existentes se omiten y las filas con errores pueden descargarse para corregirse. Revisa y confirma para importar.'
+        : esCargaLote(tipo) ? cargaDe(tipo).regla
         : tipo === 'MATERIAS' || tipo === 'GRUPOS' ? 'Los duplicados se omiten sin modificar datos. Corrige todos los errores antes de confirmar. La carga es atómica y no genera inscripciones ni cargos.' : 'Confirmación atómica; el lote se revierte si alguna fila es inválida.',
     };
   }
@@ -254,7 +275,7 @@ export class ImportacionesService {
     });
     if (!errores.length) throw new BadRequestException('No hay filas por corregir');
     const { crearPlantillaImportacion, COLUMNAS_PLANTILLA } = await import('./plantillas');
-    const libro = crearPlantillaImportacion('ALUMNOS');
+    const libro = crearPlantillaImportacion('ALUMNOS', await this.opcionesPlantilla('ALUMNOS', user));
     const hoja = libro.getWorksheet('ALUMNOS')!;
     for (const error of errores) {
       const fila = originales[error.fila - 2];
@@ -269,12 +290,32 @@ export class ImportacionesService {
   }
 
   private comprobar(p: ImportacionPreview | null, user: JwtUser): asserts p is ImportacionPreview { if (!p || p.expira < new Date() || p.actorId !== user.sub) throw new NotFoundException('Previsualización expirada, consumida o no disponible para tu sesión'); this.autorizar(p.tipo,user); }
+  private async confirmarLote(tipo: TipoLote, previewId: string, filas: Fila[], user: JwtUser) {
+    const carga = cargaDe(tipo), permitidos = await this.scope.resolverFiltro(user);
+    try {
+      return await this.ds.transaction('SERIALIZABLE', async (manager) => {
+        const p = await manager.getRepository(ImportacionPreview).findOne({ where: { id: previewId }, lock: { mode: 'pessimistic_write' } });
+        this.comprobar(p, user);
+        const contexto = { manager, filas, user, permitidos, bloquear: true, cargos: this.cargos };
+        const { validas, errores, duplicados } = await carga.evaluar(contexto);
+        if (errores.length) throw new ConflictException(`Los datos cambiaron desde la previsualización. Fila ${errores[0].fila}: ${errores[0].mensaje}. No se guardó ningún registro`);
+        await carga.guardar(contexto, validas);
+        await manager.getRepository(ImportacionPreview).delete(p.id);
+        return { insertados: validas.length, existentes: duplicados.length, rechazados: 0, total: filas.length, activacion: null };
+      });
+    } catch (e) {
+      if (e instanceof HttpException) throw e;
+      if (esConflictoUnico(e) || esConflictoTransaccional(e)) throw new ConflictException('La información cambió al mismo tiempo; genera otra previsualización. No se guardó ningún registro');
+      throw e;
+    }
+  }
   async confirmar(previewId: string, confirmado: boolean, user: JwtUser) {
     if (!confirmado) throw new BadRequestException('Confirma explícitamente la previsualización');
     const previa = await this.ds.getRepository(ImportacionPreview).findOneBy({ id: previewId }); this.comprobar(previa,user);
     const cifradas = await this.ds.getRepository(ImportacionFila).find({ where: { previewId }, order: { posicion: 'ASC' } });
     let filas: Fila[]; try { filas = cifradas.map((f) => this.cifrado.descifrar(f.contenido,this.aad(previa,f.posicion))); } catch { throw new NotFoundException('Genera otra previsualización: clave cambiada o contenido inválido'); }
     if (!filas.length || filas.length > 500) throw new ConflictException('Previsualización inválida');
+    if (esCargaLote(previa.tipo)) return this.confirmarLote(previa.tipo, previewId, filas, user);
     // Nadie conoce este secreto y ninguna cuenta puede usarlo: se activa o recupera por correo.
     // Un solo hash por lote evita cientos de cálculos bcrypt y que la petición agote su tiempo.
     const creaCuentas = !['INSCRIPCIONES','MATERIAS','GRUPOS'].includes(previa.tipo);

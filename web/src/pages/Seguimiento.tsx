@@ -19,6 +19,12 @@ interface Tramite {
   revision: number;
   responsableId: number | null;
 }
+const TIPOS_TRAMITE: Record<string, string> = {
+  CONSTANCIA: 'Constancia',
+  CORRECCION: 'Corrección',
+  DOCUMENTO: 'Documento',
+  ELIMINACION_CUENTA: 'Eliminación de cuenta',
+};
 function Tramites() {
   const { sesion } = useAuth(),
     alumno = sesion?.roles.includes('ALUMNO');
@@ -87,8 +93,8 @@ function Tramites() {
           <label>
             Tipo de solicitud
             <select value={tipo} disabled={ocupado} onChange={(e) => setTipo(e.target.value)}>
-              {['CONSTANCIA', 'CORRECCION', 'DOCUMENTO'].map((t) => (
-                <option key={t}>{t}</option>
+              {Object.entries(TIPOS_TRAMITE).map(([clave, titulo]) => (
+                <option key={clave} value={clave}>{titulo}</option>
               ))}
             </select>
           </label>
@@ -109,7 +115,7 @@ function Tramites() {
       {datos.map((t) => (
         <article key={t.id}>
           <h3>
-            Folio #{t.id} · {t.tipo} · {t.estado}
+            Folio #{t.id} · {TIPOS_TRAMITE[t.tipo] ?? t.tipo} · {t.estado}
           </h3>
           <p>{t.detalle}</p>
           <p>

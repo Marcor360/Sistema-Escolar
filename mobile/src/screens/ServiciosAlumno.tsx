@@ -20,7 +20,7 @@ export function TramitesAlumnoScreen({ route, navigation }: { route?: { params?:
   const base = useBase();
   const diseno = useDisenoAlumno();
   return <ScrollView style={[base.pantalla, diseno.pantalla]} contentContainerStyle={base.contenidoLista} keyboardShouldPersistTaps="handled">
-    <BannerAlumno titulo="Ventanilla de trámites" icono="document" detalle="Solicita documentos, revisa tus asistencias y da seguimiento a tus solicitudes." />
+    <BannerAlumno titulo="Ventanilla de trámites" icono="document" detalle="Solicitudes, asistencias y avisos." />
     <SeguimientoAlumno key={route?.params?.vista ?? "tramites"} abiertoInicial vistaInicial={route?.params?.vista ?? "tramites"} cambiarVista={Platform.OS === "web" ? vista => navigation?.setParams({ vista: vista === "tramites" ? undefined : vista }) : undefined} />
   </ScrollView>;
 }

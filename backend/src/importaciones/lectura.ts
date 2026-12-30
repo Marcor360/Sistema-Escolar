@@ -37,17 +37,29 @@ export function limitarZip(buffer: Buffer) {
     pos += 46 + buffer.readUInt16LE(pos + 28) + buffer.readUInt16LE(pos + 30) + buffer.readUInt16LE(pos + 32);
   }
 }
+/** Excel en español guarda CSV en Windows-1252 si no se elige UTF-8; sin esto se dañan acentos y eñes. */
+function decodificarCsv(buffer: Buffer): string {
+  try { return new TextDecoder('utf-8', { fatal: true }).decode(buffer); }
+  catch { return new TextDecoder('windows-1252').decode(buffer); }
+}
+/** Excel convierte los correos en vínculos y el texto pegado en texto con formato: ambos se leen como texto. */
+function textoDeCelda(valor: ExcelJS.CellValue): ExcelJS.CellValue {
+  if (valor === null || typeof valor !== 'object' || valor instanceof Date) return valor;
+  if ('richText' in valor) return valor.richText.map((t) => t.text).join('');
+  if ('hyperlink' in valor) return textoDeCelda(valor.text as ExcelJS.CellValue);
+  return valor;
+}
 export async function leerArchivo(buffer: Buffer, nombre: string): Promise<Record<string, string>[]> {
   if (buffer.length > 5 * 1024 * 1024) throw new BadRequestException('Máximo 5 MB');
   let matriz: string[][];
-  if (/\.csv$/i.test(nombre)) matriz = leerCsv(buffer.toString('utf8').replace(/^\uFEFF/, ''));
+  if (/\.csv$/i.test(nombre)) matriz = leerCsv(decodificarCsv(buffer));
   else if (/\.xlsx$/i.test(nombre)) {
     limitarZip(buffer); const libro = new ExcelJS.Workbook();
     try { await libro.xlsx.load(buffer as unknown as Parameters<typeof libro.xlsx.load>[0]); } catch { throw new BadRequestException('XLSX inválido'); }
     const hoja = libro.worksheets[0]; if (!hoja || hoja.rowCount > 501 || hoja.columnCount > 30) throw new BadRequestException('Máximo 500 registros y 30 columnas');
     matriz = [];
     hoja.eachRow((row) => { const valores: string[] = []; for (let i = 1; i <= hoja.columnCount; i++) {
-      const v = row.getCell(i).value;
+      const v = textoDeCelda(row.getCell(i).value);
       if (v !== null && typeof v !== 'string' && typeof v !== 'number' && typeof v !== 'boolean' && !(v instanceof Date)) throw new BadRequestException('No se admiten fórmulas ni celdas especiales');
       const valor = v instanceof Date ? v.toISOString().slice(0, 10) : v === null ? '' : String(v); if (valor.length > 4000) throw new BadRequestException('Celda demasiado larga'); valores.push(valor);
     } matriz.push(valores); });

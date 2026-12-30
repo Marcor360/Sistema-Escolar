@@ -209,7 +209,7 @@ Las rutas siguen omitiendo /api. El código/Swagger es el contrato detallado; es
 | GET | /health/live | Público; proceso y versión, sin certificar DB |
 | GET | /health/ready | Público; DB, historial de migraciones y permisos R/W de uploads; 503 si no está listo |
 | PATCH | /calendario/:id | MAESTRO/ADMINISTRATIVO, según autor/alcance; revision de 64 caracteres del registro completo; conflicto 409; valida origen/destino |
-| GET | /importaciones/plantilla?tipo= | ADMINISTRATIVO; XLSX ALUMNOS/DOCENTES/PERSONAL/INSCRIPCIONES, instrucciones y columnas de texto; PERSONAL se autoriza al procesar |
+| GET | /importaciones/plantilla?tipo= | Rol según el tipo ([tabla](CARGA_MASIVA_1.45.0.md)); XLSX con instrucciones, columnas de texto y listas de los catálogos vigentes dentro del alcance |
 | GET | /importaciones/calificaciones/plantilla?grupoMateriaId=&parcial= | MAESTRO/ADMINISTRATIVO; clase autorizada; 0=Final, 1–3=parciales |
 | GET | /reportes/grupo-materias/:id/plantilla-calificaciones.xlsx?parcial= | Alias de la misma plantilla/importador; rechaza clase sin inscritos o más de 500 |
 | POST | /importaciones/calificaciones/preview | Multipart archivo, grupoMateriaId, parcial y motivo; hasta 500 filas/5 MB; preview cifrado del actor, 15 minutos |
@@ -302,7 +302,7 @@ Contrato detallado y límites: [Seguimiento y asistencias](SEGUIMIENTO_ASISTENCI
 | GET /api/asistencias/:id/historial | Personal académico autorizado; el alumno no recibe motivos internos |
 | GET /api/seguimiento/pendientes | Conteos según capacidades y alcance; `plantelId` opcional validado para personal gestor. ADMINISTRATIVO/SUPERADMIN reciben además alumnos sin correo, activación pendiente y carteras en pausa |
 | GET /api/seguimiento/calidad | Diagnóstico administrativo por plantel/global |
-| GET, POST /api/seguimiento/tramites | Lista autorizada; alta solo ALUMNO con clave UUID |
+| GET, POST /api/seguimiento/tramites | Lista autorizada; alta solo ALUMNO con clave UUID. Tipos: CONSTANCIA, CORRECCION, DOCUMENTO y ELIMINACION_CUENTA (una abierta por alumno; otra responde 409) |
 | GET /api/seguimiento/tramites/:id/historial | Propio o personal autorizado |
 | PATCH /api/seguimiento/tramites/:id | Transición con revision y mensaje, asignación validada; alumno solo cancela SOLICITADO |
 | GET, PATCH /api/seguimiento/preferencias | Preferencias de la cuenta autenticada |

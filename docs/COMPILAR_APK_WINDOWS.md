@@ -22,6 +22,20 @@ El codigo se calcula por encima del manifiesto, del proyecto Android local y de 
 
 El APK de `assembleDebug` necesita Metro en ejecución y sirve para desarrollar. El de `assembleRelease` incorpora JavaScript y se puede instalar sin Metro, pero requiere URL de API alcanzable y firma propia. El perfil `preview` de `mobile/eas.json` produce APK en EAS Build; los pasos aquí usan Gradle local y no necesitan cuenta de Expo para compilar. Las notificaciones push sí requieren un `EXPO_PUBLIC_EAS_PROJECT_ID` real, FCM y prueba en teléfono.
 
+## Notificaciones push
+
+1. Registrar la app Android `iua.app` en Firebase y descargar `google-services.json` a `mobile/` (Git lo ignora).
+2. Vincular el proyecto con Expo y subir a EAS la clave FCM v1 de la cuenta de servicio.
+3. Definir las variables antes de compilar y regenerar `android/` si ya existía:
+
+```powershell
+$env:EXPO_PUBLIC_EAS_PROJECT_ID = 'ID-DEL-PROYECTO'
+$env:GOOGLE_SERVICES_JSON = './google-services.json'
+npx expo prebuild --platform android --no-install --clean
+```
+
+`--clean` borra `android/`, incluida la firma manual descrita abajo. Sin estas variables la app compila y oculta los botones de avisos.
+
 ## Requisitos
 
 En PowerShell, comprobar:
