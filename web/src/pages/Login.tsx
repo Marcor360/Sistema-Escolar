@@ -1,3 +1,4 @@
+import { CodigoVerificacion } from '../components/CodigoVerificacion';
 import { CampoPassword } from '../components/CampoPassword';
 import { FormEvent, useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
@@ -6,10 +7,10 @@ import { api, archivosBase, mensajeDeError } from '../api/client';
 import { useMarca } from '../marca/MarcaContext';
 import { CLAVE_CIERRE } from '../auth/inactividad';
 
-type Modo = 'entrar' | 'solicitar' | 'restablecer' | 'activar-solicitar' | 'activar-codigo';
+type Modo = 'entrar' | 'verificar' | 'solicitar' | 'restablecer' | 'activar-solicitar' | 'activar-codigo';
 
 export default function LoginPage() {
-  const { login } = useAuth();
+  const { login, verificarSegundoFactor } = useAuth();
   const { marca } = useMarca();
   const navigate = useNavigate();
   const location = useLocation();
@@ -17,6 +18,8 @@ export default function LoginPage() {
   const [modo, setModo] = useState<Modo>('entrar');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [desafio, setDesafio] = useState('');
+  const [codigo, setCodigo] = useState('');
   const [token, setToken] = useState('');
   const [nueva, setNueva] = useState('');
   const [confirmacion, setConfirmacion] = useState('');
@@ -38,7 +41,24 @@ export default function LoginPage() {
     limpiar();
     setEnviando(true);
     try {
-      await login(email.trim(), password);
+      const pendiente = await login(email.trim(), password);
+      if (pendiente) { setPassword(''); setCodigo(''); setDesafio(pendiente); setModo('verificar'); } else navigate('/');
+    } catch (err) {
+      setError(mensajeDeError(err));
+    } finally {
+      solicitudEnCurso.current = false;
+      setEnviando(false);
+    }
+  };
+
+  const verificar = async (e: FormEvent) => {
+    e.preventDefault();
+    if (solicitudEnCurso.current) return;
+    solicitudEnCurso.current = true;
+    limpiar();
+    setEnviando(true);
+    try {
+      await verificarSegundoFactor(desafio, codigo);
       navigate('/');
     } catch (err) {
       setError(mensajeDeError(err));
@@ -145,6 +165,21 @@ export default function LoginPage() {
             </button>
             <button type="button" className="enlace" disabled={enviando} onClick={() => { limpiar(); setModo('activar-solicitar'); }}>
               Activar mi cuenta por primera vez
+            </button>
+          </form>
+        )}
+
+        {modo === 'verificar' && (
+          <form onSubmit={verificar}>
+            <h2>Verificación en dos pasos</h2>
+            <CodigoVerificacion id="codigo-acceso" valor={codigo} cambiar={setCodigo} autoFocus />
+            {error && <p className="mensaje-error" role="alert">{error}</p>}
+            <button className="boton" style={{ width: '100%' }} disabled={enviando}>
+              {enviando ? 'Verificando…' : 'Verificar y entrar'}
+            </button>
+            <p className="texto-ayuda">Si perdiste el teléfono y tus códigos, pide a administración que restablezca tu verificación.</p>
+            <button type="button" className="enlace" disabled={enviando} onClick={() => { limpiar(); setDesafio(''); setModo('entrar'); }}>
+              Volver a iniciar sesión
             </button>
           </form>
         )}

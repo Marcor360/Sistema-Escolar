@@ -36,11 +36,13 @@ Entrada de lectura para la candidata 1.35.15. Revisión documental: 2 de noviemb
 | Evidencia beta.2 | [Ejecución](EJECUCION_BETA_1.24.0-beta.2.md), [documentos/cache Expo](../mobile/docs/AUDITORIA_DOCUMENTOS_CACHE_2026-10-14.md) |
 | Aceptación institucional | [Puertas](BETA_ACEPTACION.json) y [QA UX](VALIDACION_UX_ONEST.md) |
 | Temarios y ficha integral de ciclo | [Temarios y ciclos](TEMARIOS_CICLOS.md) |
+| Horarios de clase y salones | [Horarios](HORARIOS.md) |
 | Evaluación vigente y formatos | [Cuatro parciales y aprobación manual](EVALUACIONES_1.28.0.md) y [formatos escolares](FORMATOS_ESCOLARES.md) |
 
 ## Entregas recientes
 
 - [Correo dual Microsoft 365 / GoDaddy](CORREO_DUAL_GRAPH_GODADDY.md).
+- [Cargas masivas: tipos, plantillas y reglas](CARGA_MASIVA_1.45.0.md).
 - [Carga masiva y correos de alumnos](CARGA_MASIVA_ALUMNOS_CORREOS.md).
 - [Importación parcial y perfil propio](IMPORTACION_PARCIAL_Y_PERFIL_1.27.35.md).
 - [Historial de versiones](HISTORIAL_VERSIONES.md) y [documentos retirados](HISTORIAL.md).

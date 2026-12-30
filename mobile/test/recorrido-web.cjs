@@ -106,6 +106,7 @@ const server = http.createServer((req, res) => {
           data = { pendiente: false };
         }
         if (p.endsWith("/calendario/opciones")) data = { ciclos: [{ id: 1, nombre: "Octubre QA", activo: true, fechaInicio: "2026-10-01", fechaFin: "2026-11-30" }] };
+        if (p.endsWith("/horarios/mio")) data = [{ id: 1, grupoMateriaId: 7, diaSemana: 1, inicio: "07:00", fin: "08:30", materia: "Matemáticas QA", grupo: "1A", docente: "Docente QA", salonId: 1, salon: "Aula QA" }];
         if (p.endsWith("/calendario")) {
           const global = { id: 1, titulo: "Evento institucional QA", fechaInicio: "2026-10-15T12:00:00Z", fechaFin: null, imagenNombre: null };
           const plantel = { ...global, id: 2, titulo: "Evento del plantel QA" };
@@ -342,6 +343,7 @@ const server = http.createServer((req, res) => {
       if (width >= 1000) await page.getByRole('button', { name: 'Cerrar menú principal', exact: true }).click();
       await page.getByRole('tab', { name: 'Inicio del alumno', exact: true }).click();
       await page.getByRole('button', { name: 'Abrir mi perfil', exact: true }).click();
+      await page.getByRole("button", { name: "Preferencias", exact: true }).click();
       const oscuro = page.getByRole("radio", { name: "Oscuro", exact: true });
       await oscuro.click();
       await expect(oscuro).toHaveAttribute("aria-checked", "true");
@@ -351,7 +353,7 @@ const server = http.createServer((req, res) => {
       await expect(page.getByTestId("cabecera-alumno")).toHaveCSS("background-color", "rgb(27, 38, 45)");
       await page.emulateMedia({ colorScheme: "light" });
       await expect(page.getByTestId("cabecera-alumno")).toHaveCSS("background-color", "rgb(255, 255, 255)");
-      await page.getByRole('button', { name: 'Ver recorrido especializado del alumno', exact: true }).click();
+      await page.getByRole('button', { name: 'Ver recorrido de la app', exact: true }).click();
       await page.getByRole('button', { name: 'Ver todos los pasos', exact: true }).click();
       await page.getByRole('button', { name: 'Ir al paso 4: Entregar una actividad', exact: true }).click();
       await page.getByRole('button', { name: 'Ver esta pantalla', exact: true }).click();
@@ -394,6 +396,7 @@ const server = http.createServer((req, res) => {
       await page.getByTestId('menu-lateral-alumno').getByRole('tab', { name: 'Calendario escolar', exact: true }).click();
       if (width >= 1000) await page.getByRole('button', { name: 'Cerrar menú principal', exact: true }).click();
       await expect(page.getByRole("heading", { name: "Calendario escolar", exact: true })).toBeVisible();
+      await expect(page.getByRole("heading", { name: "Mi horario", exact: true }).locator("..").getByText("Aula QA · Docente QA", { exact: true })).toBeVisible();
       await page.getByRole("button", { name: "Agenda accesible", exact: true }).click();
       const panelCalendario = page.getByRole("heading", { name: "Calendario del ciclo escolar", exact: true }).locator("..");
       await expect(panelCalendario.getByText("Evento del plantel QA", { exact: true })).toBeVisible();
@@ -600,6 +603,7 @@ const server = http.createServer((req, res) => {
       await page.getByLabel("Correo institucional", { exact: true }).fill("qa@example.invalid");
       await page.getByLabel("Contraseña", { exact: true }).fill("Qa-password12");
       await page.getByRole("button", { name: "Entrar", exact: true }).click();
+      await page.getByRole("button", { name: "Preferencias", exact: true }).click();
       await expect(page.getByRole("heading", { name: "Apariencia", exact: true })).toBeVisible();
       await page.getByRole("button", {name:"Cerrar sesión",exact:true}).click();
       await expect(page.getByRole("dialog")).toBeVisible();

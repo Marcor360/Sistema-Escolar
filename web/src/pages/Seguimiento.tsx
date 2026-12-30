@@ -1,3 +1,4 @@
+import { SoloConsulta, SoloEdicion, usePuedeVer } from '../auth/SoloConsulta';
 import { CorreccionCalidad } from '../components/CorreccionCalidad';
 import { EstadoRespaldo } from '../components/EstadoRespaldo';
 import { FormEvent, useRef, useState } from 'react';
@@ -19,6 +20,12 @@ interface Tramite {
   revision: number;
   responsableId: number | null;
 }
+const TIPOS_TRAMITE: Record<string, string> = {
+  CONSTANCIA: 'Constancia',
+  CORRECCION: 'Corrección',
+  DOCUMENTO: 'Documento',
+  ELIMINACION_CUENTA: 'Eliminación de cuenta',
+};
 function Tramites() {
   const { sesion } = useAuth(),
     alumno = sesion?.roles.includes('ALUMNO');
@@ -87,8 +94,8 @@ function Tramites() {
           <label>
             Tipo de solicitud
             <select value={tipo} disabled={ocupado} onChange={(e) => setTipo(e.target.value)}>
-              {['CONSTANCIA', 'CORRECCION', 'DOCUMENTO'].map((t) => (
-                <option key={t}>{t}</option>
+              {Object.entries(TIPOS_TRAMITE).map(([clave, titulo]) => (
+                <option key={clave} value={clave}>{titulo}</option>
               ))}
             </select>
           </label>
@@ -109,7 +116,7 @@ function Tramites() {
       {datos.map((t) => (
         <article key={t.id}>
           <h3>
-            Folio #{t.id} · {t.tipo} · {t.estado}
+            Folio #{t.id} · {TIPOS_TRAMITE[t.tipo] ?? t.tipo} · {t.estado}
           </h3>
           <p>{t.detalle}</p>
           <p>
@@ -141,7 +148,7 @@ function Tramites() {
               </li>
             ))}
           </ul>
-          {!['RESUELTO', 'RECHAZADO', 'CANCELADO'].includes(seleccion.estado) &&
+          <SoloEdicion>{!['RESUELTO', 'RECHAZADO', 'CANCELADO'].includes(seleccion.estado) &&
             (!alumno || seleccion.estado === 'SOLICITADO') && (
               <form onSubmit={cambiar}>
                 {!alumno && (
@@ -166,7 +173,7 @@ function Tramites() {
                 </label>
                 <button disabled={ocupado}>{alumno ? 'Cancelar solicitud' : 'Guardar seguimiento'}</button>
               </form>
-            )}
+            )}</SoloEdicion>
         </section>
       )}
     </section>
@@ -193,7 +200,7 @@ function Calidad() {
       </p>
       {error && <p role="alert">{error}</p>}
       <button onClick={recargar}>Revisar datos</button>
-      <CorreccionCalidad alumnos={datos.incompletos} alGuardar={recargar}/>
+      <SoloEdicion><CorreccionCalidad alumnos={datos.incompletos} alGuardar={recargar}/></SoloEdicion>
       <h3>Expedientes con CURP o teléfono pendiente</h3>
       {datos.incompletos.map((a) => (
         <p key={a.id}>
@@ -220,9 +227,8 @@ function Calidad() {
 export default function SeguimientoPage() {
   const [query] = useSearchParams();
   const solicitada = query.get('seccion');
-  const { sesion } = useAuth();
-  const administrativo = sesion?.roles.some((r) => ['ADMINISTRATIVO', 'SUPERADMIN'].includes(r));
-  const fin = sesion?.roles.some((r) => ['FINANZAS', 'SUPERADMIN'].includes(r));
+  const { sesion, tieneRol } = useAuth();
+  const puedeVer = usePuedeVer(), administrativo = puedeVer('ADMINISTRATIVO'), fin = puedeVer('FINANZAS');
   const disponibles = ['pendientes', 'preferencias', ...(administrativo || sesion?.roles.includes('ALUMNO') ? ['tramites'] : []), ...(administrativo ? ['calidad'] : []), ...(fin ? ['conciliacion'] : []), ...(sesion?.roles.includes('SUPERADMIN') ? ['respaldo'] : [])];
   const seccion = solicitada && disponibles.includes(solicitada) ? solicitada : null;
   return (
@@ -238,9 +244,9 @@ export default function SeguimientoPage() {
       </nav>
       {(!seccion || seccion === 'pendientes') && <CentroPendientes />}
       {!seccion && sesion?.roles.some(r=>['SUPERADMIN','ADMINISTRATIVO','DIRECTOR','MAESTRO'].includes(r))&&<section className="panel"><h2>Boletas · seguimiento del alumno</h2><p>Aceptaciones y solicitudes de revisión, con comentarios de docentes por materia.</p><div className="acciones-formulario"><Link className="boton" to="/boletas?estado=PENDIENTE_RESPUESTA">Pendientes de aceptación</Link><Link className="boton" to="/boletas?estado=ACEPTADA">Boletas aceptadas</Link><Link className="boton secundario" to="/boletas?estado=REVISION">Boletas con comentarios</Link></div></section>}
-      {(!seccion || seccion === 'tramites') && (administrativo || sesion?.roles.includes('ALUMNO')) && <Tramites />}
-      {(!seccion || seccion === 'calidad') && administrativo && <Calidad />}
-      {(!seccion || seccion === 'conciliacion') && fin && <ConciliacionBancaria />}
+      {(!seccion || seccion === 'tramites') && (administrativo || sesion?.roles.includes('ALUMNO')) && <SoloConsulta activa={!tieneRol('ADMINISTRATIVO', 'ALUMNO')}><Tramites /></SoloConsulta>}
+      {(!seccion || seccion === 'calidad') && administrativo && <SoloConsulta activa={!tieneRol('ADMINISTRATIVO')}><Calidad /></SoloConsulta>}
+      {(!seccion || seccion === 'conciliacion') && fin && <SoloConsulta activa={!tieneRol('FINANZAS')}><ConciliacionBancaria /></SoloConsulta>}
       {(!seccion || seccion === 'respaldo') && sesion?.roles.includes('SUPERADMIN') && <EstadoRespaldo />}
       {(!seccion || seccion === 'preferencias') && <PreferenciasSesiones />}
     </>

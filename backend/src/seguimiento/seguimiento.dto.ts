@@ -14,9 +14,10 @@ import {
   MinLength,
   ValidateNested,
 } from 'class-validator';
+import { TIPOS_TRAMITE, type TipoTramite } from './tipos-tramite';
 export class NuevoTramiteDto {
   @IsUUID('4') clave!: string;
-  @IsIn(['CONSTANCIA', 'CORRECCION', 'DOCUMENTO']) tipo!: 'CONSTANCIA' | 'CORRECCION' | 'DOCUMENTO';
+  @IsIn(TIPOS_TRAMITE) tipo!: TipoTramite;
   @Transform(({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value))
   @IsString()
   @MinLength(5)

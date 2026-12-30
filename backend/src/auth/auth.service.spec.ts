@@ -13,6 +13,9 @@ import { createHash } from 'crypto';
 import { UnauthorizedException } from '@nestjs/common';
 import * as password from '../common/password-bcrypt';
 import { AuthService } from './auth.service';
+import { SegundoFactorService } from './segundo-factor.service';
+
+const sinSegundoFactor = stub<SegundoFactorService>({ activo: jest.fn().mockResolvedValue(false), pendiente: jest.fn().mockResolvedValue(false) });
 
 const usuario = async (roles: string[]) => ({
   id: 1,
@@ -44,6 +47,7 @@ describe('AuthService.login', () => {
       stub<CorreoAccesoOutboxService>({}),
       stub<ConfigService>(config),
       stub<DataSource>(source),
+      sinSegundoFactor,
     );
     return { service, jwt, bitacora, repo, sessions };
   };
@@ -115,6 +119,7 @@ describe('AuthService.login', () => {
   it('limita login y perfil móvil a ALUMNO aunque la cuenta tenga SUPERADMIN', async () => {
     const { service, jwt } = await crear(['ALUMNO', 'SUPERADMIN']);
     const respuesta = await service.login('demo@escuela.mx', 'Correcta123', 'MOVIL');
+    if (!('usuario' in respuesta)) throw new Error('No debe pedir segundo factor');
     expect(respuesta.usuario.roles).toEqual(['ALUMNO']);
     expect(jwt.sign).toHaveBeenCalledWith(expect.objectContaining({ roles: ['ALUMNO'] }), { expiresIn: '15m' });
     expect(await service.me({ ...respuesta.usuario, portal: 'MOVIL' })).toMatchObject({ roles: [{ clave: 'ALUMNO' }] });
@@ -168,6 +173,7 @@ describe('AuthService.login', () => {
       stub<CorreoAccesoOutboxService>({}),
       stub<ConfigService>({}),
       stub<DataSource>({ getRepository: jest.fn(() => ({ exists: jest.fn().mockResolvedValue(false) })) }),
+      sinSegundoFactor,
     );
 
     const respuesta = await service.me({
@@ -222,6 +228,7 @@ describe('AuthService.forgotPassword / resetPassword', () => {
       stub<CorreoAccesoOutboxService>(notificaciones),
       stub<ConfigService>({}),
       stub<DataSource>(dataSource),
+      sinSegundoFactor,
     );
     return { service, usuarios, tokens, notificaciones, dataSource };
   };
@@ -236,6 +243,7 @@ describe('AuthService.forgotPassword / resetPassword', () => {
       outbox as never,
       {} as never,
       {} as never,
+      sinSegundoFactor,
     );
     const respuesta = await service.forgotPassword('demo@escuela.mx');
     expect(outbox.solicitar).toHaveBeenCalledWith('demo@escuela.mx', 'RECUPERACION');
@@ -251,6 +259,7 @@ describe('AuthService.forgotPassword / resetPassword', () => {
       outbox as never,
       {} as never,
       {} as never,
+      sinSegundoFactor,
     );
     await expect(service.forgotPassword('demo@escuela.mx')).rejects.toThrow('BD no disponible');
   });
@@ -279,6 +288,7 @@ describe('AuthService.logout', () => {
       stub<CorreoAccesoOutboxService>({}),
       stub<ConfigService>({}),
       stub<DataSource>({}),
+      sinSegundoFactor,
     );
 
     await expect(
@@ -297,6 +307,7 @@ describe('AuthService.logout', () => {
       stub<CorreoAccesoOutboxService>({}),
       stub<ConfigService>({}),
       stub<DataSource>({}),
+      sinSegundoFactor,
     );
 
     await expect(
@@ -338,6 +349,7 @@ describe('Correo de seguridad tras inicio de sesión', () => {
           confirmados.forEach(hash => registrados.add(hash));
         }),
       }),
+      sinSegundoFactor,
       avisos as never,
     );
     const iniciar = (dispositivoId?: string) => service.login(cuenta.email, 'Segura123', 'WEB', undefined, undefined, false, dispositivoId);

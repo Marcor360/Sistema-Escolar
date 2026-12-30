@@ -2,6 +2,10 @@
 
 Los números de entrega describen código; no acreditan despliegue ni aceptación institucional. Los pendientes citados pertenecen a cada corte histórico.
 
+## Candidata 1.45.0 · 30/dic/2026
+
+Cargas masivas de niveles, carreras, periodos, asignaciones, conceptos, cargos y pagos; plantillas con listas de los catálogos vigentes. [Tipos, plantillas y reglas](CARGA_MASIVA_1.45.0.md). Sin migraciones nuevas. Publicación y UAT pendientes.
+
 ## Candidata 1.37.0 · 13/nov/2026
 
 Importación masiva de materias y grupos, plantillas y previsualización con duplicados. Resumen por grupo y carga diferida del catálogo de materias. [Alcance y mediciones](CARGA_MASIVA_1.37.0.md). Sin migraciones nuevas. Publicación y UAT pendientes.

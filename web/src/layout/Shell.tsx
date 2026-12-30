@@ -1,3 +1,5 @@
+import { usePuedeVer } from '../auth/SoloConsulta';
+import { rolesDeConsulta } from '../auth/roles';
 import { version } from '../../package.json';
 import { esFormularioModulo } from '../components/ModuloTrabajo';
 import { descripcionSeccion } from './ayudas-seccion';
@@ -12,13 +14,14 @@ import { IconoTabler, type NombreIcono } from '../components/IconoTabler';
 import { RecorridoInicial } from '../components/RecorridoInicial';
 import { construirRecorrido, recorridosPorArea } from '../components/recorrido-por-rol';
 
-const secciones = [
+const secciones: { destino: string; etiqueta: string; roles: string[]; soloEdicion?: boolean }[] = [
   { destino: '/boletas', etiqueta: 'Boletas y revisiones', roles: ['MAESTRO','ADMINISTRATIVO','DIRECTOR'] },
   { destino: '/seguimiento', etiqueta: 'Seguimiento y pendientes', roles: ['ALUMNO','MAESTRO','ADMINISTRATIVO','FINANZAS'] },
   { destino: '/expedientes-egreso', etiqueta: 'Expedientes de egreso', roles: ['DIRECTOR','ADMINISTRATIVO','FINANZAS'] },
   { destino: '/asistencias', etiqueta: 'Asistencias', roles: ['ALUMNO','MAESTRO','ADMINISTRATIVO'] },
+  { destino: '/horarios', etiqueta: 'Horarios', roles: ['ALUMNO','MAESTRO','ADMINISTRATIVO'] },
   { destino: '/biblioteca', etiqueta: 'Biblioteca', roles: ['ADMINISTRATIVO'] },
-  { destino: '/operaciones', etiqueta: 'Importar y promover', roles: ['ADMINISTRATIVO'] },
+  { destino: '/operaciones', etiqueta: 'Importar y promover', roles: ['ADMINISTRATIVO'], soloEdicion: true },
   { destino: '/conducta', etiqueta: 'Conducta e incidencias', roles: ['ADMINISTRATIVO', 'MAESTRO'] },
   { destino: '/analitica', etiqueta: 'Analítica', roles: ['ADMINISTRATIVO', 'FINANZAS', 'MAESTRO'] },
   { destino: '/', etiqueta: 'Panel', roles: ['ADMINISTRATIVO', 'FINANZAS', 'MAESTRO'] },
@@ -35,7 +38,7 @@ const secciones = [
   { destino: '/maestro', etiqueta: 'Mis clases', roles: ['MAESTRO'] },
   { destino: '/calificaciones', etiqueta: 'Calificaciones', roles: ['MAESTRO', 'ADMINISTRATIVO'] },
   { destino: '/calendario', etiqueta: 'Calendario', roles: ['ALUMNO','MAESTRO', 'ADMINISTRATIVO','FINANZAS'] },
-  { destino: '/avisos', etiqueta: 'Avisos', roles: ['ADMINISTRATIVO'] },
+  { destino: '/avisos', etiqueta: 'Avisos', roles: ['ADMINISTRATIVO'], soloEdicion: true },
   { destino: '/finanzas', etiqueta: 'Finanzas', roles: ['FINANZAS'] },
   { destino: '/usuarios', etiqueta: 'Usuarios', roles: ['ADMINISTRATIVO', 'FINANZAS', 'MAESTRO'] },
   { destino: '/roles-personal', etiqueta: 'Asignar funciones', roles: ['ADMINISTRATIVO', 'DIRECTOR'] },
@@ -43,7 +46,7 @@ const secciones = [
 ];
 
 const gruposMenu = [
-  { titulo: 'Inicio y seguimiento', rutas: ['/', '/boletas', '/seguimiento', '/asistencias', '/calendario', '/avisos'] },
+  { titulo: 'Inicio y seguimiento', rutas: ['/', '/boletas', '/seguimiento', '/asistencias', '/horarios', '/calendario', '/avisos'] },
   { titulo: 'Control escolar', rutas: ['/alumnos','/expedientes-egreso', '/docentes', '/catalogos-academicos', '/apertura-cartera', '/recursamientos', '/programas-especiales', '/materias', '/grupos', '/operaciones'] },
   { titulo: 'Docencia', rutas: ['/maestro', '/temarios', '/calificaciones', '/conducta'] },
   { titulo: 'Finanzas e informes', rutas: ['/finanzas', '/analitica'] },
@@ -55,6 +58,7 @@ const iconosPorRuta: Record<string, NombreIcono> = {
   '/boletas': 'clipboard-check',
   '/seguimiento': 'clipboard-check',
   '/asistencias': 'clipboard-check',
+  '/horarios': 'calendar',
   '/': 'layout-dashboard',
   '/biblioteca': 'book',
   '/operaciones': 'clipboard-check',
@@ -86,7 +90,9 @@ export function Shell() {
   const location = useLocation();
   const { marca } = useMarca();
   useEffect(() => { document.title = sesion?.roles.includes('ALUMNO') ? marca.nombrePortalAlumno || 'Sistema Escolar Portal Alumno' : marca.nombreAdministrativo || 'Sistema Escolar Administrativo'; }, [sesion?.roles, marca.nombreAdministrativo, marca.nombrePortalAlumno]);
-  const pasosRecorrido = construirRecorrido(gruposMenu, secciones, sesion?.roles ?? []);
+  const puedeVer = usePuedeVer();
+  const visibles = secciones.filter(({ roles, soloEdicion }) => (soloEdicion ? tieneRol(...roles) : puedeVer(...roles)));
+  const pasosRecorrido = construirRecorrido(gruposMenu, visibles, rolesDeConsulta(sesion?.roles ?? []));
   const [errorCierre, setErrorCierre] = useState('');
   const [menuAbierto, setMenuAbierto] = useState(false);
   const [buscarModulo, setBuscarModulo] = useState('');
@@ -94,9 +100,9 @@ export function Shell() {
   const terminoModulo = normalizar(buscarModulo);
   const gruposVisibles = gruposMenu.map(grupo => ({
     ...grupo,
-    opciones: grupo.rutas.map(ruta => secciones.find(seccion => seccion.destino === ruta)!)
-      .filter(seccion => seccion.destino === '/expedientes-egreso'
-        ? seccion.roles.some(r => sesion?.roles.includes(r)) : tieneRol(...seccion.roles))
+    opciones: visibles.filter(seccion => grupo.rutas.includes(seccion.destino))
+      .sort((a, b) => grupo.rutas.indexOf(a.destino) - grupo.rutas.indexOf(b.destino))
+      .filter(seccion => seccion.destino !== '/expedientes-egreso' || seccion.roles.some(r => sesion?.roles.includes(r)))
       .filter(seccion => normalizar(seccion.etiqueta + ' ' + grupo.titulo).includes(terminoModulo)),
   })).filter(grupo => grupo.opciones.length > 0);
   const [sinConexion, setSinConexion] = useState(() => navigator.onLine === false);
@@ -317,7 +323,7 @@ export function Shell() {
           <Outlet />
         </Suspense>
       </main>
-      <RecorridoInicial areas={recorridosPorArea(secciones,sesion?.roles??[])} usuarioId={sesion?.sub} roles={sesion?.roles ?? []} pasos={pasosRecorrido} />
+      <RecorridoInicial areas={recorridosPorArea(visibles,sesion?.roles??[])} usuarioId={sesion?.sub} roles={sesion?.roles ?? []} pasos={pasosRecorrido} />
     </div>
   );
 }

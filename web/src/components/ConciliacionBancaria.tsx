@@ -1,3 +1,4 @@
+import { SoloEdicion } from '../auth/SoloConsulta';
 import { useState } from 'react';
 import { api, mensajeDeError } from '../api/client';
 import { useDatos } from '../hooks/useDatos';
@@ -86,14 +87,14 @@ export function ConciliacionBancaria() {
   return (
     <section className="panel">
       {confirmar.elemento}
-      <h2>Importar movimientos bancarios</h2>
+      <SoloEdicion><h2>Importar movimientos bancarios</h2>
       <p>
         Usa un alias estable de la cuenta y el folio único del banco. CSV: folio,referencia,fecha,monto; fechas
         AAAA-MM-DD y montos sin separadores de miles.
-      </p>
+      </p></SoloEdicion>
       {(error || errorCarga) && <p role="alert">{error || errorCarga}</p>}
       {mensaje && <p role="status">{mensaje}</p>}
-      <label>
+      <SoloEdicion><label>
         Plantel
         <select
           value={plantel}
@@ -167,6 +168,7 @@ export function ConciliacionBancaria() {
           </button>
         </>
       )}
+      </SoloEdicion>
       <h3>Movimientos importados</h3>
       <button onClick={recargar} disabled={ocupado}>
         Actualizar movimientos
@@ -176,7 +178,7 @@ export function ConciliacionBancaria() {
           <p>
             {m.fecha} · {m.folio} · {m.referencia} · {m.monto} · {m.estado}
           </p>
-          {m.estado !== 'APLICADO' && (
+          <SoloEdicion>{m.estado !== 'APLICADO' && (
             <>
               <label>
                 Cargo a conciliar
@@ -192,7 +194,7 @@ export function ConciliacionBancaria() {
                 Confirmar aplicación
               </button>
             </>
-          )}
+          )}</SoloEdicion>
         </div>
       ))}
     </section>

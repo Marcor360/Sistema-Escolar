@@ -6,6 +6,7 @@ Resume lo que la API implementa hoy. No sustituye la autorización del servidor:
 |---|---|---|
 | `SUPERADMIN` | Global; omite el filtro de planteles | Administra usuarios y planteles, configuración institucional y puede operar los demás módulos |
 | `ADMINISTRATIVO` | Planteles asignados en `usuario_planteles` | Gestiona expedientes académicos, grupos, inscripciones, docentes, calendario y avisos; consulta información financiera permitida |
+| `DIRECTOR` | Planteles asignados en `usuario_planteles` | Consulta lo mismo que `ADMINISTRATIVO` y `FINANZAS`, sin modificarlo; conserva boletas, egreso, titulación y asignación de funciones |
 | `FINANZAS` | Planteles asignados en `usuario_planteles` | Administra conceptos, cargos, colegiaturas, recargos, pagos, adeudos y cobranza; consulta alumnos/planteles necesarios para esas operaciones |
 | `MAESTRO` | Grupos-materia asignados al docente | Publica actividades/materiales, consulta alumnos inscritos y captura calificaciones de sus grupos |
 | `ALUMNO` | Su expediente y recursos de grupos donde tiene inscripción activa | Consulta materias, tareas, calificaciones y cuenta; entrega trabajos y solicita pagos de cargos propios |
@@ -74,3 +75,18 @@ ALUMNO firma o solicita revisión solo sobre su boleta final publicada. El firma
 ## Atención y constancias de boletas (1.35.0)
 
 ADMINISTRATIVO/DIRECTOR por plantel y SUPERADMIN global asignan responsables activos y registran atención/resolución con motivo. MAESTRO mantiene comentarios solo en sus materias y consulta revisiones de sus grupos con expediente activo; ser responsable no concede gestión ni acceso a otras materias. ALUMNO consulta sus pendientes, respuestas e historial y descarga sus aceptaciones con nombre/confirmación, incluso históricas; el tutor sigue declarado desde su cuenta. Las constancias completas corresponden a familia y gestores, sin acceso adicional para FINANZAS ni MAESTRO. Consultas y descargas vuelven a validar el alcance en servidor.
+
+## Dirección en modo consulta y verificación en dos pasos · 1.46.0
+
+**DIRECTOR** lee todo lo que leen ADMINISTRATIVO y FINANZAS dentro de sus planteles: alumnos, docentes, grupos, calificaciones, asistencias, biblioteca, cartera, pagos y adeudos. `JwtAuthGuard` amplía sus roles solo en `GET`; cualquier otra petición se autoriza con sus roles reales. Modifica únicamente atención de boletas, expedientes de egreso, titulación, revisión de resoluciones curriculares, funciones del personal y vinculación laboral de una cuenta de alumno. `matriz-director.spec.ts` fija esa lista: agregar una escritura exige actualizarla. Si además es MAESTRO, modifica solo sus clases. No consulta lo exclusivo de SUPERADMIN.
+
+**Verificación en dos pasos** (TOTP, RFC 6238) para personal; ALUMNO no la usa. Se habilita con `MFA_CLAVE` y es obligatoria para los roles de `MFA_ROLES_OBLIGATORIOS` (acordados: SUPERADMIN, DIRECTOR y FINANZAS); los demás roles de personal la activan desde Mi cuenta si lo desean.
+
+- Quien debe activarla y no lo ha hecho inicia sesión, pero la API solo le permite activarla, cambiar su contraseña o salir.
+- El secreto se guarda cifrado (AES-256-GCM) y los diez códigos de recuperación como HMAC de un solo uso. Un código no puede reutilizarse; cinco fallos bloquean la verificación 15 minutos.
+- Activarla cierra las demás sesiones. SUPERADMIN la restablece desde Usuarios para quien perdió su teléfono, nunca para sí mismo: conviene contar con dos cuentas SUPERADMIN.
+- Si el único SUPERADMIN pierde teléfono y códigos, el responsable del servidor borra su fila de `auth_segundo_factor` tras comprobar su identidad; en el siguiente acceso volverá a activarla.
+
+## Horarios de clase · 1.47.0
+
+ADMINISTRATIVO programa clases y salones de sus planteles; SUPERADMIN, de todos. MAESTRO y ALUMNO solo consultan su propio horario del ciclo vigente. DIRECTOR consulta sin modificar en sus planteles. FINANZAS no recibe acceso por sí solo. [Reglas](HORARIOS.md).

@@ -1,9 +1,10 @@
+import { CargosService } from '../../src/finanzas/cargos.service';
 import { curpFicticia } from './identidad-ficticia';
 import { ConfigService } from '@nestjs/config';
 import { ImportacionesService } from '../../src/importaciones/importaciones.service';
 import { ScopeService } from '../../src/planteles/scope.service';
 import { ImportacionPreview, ImportacionFila, Docente, Grupo, GrupoMateria, Inscripcion, UsuarioPlantel } from '../../src/entities';
-import { ContextoIntegracion } from './contexto';
+import { ContextoIntegracion, conSesion } from './contexto';
 import { expect, it } from '@jest/globals';
 import * as ExcelJS from 'exceljs';
 import { AuthService } from '../../src/auth/auth.service';
@@ -33,7 +34,7 @@ it('importa con preview ligado al actor, valida duplicados y confirma una sola v
     const inicio = await ctx.api('/auth/login', { method: 'POST', headers: { 'x-portal': 'MOVIL' }, body: { email, password: `IMP${ctx.sufijo}`.toUpperCase() } });
     expect(inicio.response.status).toBe(401);
     await ctx.emitirToken(email); // ActivaciÃ³n real: token enviado al mock de correo, consumido una vez.
-    const definitiva = await ctx.app.get(AuthService).login(email, 'Integracion_Renovada_42!', 'MOVIL');
+    const definitiva = await conSesion(ctx.app.get(AuthService).login(email, 'Integracion_Renovada_42!', 'MOVIL'));
     expect(definitiva.usuario.passwordChangeRequired).toBe(false);
     expect(definitiva.usuario.nombre).toBe('Importado Segundo Prueba Escolar');
     const perfil = await ctx.api('/alumnos/me/perfil', { token: definitiva.accessToken });
@@ -62,7 +63,7 @@ it('omite el duplicado nuevo entre preview y confirmar sin cancelar al alumno vÃ
     it('conserva previews entre instancias, cifra datos y consume concurrentemente una sola vez', async () => {
       const cuenta = await ctx.dataSource.getRepository(Usuario).findOneByOrFail({ id: ctx.finanzasId });
       const user = { sub: cuenta.id, email: cuenta.email!, nombre: cuenta.nombre, roles: ['FINANZAS'] };
-      const otra = new ImportacionesService(ctx.dataSource, ctx.app.get(ScopeService), ctx.app.get(ConfigService));
+      const otra = new ImportacionesService(ctx.dataSource, ctx.app.get(ScopeService), ctx.app.get(ConfigService), ctx.app.get(CargosService));
       const email = `persistente_${ctx.sufijo}@example.invalid`;
       const preview = await ctx.app.get(ImportacionesService).preview('ALUMNOS', Buffer.from(`email,correoProveedor,nombre,apellidoPaterno,apellidoMaterno,matricula,plantelId,curp\n${email},Microsoft 365,Persistente,Prueba,Escolar,PS${ctx.sufijo},${ctx.plantelId},${curpFicticia()}`), 'persistente.csv', user);
       expect(preview.previewId).not.toBeNull();

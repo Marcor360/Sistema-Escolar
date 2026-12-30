@@ -19,7 +19,14 @@ Para el resumen por rol y las decisiones que requieren validación institucional
 ## Autenticación
 | Método | Ruta | Rol | Descripción |
 |---|---|---|---|
-| POST | /auth/login | público | Devuelve `accessToken` y la sesión |
+| POST | /auth/login | público | Devuelve `accessToken` y la sesión, o `{segundoFactorRequerido, desafio}` si la cuenta usa verificación en dos pasos |
+| POST | /auth/login/verificacion | público con desafío vigente (5 min) | Completa el acceso con `{desafio, codigo}`; admite código de la aplicación o de recuperación |
+| GET | /auth/segundo-factor | personal autenticado | Disponibilidad, obligación, estado y códigos restantes de la cuenta propia |
+| POST | /auth/segundo-factor/iniciar | personal autenticado | Exige contraseña; devuelve la clave y el URI para la aplicación |
+| POST | /auth/segundo-factor/activar | personal autenticado | Confirma el primer código, cierra las demás sesiones y muestra una vez los códigos de recuperación |
+| POST | /auth/segundo-factor/codigos | personal autenticado | Sustituye los códigos de recuperación; exige un código |
+| POST | /auth/segundo-factor/desactivar | personal autenticado | Retira la verificación; exige contraseña y código |
+| DELETE | /usuarios/:id/segundo-factor | SUPERADMIN | Restablece la verificación de otra cuenta y cierra sus sesiones |
 | POST | /auth/refresh | público con refresh válido | Rotación controlada por sesión; web usa cookie HttpOnly y móvil envía refreshToken |
 | GET | /auth/me | autenticado | Perfil del usuario |
 | POST | /auth/logout | autenticado | Revoca la sesión/dispositivo actual y limpia su cookie; baja/cambio de contraseña invalidan todas las sesiones por versión |
@@ -209,7 +216,7 @@ Las rutas siguen omitiendo /api. El código/Swagger es el contrato detallado; es
 | GET | /health/live | Público; proceso y versión, sin certificar DB |
 | GET | /health/ready | Público; DB, historial de migraciones y permisos R/W de uploads; 503 si no está listo |
 | PATCH | /calendario/:id | MAESTRO/ADMINISTRATIVO, según autor/alcance; revision de 64 caracteres del registro completo; conflicto 409; valida origen/destino |
-| GET | /importaciones/plantilla?tipo= | ADMINISTRATIVO; XLSX ALUMNOS/DOCENTES/PERSONAL/INSCRIPCIONES, instrucciones y columnas de texto; PERSONAL se autoriza al procesar |
+| GET | /importaciones/plantilla?tipo= | Rol según el tipo ([tabla](CARGA_MASIVA_1.45.0.md)); XLSX con instrucciones, columnas de texto y listas de los catálogos vigentes dentro del alcance |
 | GET | /importaciones/calificaciones/plantilla?grupoMateriaId=&parcial= | MAESTRO/ADMINISTRATIVO; clase autorizada; 0=Final, 1–3=parciales |
 | GET | /reportes/grupo-materias/:id/plantilla-calificaciones.xlsx?parcial= | Alias de la misma plantilla/importador; rechaza clase sin inscritos o más de 500 |
 | POST | /importaciones/calificaciones/preview | Multipart archivo, grupoMateriaId, parcial y motivo; hasta 500 filas/5 MB; preview cifrado del actor, 15 minutos |
@@ -302,7 +309,7 @@ Contrato detallado y límites: [Seguimiento y asistencias](SEGUIMIENTO_ASISTENCI
 | GET /api/asistencias/:id/historial | Personal académico autorizado; el alumno no recibe motivos internos |
 | GET /api/seguimiento/pendientes | Conteos según capacidades y alcance; `plantelId` opcional validado para personal gestor. ADMINISTRATIVO/SUPERADMIN reciben además alumnos sin correo, activación pendiente y carteras en pausa |
 | GET /api/seguimiento/calidad | Diagnóstico administrativo por plantel/global |
-| GET, POST /api/seguimiento/tramites | Lista autorizada; alta solo ALUMNO con clave UUID |
+| GET, POST /api/seguimiento/tramites | Lista autorizada; alta solo ALUMNO con clave UUID. Tipos: CONSTANCIA, CORRECCION, DOCUMENTO y ELIMINACION_CUENTA (una abierta por alumno; otra responde 409) |
 | GET /api/seguimiento/tramites/:id/historial | Propio o personal autorizado |
 | PATCH /api/seguimiento/tramites/:id | Transición con revision y mensaje, asignación validada; alumno solo cancela SOLICITADO |
 | GET, PATCH /api/seguimiento/preferencias | Preferencias de la cuenta autenticada |
@@ -334,5 +341,18 @@ Usuarios admite `GET /api/usuarios/listado?tipo=ALUMNO&activacionPendiente=true&
 ### Boletas: atención y pendientes (1.35.0)
 
 `GET /boletas/seguimiento` amplía sus filtros con estado=PENDIENTE_RESPUESTA, cicloId, grupoId, buscar y atencion=PENDIENTE|EN_ATENCION|RESUELTA. Incluye inscripciones con boleta publicada sin respuesta. Aceptadas/REVISION conservan la consulta de la última respuesta histórica con indicador vigente. `GET /boletas/filtros?tipo=plantel|ciclo|grupo` devuelve metadatos paginados y autorizados; `GET /boletas/mis-pendientes` es exclusivo del alumno propietario. `POST /boletas/inscripciones/:id/atencion` requiere rol de gestión académico, responsable elegible, respuesta/version actual, comentario de 1–2000 y UUID. Requiere En atención antes de resolver. No edita notas ni la aceptación familiar. `GET /boletas/inscripciones/:id/constancias/:respuestaId/pdf` descarga un evento ACEPTADA para familia o gestores con alcance; el maestro no accede al comprobante completo. La app también obtiene enlace firmado con formato=constancia-aceptacion y respuestaId en /reportes/mi-boleta/enlace. No se envían correos ni push por estas operaciones.
+
+## Horarios de clase · 1.47.0
+
+| Ruta | Contrato |
+|---|---|
+| GET /api/horarios/mio | MAESTRO sus clases, ALUMNO sus grupos y recursamientos activos; solo ciclo vigente |
+| GET /api/horarios?grupoId=ID | ADMINISTRATIVO por plantel y SUPERADMIN global |
+| POST /api/horarios y PUT /api/horarios/:id | grupoMateriaId, diaSemana 1–7 (lunes a domingo), inicio y fin HH:MM, salonId opcional; 409 si hay choque de grupo, docente o salón |
+| DELETE /api/horarios/:id | Quita la sesión semanal; no afecta la clase ni sus registros |
+| GET /api/horarios/salones?plantelId=ID | Salones del plantel, activos e inactivos |
+| POST /api/horarios/salones y PATCH /api/horarios/salones/:id | nombre único por plantel, capacidad opcional; activo solo en PATCH |
+
+[Reglas y límites](HORARIOS.md).
 
 - GET `/academico/referencia-iua/diagnostico?lote=SHA256` (SUPERADMIN): informe de conciliación de solo lectura del lote IUA, conteos, referencias, contexto, malla/distribución, candidatos y propuestas. No publica ni modifica datos.

@@ -9,7 +9,7 @@ import { AuthService } from '../../src/auth/auth.service';
 import { AuthCorreoEventosService } from '../../src/auth/auth-correo-eventos.service';
 import { NotificacionesService } from '../../src/notificaciones/notificaciones.service';
 import { ActivacionToken, AuthCorreoEvento, AuthCorreoOutbox, BitacoraActividad, DispositivoAcceso, PasswordResetToken, Sesion, Usuario, UsuarioPlantel } from '../../src/entities';
-import { ContextoIntegracion } from './contexto';
+import { ContextoIntegracion, conSesion } from './contexto';
 
 export function registrarOutbox(ctx: ContextoIntegracion) {
   const nuevo = async (clave: string, pendiente = true) => {
@@ -62,7 +62,7 @@ export function registrarOutbox(ctx: ContextoIntegracion) {
     const idAnterior = randomUUID();
     const dispositivo = randomUUID();
     const password = ctx.passwords.get(root.email!) ?? 'Integracion_Segura_42!';
-    const iniciar = (id: string) => auth.login(cuenta.email!, password, 'WEB', undefined, 'Chrome Windows', false, id);
+    const iniciar = (id: string) => conSesion(auth.login(cuenta.email!, password, 'WEB', undefined, 'Chrome Windows', false, id));
     const correo = jest.spyOn(ctx.app.get(NotificacionesService), 'enviarEmail').mockResolvedValue({ simulado: false });
     try {
       await avisos.encolar(cuenta.id, 'INGRESO', idAnterior); // Cola sin huella de la versión anterior.
