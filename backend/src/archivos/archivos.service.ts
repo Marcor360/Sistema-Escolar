@@ -9,7 +9,8 @@ import { JwtService } from '@nestjs/jwt';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { createReadStream, existsSync } from 'fs';
-import { basename, extname, join } from 'path';
+import { basename, join } from 'path';
+import { mimePorNombre, seAbreEnNavegador } from '../common/tipos-archivo';
 import { uploadsPath } from '../common/uploads-path';
 import type { Response } from 'express';
 import { Material } from '../entities/material.entity';
@@ -38,34 +39,7 @@ interface EnlacePayload {
   respuestaId?: number;
 }
 
-/** Deducción de Content-Type para entregas (los materiales ya guardan su `mime`). */
-const MIME_POR_EXTENSION: Record<string, string> = {
-  '.pdf': 'application/pdf',
-  '.doc': 'application/msword',
-  '.docx': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-  '.ppt': 'application/vnd.ms-powerpoint',
-  '.pptx': 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
-  '.xls': 'application/vnd.ms-excel',
-  '.xlsx': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-  '.png': 'image/png',
-  '.jpg': 'image/jpeg',
-  '.jpeg': 'image/jpeg',
-  '.zip': 'application/zip',
-  '.txt': 'text/plain',
-  '.csv': 'text/csv',
-  '.md': 'text/plain',
-  '.rtf': 'application/rtf',
-  '.odt': 'application/vnd.oasis.opendocument.text',
-  '.ods': 'application/vnd.oasis.opendocument.spreadsheet',
-  '.odp': 'application/vnd.oasis.opendocument.presentation',
-  '.webp': 'image/webp',
-  '.gif': 'image/gif',
-  '.bmp': 'image/bmp',
-  '.mp3': 'audio/mpeg',
-  '.wav': 'audio/wav',
-  '.mp4': 'video/mp4',
-  '.m4a': 'audio/mp4',
-};
+const CSP_ARCHIVO = "default-src 'none'; img-src 'self'; media-src 'self'; style-src 'unsafe-inline'; sandbox";
 
 /**
  * Descarga autorizada de `uploads/`: los enlaces `<a>`/`Linking.openURL` no envían el
@@ -109,8 +83,7 @@ export class ArchivosService {
     const payload = this.verificarToken(token, 'temario', id);
     const a = await this.temarios.archivo(id, await this.usuarioDesdeToken(payload));
     res.setHeader('Cache-Control', 'private, no-store');
-    res.setHeader('X-Content-Type-Options', 'nosniff');
-    this.enviarArchivo(res, a.archivoRuta, a.archivoNombre, undefined, 'attachment');
+    this.enviarArchivo(res, a.archivoRuta, a.archivoNombre, 'attachment');
   }
 
   // ---- Materiales ----
@@ -125,7 +98,7 @@ export class ArchivosService {
     const material = await this.obtenerMaterial(id);
     const user = await this.usuarioDesdeToken(payload);
     await this.validarAccesoMaterial(material, user);
-    this.enviarArchivo(res, material.archivoRuta, material.archivoNombre, material.mime ?? undefined);
+    this.enviarArchivo(res, material.archivoRuta, material.archivoNombre);
   }
 
   // ---- Entregas ----
@@ -140,8 +113,7 @@ export class ArchivosService {
     const entrega = await this.obtenerEntrega(id);
     const user = await this.usuarioDesdeToken(payload);
     await this.validarAccesoEntrega(entrega, user);
-    const mime = MIME_POR_EXTENSION[extname(entrega.archivoNombre ?? '').toLowerCase()] ?? 'application/octet-stream';
-    this.enviarArchivo(res, entrega.archivoRuta as string, entrega.archivoNombre as string, mime);
+    this.enviarArchivo(res, entrega.archivoRuta as string, entrega.archivoNombre as string);
   }
 
   async enlaceBiblioteca(id: number, user: JwtUser) {
@@ -161,8 +133,7 @@ export class ArchivosService {
     if (!archivo) throw new NotFoundException('Archivo no encontrado');
     await this.scope.validarGestion(user, archivo.plantelId);
     res.setHeader('Cache-Control', 'private, no-store');
-    res.setHeader('X-Content-Type-Options', 'nosniff');
-    this.enviarArchivo(res, archivo.archivoRuta, archivo.archivoNombre, archivo.mime, 'attachment');
+    this.enviarArchivo(res, archivo.archivoRuta, archivo.archivoNombre, 'attachment');
   }
 
   enlaceBoleta(
@@ -338,14 +309,18 @@ export class ArchivosService {
     res: Response,
     archivoRuta: string,
     archivoNombre: string,
-    mime = 'application/octet-stream',
-    disposicion: 'inline' | 'attachment' = 'inline',
+    disposicion?: 'attachment',
   ) {
     const uploadsDir = uploadsPath(this.config.get<string>('UPLOADS_DIR') || 'uploads');
     const ruta = join(uploadsDir, basename(archivoRuta));
     if (!existsSync(ruta)) throw new NotFoundException('Archivo no encontrado');
+    const mime = mimePorNombre(archivoNombre);
     res.setHeader('Content-Type', mime);
-    res.setHeader('Content-Disposition', contentDisposition(archivoNombre, disposicion));
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    // El visor de PDF del navegador no funciona dentro de sandbox; su firma ya se validó al cargarlo.
+    if (mime !== 'application/pdf') res.setHeader('Content-Security-Policy', CSP_ARCHIVO);
+    const modo = disposicion ?? (seAbreEnNavegador(mime) ? 'inline' : 'attachment');
+    res.setHeader('Content-Disposition', contentDisposition(archivoNombre, modo));
     createReadStream(ruta)
       .on('error', () => {
         if (!res.headersSent) res.status(404).end();
