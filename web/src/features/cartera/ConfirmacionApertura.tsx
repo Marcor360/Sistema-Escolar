@@ -1,7 +1,7 @@
 import type { RefObject } from 'react';
 import { montoMXN } from '../../pages/cartera-presentacion';
 interface Props {
-  tituloRef: RefObject<HTMLHeadingElement>;
+  tituloRef: RefObject<HTMLHeadingElement | null>;
   nuevo: boolean;
   pausa: boolean;
   ocupada: boolean;

@@ -44,7 +44,7 @@ export function registrarTemarios(ctx: ContextoIntegracion) {
     expect((await ctx.api('/grupo-materias/' + otraClase.id + '/temario', { token: maestro })).response.status).toBe(403);
     const form = new FormData(); form.append('revision', '3'); form.append('archivo', new Blob(['Tema privado de prueba']), 'tema.txt');
     const carga = await fetch(ctx.baseUrl + '/temarios/' + inicial.id + '/adjuntos', { method: 'POST', headers: { Authorization: 'Bearer ' + maestro }, body: form });
-    expect(carga.status).toBe(201); const cargado = await carga.json(); const adjunto = cargado.adjuntos[0];
+    expect(carga.status).toBe(201); const cargado = (await carga.json()) as { adjuntos: { id: number; archivoRuta?: string }[] }; const adjunto = cargado.adjuntos[0];
     expect(adjunto.archivoRuta).toBeUndefined();
     const enlace = await ctx.api('/archivos/temarios/' + adjunto.id + '/enlace', { token: alumno });
     expect(enlace.response.status).toBe(200); const descarga = await fetch(new URL(enlace.data.url, ctx.baseUrl)); expect(descarga.status).toBe(200); expect(await descarga.text()).toBe('Tema privado de prueba');

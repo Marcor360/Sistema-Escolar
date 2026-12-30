@@ -1,5 +1,5 @@
 import { Cargando } from './Cargando';
-import { createContext, ReactNode, Suspense, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { createContext, ReactNode, Suspense, useCallback, useContext, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { UNSAFE_DataRouterContext, useSearchParams, useLocation, Link } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext';
 import { Encabezado } from './Encabezado';
@@ -13,10 +13,10 @@ const TrabajoContext = createContext<Trabajo>(FUERA);
 export function useModuloTrabajo(ocupado = false) {
   const trabajo = useContext(TrabajoContext);
   const actualizarOcupado = trabajo.ocupado;
-  useEffect(() => { actualizarOcupado(ocupado); return () => actualizarOcupado(false); }, [ocupado, actualizarOcupado]);
+  useLayoutEffect(() => { actualizarOcupado(ocupado); return () => actualizarOcupado(false); }, [ocupado, actualizarOcupado]);
   return trabajo;
 }
-function Bloqueo({ sucio, ocupado, guardado }: { sucio: boolean; ocupado: React.MutableRefObject<boolean>; guardado: React.MutableRefObject<boolean> }) {
+function Bloqueo({ sucio, ocupado, guardado }: { sucio: boolean; ocupado: React.RefObject<boolean>; guardado: React.RefObject<boolean> }) {
   return useSalidaPendiente(sucio, ocupado, guardado, true);
 }
 function Guardia({ children }: { children: ReactNode }) {
@@ -44,7 +44,7 @@ export function ModuloTrabajo({ titulo, acciones, vistas = [], permisos = {}, vi
   }), [setQuery]);
   const actualizar = useCallback((cambios: Record<string, string>) => setQuery(prev => { const next = new URLSearchParams(prev); for (const [k, v] of Object.entries(cambios)) { if (v) next.set(k, v); else next.delete(k); } return next; }, { replace: true }), [setQuery]);
   const idSolicitado = query.get('id');
-  useEffect(() => { guardado.current = false; setSucio(false); foco.current?.focus(); }, [modo, idSolicitado]);
+  useLayoutEffect(() => { guardado.current = false; setSucio(false); foco.current?.focus(); }, [modo, idSolicitado]);
   const id = Number(query.get('id'));
   const valor = useMemo(() => ({ modo, id: Number.isSafeInteger(id) && id > 0 ? id : null, query, ir, guardado: guardadoActual, ocupado: ocupadoActual, actualizar }), [modo, id, query, ir, guardadoActual, ocupadoActual, actualizar]);
   const orientacion = ['/materias', '/grupos', '/alumnos', '/operaciones'].includes(pathname) ? <p className="texto-ayuda"><Link to="/operaciones?vista=preparar">Ver el orden de carga: materias, grupos y alumnos</Link></p> : null;
