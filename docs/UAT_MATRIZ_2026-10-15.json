@@ -1,6 +1,6 @@
 {
-  "version": "1.43.25",
-  "alcance": "Candidata 1.43.25. Límite de acceso por cuenta y avisos de recuperación.",
+  "version": "1.43.26",
+  "alcance": "Candidata 1.43.26. Consultas masivas y resumen calculado en la base.",
   "escenarios": [
     {
       "id": "UAT-01",
