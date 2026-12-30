@@ -75,16 +75,16 @@ export class ActividadesService {
     return gm;
   }
 
-  private async validarAlumnoEnGrupoMateria(grupoMateriaId: number, user: JwtUser) {
-    const alumno = await this.alumnos.obtenerPorUsuario(user.sub);
-    const gm = await this.grupoMaterias.findOne({ where: { id: grupoMateriaId } });
+  private async validarAlumnoEnGrupoMateria(grupoMateriaId: number, user: JwtUser, manager = this.dataSource.manager) {
+    const alumno = await this.alumnos.obtenerPorUsuario(user.sub, manager);
+    const gm = await manager.getRepository(GrupoMateria).findOne({ where: { id: grupoMateriaId } });
     if (!gm) throw new NotFoundException('Grupo-materia no encontrado');
     if (!gm.grupo.activo) throw new ForbiddenException('El grupo no está activo');
     exigirGrupoVigente(gm.grupo);
-    const inscripcion = await this.inscripciones.findOne({
+    const inscripcion = await manager.getRepository(Inscripcion).findOne({
       where: { ...inscripcionVigente, alumnoId: alumno.id, grupoId: gm.grupoId },
     });
-    if (!inscripcion && !(await recursaClase(this.dataSource.manager, user.sub, gm.id)))
+    if (!inscripcion && !(await recursaClase(manager, user.sub, gm.id)))
       throw new ForbiddenException('El alumno no está inscrito en esta clase');
     return { alumno, gm };
   }
@@ -311,7 +311,7 @@ export class ActividadesService {
         });
         if (!actividad) throw new NotFoundException('Actividad no encontrada');
         if (!actividad.activo) throw new ConflictException('La actividad ya no admite entregas');
-        const { alumno } = await this.validarAlumnoEnGrupoMateria(actividad.grupoMateriaId, user);
+        const { alumno } = await this.validarAlumnoEnGrupoMateria(actividad.grupoMateriaId, user, manager);
         const entregas = manager.getRepository(Entrega);
         const previa = await entregas.findOne({
           where: { actividadId, alumnoId: alumno.id },

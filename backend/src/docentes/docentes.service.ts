@@ -106,11 +106,12 @@ export class DocentesService {
   }
 
   private async validarAlcanceDocente(
-    usuarioId: number, user: JwtUser, exigirTodosLosPlanteles = false,
+    usuarioId: number, user: JwtUser, exigirTodosLosPlanteles = false, manager?: EntityManager,
   ): Promise<void> {
     if (user.roles.includes('SUPERADMIN')) return;
-    const permitidos = await this.scope.plantelesDe(user);
-    const asignaciones = await this.asignaciones.find({ where: { usuarioId, ...(exigirTodosLosPlanteles ? { activo: true } : {}) } });
+    const permitidos = await this.scope.plantelesDe(user, manager);
+    const repo = manager?.getRepository(UsuarioPlantel) ?? this.asignaciones;
+    const asignaciones = await repo.find({ where: { usuarioId, ...(exigirTodosLosPlanteles ? { activo: true } : {}) } });
     if (permitidos === null) return;
     if (exigirTodosLosPlanteles && asignaciones.some((a) => !permitidos.includes(a.plantelId))) {
       throw new ForbiddenException('No puedes modificar un docente asignado a planteles fuera de tu alcance');
@@ -142,8 +143,9 @@ export class DocentesService {
     await manager.getRepository(HistorialRolesUsuario).insert({ usuarioId: usuario.id, actorId: actor.sub, rolesAntes: anteriores.sort().join(','), rolesDespues: usuario.roles.map(r => r.clave).sort().join(',') });
   }
 
-  async obtenerPorUsuario(usuarioId: number) {
-    const docente = await this.docentes.findOne({ where: { usuarioId } });
+  async obtenerPorUsuario(usuarioId: number, manager?: EntityManager) {
+    const docentes = manager?.getRepository(Docente) ?? this.docentes;
+    const docente = await docentes.findOne({ where: { usuarioId } });
     if (!docente) throw new NotFoundException('El usuario no tiene expediente de docente');
     return docente;
   }
@@ -199,7 +201,7 @@ export class DocentesService {
       const docentes = manager.getRepository(Docente);
       const docente = await docentes.findOne({ where: { id }, lock: { mode: 'pessimistic_write' } });
       if (!docente) throw new NotFoundException('Docente no encontrado');
-      await this.validarAlcanceDocente(docente.usuarioId, user, true);
+      await this.validarAlcanceDocente(docente.usuarioId, user, true, manager);
       await this.validarPersonalCompartido(manager, docente, user);
       if ([dto.nombre, dto.segundoNombre, dto.apellidoPaterno, dto.apellidoMaterno, dto.telefono, dto.correoProveedor].some((v) => v !== undefined)) {
         await this.usuarios.actualizar(docente.usuarioId, {
@@ -226,7 +228,7 @@ export class DocentesService {
       const docentes = manager.getRepository(Docente);
       const docente = await docentes.findOne({ where: { id }, lock: { mode: 'pessimistic_write' } });
       if (!docente) throw new NotFoundException('Docente no encontrado');
-      await this.validarAlcanceDocente(docente.usuarioId, user, true);
+      await this.validarAlcanceDocente(docente.usuarioId, user, true, manager);
       await this.validarPersonalCompartido(manager, docente, user);
       if (docente.estatus !== 'ACTIVO') throw new ConflictException('El docente ya está dado de baja');
       docente.estatus = 'BAJA';

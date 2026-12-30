@@ -39,6 +39,29 @@ describe('ConfiguracionService', () => {
     expect(repo.save).toHaveBeenCalledWith(expect.objectContaining({ id: 1 }));
   });
 
+  it('responde desde memoria mientras la marca está vigente y se renueva al vencer', async () => {
+    const { service, repo } = crear();
+    await service.obtener();
+    const lecturas = repo.findOne.mock.calls.length;
+    await Promise.all([service.obtener(), service.obtener()]);
+    expect(repo.findOne).toHaveBeenCalledTimes(lecturas);
+    jest.spyOn(Date, 'now').mockReturnValue(Date.now() + 31_000);
+    await service.obtener();
+    expect(repo.findOne).toHaveBeenCalledTimes(lecturas + 1);
+  });
+  it('publica de inmediato los cambios guardados', async () => {
+    const { service } = crear();
+    await service.obtener();
+    await service.actualizarOpciones({ mensajeBienvenida: 'Nuevo', tamanoLogo: 'NORMAL' });
+    await expect(service.obtener()).resolves.toMatchObject({ mensajeBienvenida: 'Nuevo' });
+  });
+  it('no conserva en memoria una lectura fallida', async () => {
+    const { service, repo } = crear();
+    repo.findOne.mockRejectedValueOnce(new Error('BD no disponible'));
+    await expect(service.obtener()).rejects.toThrow('BD no disponible');
+    await expect(service.obtener()).resolves.toMatchObject({ nombreInstitucion: 'Sistema Escolar' });
+  });
+
   it('actualiza las opciones globales sin alterar la marca anterior', async () => {
     const { service } = crear();
     await expect(

@@ -18,7 +18,7 @@ const claveGrupo = (g: {plantelId: number; cicloId: number; nombre: string}) => 
 
 /** Consultas por lote y revalidación bajo la transacción de confirmación. No crea cuentas ni cargos. */
 export async function evaluarCargaAcademica(manager: EntityManager, tipo: TipoCargaAcademica, filas: Fila[], user: JwtUser, scope: ScopeService, bloquear: boolean) {
-  const permitidos = await scope.resolverFiltro(user);
+  const permitidos = await scope.resolverFiltro(user, undefined, manager);
   const opciones = { loadEagerRelations: false, ...(bloquear ? { lock: { mode: 'pessimistic_write' as const } } : {}) };
   const ciclos = tipo === 'GRUPOS' && ids(filas,'cicloId').length ? await manager.getRepository(CicloEscolar).find({where:{id:In(ids(filas,'cicloId'))}, order:{id:'ASC'}, ...opciones}) : [];
   const planteles = tipo === 'GRUPOS' && ids(filas,'plantelId').length ? await manager.getRepository(Plantel).find({where:{id:In(ids(filas,'plantelId'))}, order:{id:'ASC'}, ...opciones}) : [];

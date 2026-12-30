@@ -3,6 +3,7 @@
 - No recrear bases existentes, no ejecutar `schema.sql` completo, no usar `DROP`/`TRUNCATE` y no activar `DB_SYNC=true` fuera de prototipos.
 - Todo cambio de esquema requiere entidad TypeORM, migración incremental en `database/mysql/` y espejo en `database/sqlserver/`; `schema.sql` es solo paridad documental.
 - Validar alcance por plantel en servidor con `ScopeService`; la UI solo refleja opciones.
+- Dentro de `transaction(...)`, pasar el `manager` a todo servicio que consulte la base: pedir otra conexión al pool puede bloquear la API.
 - Roles: `SUPERADMIN` global; `ADMINISTRATIVO`/`FINANZAS` por planteles asignados; `MAESTRO` por sus grupos; `ALUMNO` solo lo propio.
 - Los archivos de `uploads/` solo se sirven mediante el módulo `archivos` con enlaces firmados de corta vida; nunca reactivar `useStaticAssets`.
 - Verificación: `cd backend && npm run lint && npm run typecheck && npm test`; `cd web && npm run lint && npm run build`; `cd mobile && npx tsc --noEmit`.

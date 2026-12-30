@@ -27,7 +27,7 @@ export class MateriaContextosService {
       if (!materia.activo) throw new ConflictException('La materia no está activa');
       const periodo = await m.getRepository(PeriodoAcademico).findOne({ where: { id: periodoAcademicoId }, relations: { carrera: { nivel: true }, plantel: true }, lock: { mode: 'pessimistic_write' } });
       if (!periodo) throw new NotFoundException('Periodo no encontrado');
-      await this.scope.validarGestion(user, periodo.plantelId);
+      await this.scope.validarGestion(user, periodo.plantelId, m);
       if (!periodo.activo || !periodo.carrera.activo || !periodo.carrera.nivel.activo || !periodo.plantel.activo) throw new ConflictException('El contexto académico debe estar activo');
       await exigirMateriaDePlan(m, periodo.carreraId, materiaId);
       const repo = m.getRepository(MateriaContexto), previo = await repo.findOneBy({ materiaId, periodoAcademicoId });
@@ -43,7 +43,7 @@ export class MateriaContextosService {
       const repo = m.getRepository(MateriaContexto);
       const vinculo = await repo.findOne({ where: { id, materiaId }, relations: { periodoAcademico: true }, lock: { mode: 'pessimistic_write' } });
       if (!vinculo) throw new NotFoundException('Vínculo no encontrado');
-      await this.scope.validarGestion(user, vinculo.periodoAcademico.plantelId);
+      await this.scope.validarGestion(user, vinculo.periodoAcademico.plantelId, m);
       if(vinculo.activo&&await reglaIua(m,vinculo.periodoAcademico.carreraId)&&await m.getRepository(GrupoMateria).existsBy({materiaId,grupo:{periodoAcademicoId:vinculo.periodoAcademicoId,activo:true}}))throw new ConflictException('La materia está asignada a un grupo activo de este periodo; conserva el vínculo curricular');
       await repo.update(id, { activo: false });
       if (vinculo.activo) await m.getRepository(BitacoraAcademica).insert({ usuarioId: user.sub, plantelId: vinculo.periodoAcademico.plantelId, accion: 'MATERIA_CONTEXTO_RETIRADO', entidadId: id, detalle: `materia=${materiaId}; periodo=${vinculo.periodoAcademicoId}`, fecha: new Date() });

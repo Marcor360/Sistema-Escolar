@@ -1,10 +1,10 @@
 import type { Repository } from 'typeorm';
 import type { EventoCalendario } from '../entities/evento-calendario.entity';
-import type { Grupo } from '../entities/grupo.entity';
-import type { GrupoMateria } from '../entities/grupo-materia.entity';
+import { Grupo } from '../entities/grupo.entity';
+import { GrupoMateria } from '../entities/grupo-materia.entity';
 import type { Inscripcion } from '../entities/inscripcion.entity';
 import type { Alumno } from '../entities/alumno.entity';
-import type { Docente } from '../entities/docente.entity';
+import { Docente } from '../entities/docente.entity';
 import type { ScopeService } from '../planteles/scope.service';
 import { stub } from '../test-utils/stub';
 import { CalendarioHistorial } from '../entities/calendario-historial.entity';
@@ -110,7 +110,11 @@ describe('CalendarioService', () => {
       }),
     };
     const service = new CalendarioService(
-      stub<Repository<EventoCalendario>>({}),
+      stub<Repository<EventoCalendario>>({
+        manager: stub<Repository<EventoCalendario>['manager']>({
+          getRepository: jest.fn((entidad: unknown) => (entidad === Docente ? docentes : grupoMaterias)),
+        }),
+      }),
       stub<Repository<Grupo>>({}),
       stub<Repository<GrupoMateria>>(grupoMaterias),
       stub<Repository<Inscripcion>>({}),
@@ -146,10 +150,23 @@ describe('Edición de calendario: regresiones de PR38', () => {
       tipo: 'EXAMEN',
       ...override,
     };
+    const grupo = {
+      id: 7,
+      plantelId: 2,
+      activo: true,
+      ciclo: { activo: true, estado: 'ACTIVO' },
+      plantel: { activo: true },
+    };
+    const grupos = { findOne: jest.fn().mockResolvedValue(grupo) };
+    const docentes = { findOne: jest.fn().mockResolvedValue({ id: 5 }) };
+    const grupoMaterias = { findOne: jest.fn().mockResolvedValue({ grupoId: 7, grupo }) };
     const repo = { findOne: jest.fn().mockResolvedValue(evento), save: jest.fn(async (e: unknown) => e) };
     const manager = {
       getRepository: jest.fn((entidad: unknown) =>
-        entidad === CalendarioHistorial ? { save: jest.fn().mockResolvedValue({}) } : repo,
+        entidad === CalendarioHistorial ? { save: jest.fn().mockResolvedValue({}) }
+          : entidad === Grupo ? grupos
+          : entidad === Docente ? docentes
+          : entidad === GrupoMateria ? grupoMaterias : repo,
       ),
     };
     const qb = {
@@ -162,20 +179,13 @@ describe('Edición de calendario: regresiones de PR38', () => {
       createQueryBuilder: jest.fn().mockReturnValue(qb),
       manager: { transaction: jest.fn(async (fn: (m: typeof manager) => Promise<unknown>) => fn(manager)) },
     };
-    const grupo = {
-      id: 7,
-      plantelId: 2,
-      activo: true,
-      ciclo: { activo: true, estado: 'ACTIVO' },
-      plantel: { activo: true },
-    };
     const service = new CalendarioService(
       eventos as never,
-      { findOne: jest.fn().mockResolvedValue(grupo) } as never,
-      { findOne: jest.fn().mockResolvedValue({ grupoId: 7, grupo }) } as never,
+      grupos as never,
+      grupoMaterias as never,
       {} as never,
       {} as never,
-      { findOne: jest.fn().mockResolvedValue({ id: 5 }) } as never,
+      docentes as never,
       {
         resolverFiltro: jest.fn().mockResolvedValue(null),
         validarGestion: jest.fn().mockResolvedValue(undefined),
