@@ -91,7 +91,7 @@ export class ImportacionesService {
     return datos;
   }
   private async catalogos(manager: EntityManager, tipo: TipoImportacion, filas: Fila[], user: JwtUser, bloquear: boolean): Promise<Catalogos> {
-    const scope = await this.scope.resolverFiltro(user);
+    const scope = await this.scope.resolverFiltro(user, undefined, manager);
     const c: Catalogos = { permitidos: scope === null ? null : new Set(scope), planteles: new Map(), grupos: new Map(), alumnos: new Map(), emails: new Set(), curps: new Set(), identificadores: new Set(), inscripciones: new Set(), previas: new Map(), roles: new Map() };
     const numericos = (valores: string[]) => [...new Set(valores.map(Number).filter((n) => Number.isSafeInteger(n) && n > 0))];
     const lock = bloquear ? { lock: { mode: 'pessimistic_write' as const } } : {};
@@ -316,28 +316,10 @@ export class ImportacionesService {
     let filas: Fila[]; try { filas = cifradas.map((f) => this.cifrado.descifrar(f.contenido,this.aad(previa,f.posicion))); } catch { throw new NotFoundException('Genera otra previsualización: clave cambiada o contenido inválido'); }
     if (!filas.length || filas.length > 500) throw new ConflictException('Previsualización inválida');
     if (esCargaLote(previa.tipo)) return this.confirmarLote(previa.tipo, previewId, filas, user);
-    // Sólo se generan hashes para candidatos nuevos; no bloquear el portal por alumnos ya registrados.
-    const hashes: string[] = [];
-    const hashesAlumnos = new Map<string, string>();
-    if (previa.tipo === 'ALUMNOS') {
-      const candidatos = await this.ds.transaction(async (manager) => {
-        const c = await this.catalogos(manager, 'ALUMNOS', filas, user, false);
-        const resultado = await this.evaluarAlumnos(filas, c);
-        return resultado.validas.filter((v) => v.clase === 'CUENTA')
-          .map((v) => v.instancia.email.toLowerCase());
-      });
-      for (let i = 0; i < candidatos.length; i += 4) {
-        const lote = candidatos.slice(i, i + 4);
-        const generados = await Promise.all(lote.map(() => hashPasswordNueva(randomBytes(32).toString('base64url'))));
-        lote.forEach((correo, indice) => hashesAlumnos.set(correo, generados[indice]));
-      }
-    } else if (!['INSCRIPCIONES','MATERIAS','GRUPOS'].includes(previa.tipo)) {
-      for (let i = 0; i < filas.length; i += 4) {
-        hashes.push(...await Promise.all(filas.slice(i, i + 4).map(() =>
-          hashPasswordNueva(randomBytes(32).toString('base64url')),
-        )));
-      }
-    }
+    // Nadie conoce este secreto y ninguna cuenta puede usarlo: se activa o recupera por correo.
+    // Un solo hash por lote evita cientos de cálculos bcrypt y que la petición agote su tiempo.
+    const creaCuentas = !['INSCRIPCIONES','MATERIAS','GRUPOS'].includes(previa.tipo);
+    const passwordHash = creaCuentas ? await hashPasswordNueva(randomBytes(32).toString('base64url')) : '';
     try { return await this.ds.transaction('SERIALIZABLE', async (manager) => {
       const p = await manager.getRepository(ImportacionPreview).findOne({ where: { id: previewId }, lock: { mode: 'pessimistic_write' } }); this.comprobar(p,user);
       if (p.tipo === 'MATERIAS' || p.tipo === 'GRUPOS') {
@@ -363,11 +345,9 @@ export class ImportacionesService {
       } else {
         const cuentas = validas.filter((v) => v.clase === 'CUENTA');
         const repo = manager.getRepository(Usuario);
-        const nuevos = await repo.save(cuentas.map((v,i) => {
+        const nuevos = await repo.save(cuentas.map((v) => {
           const d = v.instancia, claves = p.tipo === 'ALUMNOS' ? ['ALUMNO'] : p.tipo === 'DOCENTES' ? ['MAESTRO'] : (d as CrearUsuarioDto).roles;
           const roles = [...new Set(claves)].map((clave) => { const rol = c.roles.get(clave); if (!rol) throw new ConflictException('Rol inexistente'); return rol; });
-          const passwordHash = p.tipo === 'ALUMNOS' ? hashesAlumnos.get(d.email.toLowerCase()) : hashes[i];
-          if (!passwordHash) throw new ConflictException('El estado de las cuentas cambió; vuelve a previsualizar el archivo');
           return repo.create({ email: d.email, correoPersonal: p.tipo === 'ALUMNOS' ? (d as CrearAlumnoDto).correoPersonal ?? null : null, correoProveedor: d.correoProveedor ?? proveedorCorreoPredeterminado(claves), nombre: d.nombre, segundoNombre: d.segundoNombre ?? null, apellidoPaterno: d.apellidoPaterno, apellidoMaterno: d.apellidoMaterno ?? null, telefono: d.telefono ?? null, passwordHash, passwordChangeRequired: true, activacionPendiente: p.tipo === 'ALUMNOS', roles });
         }),{ chunk: 50 });
         const usuarios = new Map(nuevos.map((u) => [u.email,u.id]));

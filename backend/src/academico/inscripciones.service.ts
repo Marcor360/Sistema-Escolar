@@ -28,7 +28,7 @@ async inscribirAlumno(grupoId: number, alumnoId: number, user: JwtUser, correcci
           where: { id: grupoId }, lock: { mode: 'pessimistic_write' },
         });
         if (!grupo) throw new NotFoundException('Grupo no encontrado');
-        await this.scope.validarGestion(user, grupo.plantelId);
+        await this.scope.validarGestion(user, grupo.plantelId, manager);
         if (grupo.tipo === 'ESPECIAL') throw new ConflictException('Usa la inscripción manual de programas especiales');
         if (!grupo.activo) throw new ConflictException('No se puede inscribir en un grupo inactivo');
         const alumno = await manager.getRepository(Alumno).findOne({ where: { id: alumnoId }, lock: { mode: 'pessimistic_write' } });
@@ -95,7 +95,7 @@ async bajaInscripcion(id: number, user: JwtUser) {
       const repo = manager.getRepository(Inscripcion);
       const actual = await repo.findOne({ where: { id }, lock: { mode: 'pessimistic_write' } });
       if (!actual) throw new NotFoundException('Inscripción no encontrada');
-      await this.scope.validarGestion(user, actual.grupo.plantelId);
+      await this.scope.validarGestion(user, actual.grupo.plantelId, manager);
       if(actual.estatus==='HISTORICA')throw new ConflictException('La inscripción pertenece al historial de otro periodo; no se convierte en baja ni se elimina');
       await repo.update(id, { estatus: 'BAJA' });
       await manager.getRepository(ParticipacionAsignatura).update({ inscripcionPrincipalId: id, estado: 'ACTIVA' }, { estado: 'BAJA', activoClave: null });

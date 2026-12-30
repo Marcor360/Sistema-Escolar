@@ -26,7 +26,7 @@ export class ConciliacionGrupoService {
       throw new ForbiddenException('Operación reservada a Control Escolar');
     const grupo = await m.findOneBy(Grupo, { id, tipo: 'REGULAR' });
     if (!grupo) throw new NotFoundException('Grupo regular no encontrado');
-    await this.scope.validarGestion(u, grupo.plantelId);
+    await this.scope.validarGestion(u, grupo.plantelId, m);
     exigirGrupoConfigurable(grupo);
     return grupo;
   }

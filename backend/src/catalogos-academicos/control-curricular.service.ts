@@ -180,7 +180,7 @@ export class ControlCurricularService {
       if (!fila) throw new NotFoundException('Resolución no encontrada');
       const alumno = await m.findOne(Alumno, { where: { id: fila.alumnoId }, loadEagerRelations: false });
       if (!alumno) throw new NotFoundException('Expediente no disponible');
-      await this.scope.validarGestion(u, alumno.plantelId);
+      await this.scope.validarGestion(u, alumno.plantelId, m);
       if (fila.usuarioId === u.sub) throw new ForbiddenException('La revisión debe realizarla otro usuario autorizado');
       if (fila.revisionNumero !== d.revision) throw new ConflictException('La revisión cambió. Vuelve a consultar la resolución');
       if (d.estado === 'VALIDADA' && (!fila.autoridadEmisora?.trim() || !fila.referenciaDocumental?.trim()))

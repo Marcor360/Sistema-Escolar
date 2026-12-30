@@ -40,7 +40,7 @@ export class ProgramacionesCobroService {
     const peticionHash = hash(dto);
     const calculo = previsualizarProgramacion(dto);
     return this.dataSource.transaction('READ COMMITTED', async manager => {
-      await this.scope.validarGestion(user, dto.plantelId);
+      await this.scope.validarGestion(user, dto.plantelId, manager);
       // Orden compartido: ciclo -> alumno -> plantel -> programación.
       const ciclo = await manager.getRepository(CicloEscolar).findOne({
         where: { id: dto.cicloId }, lock: { mode: 'pessimistic_write' },
@@ -122,7 +122,7 @@ export class ProgramacionesCobroService {
       const repo = manager.getRepository(ProgramacionCobro);
       const anterior = await repo.findOneBy({ id });
       if (!anterior) throw new NotFoundException('Programación no encontrada');
-      await this.scope.validarGestion(user, anterior.plantelId);
+      await this.scope.validarGestion(user, anterior.plantelId, manager);
       const ciclo = await manager.getRepository(CicloEscolar).findOne({ where: { id: anterior.cicloId }, lock: { mode: 'pessimistic_write' } });
       const alumno = await manager.getRepository(Alumno).findOne({ where: { id: anterior.alumnoId, plantelId: anterior.plantelId }, lock: { mode: 'pessimistic_write' } });
       const plantel = await manager.getRepository(Plantel).findOne({

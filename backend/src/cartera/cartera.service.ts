@@ -46,7 +46,7 @@ export class CarteraService {
     if (!u.roles.some(r => ['ADMINISTRATIVO','FINANZAS','SUPERADMIN'].includes(r))) throw new ConflictException('Se requiere permiso de gestión para reinscribir');
     const alumno = await m.getRepository(Alumno).findOne({ where: { id: d.alumnoId }, lock: { mode: 'pessimistic_write' } });
     if (!alumno || alumno.estatus !== 'ACTIVO' || !alumno.usuario.activo || alumno.plantelId !== d.plantelId) throw new ConflictException('El alumno no está activo en ese plantel');
-    await this.scope.validarGestion(u, d.plantelId);
+    await this.scope.validarGestion(u, d.plantelId, m);
     const origen = await m.getRepository(Inscripcion).findOne({ where: { id: d.origenInscripcionId, alumnoId: d.alumnoId } });
     if (!origen || origen.grupo.tipo !== 'REGULAR' || !origen.grupo.periodoAcademicoId) throw new ConflictException('La inscripción anterior no es válida');
     const destino = await m.getRepository(PeriodoAcademico).findOneBy({ id: d.periodoAcademicoId, cicloId: d.cicloId, carreraId: d.carreraId, plantelId: d.plantelId });
@@ -73,7 +73,7 @@ export class CarteraService {
   }
 
   private async cotizar(m: EntityManager, d: Omit<PrevisualizarCarteraDto, 'carreraId' | 'periodoAcademicoId'> & { carreraId?: number; periodoAcademicoId?: number }, u: JwtUser, sinAlumno = false, parcial = false) {
-    await this.scope.validarGestion(u, d.plantelId);
+    await this.scope.validarGestion(u, d.plantelId, m);
     const pl = await m.getRepository(Plantel).findOne({ where: { id: d.plantelId }, lock: { mode: 'pessimistic_write' } });
     const ciclo = await m.getRepository(CicloEscolar).findOneBy({ id: d.cicloId });
     if (!pl?.activo || !ciclo || !['PREPARACION','ACTIVO'].includes(ciclo.estado)) throw new ConflictException('Plantel y ciclo no disponibles');
@@ -107,13 +107,13 @@ export class CarteraService {
     const peticionHash = hash({ ...d, conceptoIds: [...d.conceptoIds].sort((a,b) => a-b) });
     try {
       return await this.ds.transaction('READ COMMITTED', async m => {
-        await this.scope.validarGestion(u, d.plantelId);
+        await this.scope.validarGestion(u, d.plantelId, m);
         await m.getRepository(Plantel).findOne({ where: { id: d.plantelId }, lock: { mode: 'pessimistic_write' } });
         const repo = m.getRepository(AperturaCartera);
         const previa = await repo.findOne({ where: { idempotencia: d.idempotencia }, relations: { solicitud: true } });
         if (previa) {
           if (previa.peticionHash !== peticionHash || previa.creadoPorId !== u.sub) throw new ConflictException('La clave de idempotencia ya corresponde a otra confirmación');
-          await this.scope.validarGestion(u, previa.plantelId); return this.proyectar(previa);
+          await this.scope.validarGestion(u, previa.plantelId, m); return this.proyectar(previa);
         }
         if (await repo.existsBy({ alumnoId: d.alumnoId, cicloId: d.cicloId })) throw new ConflictException('El alumno ya tiene apertura de cartera en este ciclo');
         const precio = await this.cotizar(m, d, u);
@@ -147,7 +147,7 @@ export class CarteraService {
     return { datos: rows.map(a => ({ id: a.id, matricula: a.matricula, usuario: { nombre: a.usuario.nombre, apellidoPaterno: a.usuario.apellidoPaterno } })), total, pagina: q.pagina, porPagina: q.porPagina };
   }
   private async cotizarIntegral(m: EntityManager, d: AperturaIntegralDto, u: JwtUser) {
-    await this.scope.validarGestion(u, d.plantelId);
+    await this.scope.validarGestion(u, d.plantelId, m);
     if (Boolean(d.alumnoId) === Boolean(d.nuevoAlumno)) throw new BadRequestException('Selecciona alumno existente o registra uno nuevo, exclusivamente');
     if ((d.asignacion === 'GRUPO') !== Boolean(d.grupoId)) throw new BadRequestException('Selecciona grupo únicamente para la asignación a grupo');
     if (d.alumnoId && (await m.getRepository(AperturaCartera).existsBy({ alumnoId: d.alumnoId }) ||
@@ -198,13 +198,13 @@ export class CarteraService {
   async confirmarIntegral(d: ConfirmarAperturaIntegralDto, u: JwtUser) {
     try {
       return await this.ds.transaction('READ COMMITTED', async m => {
-        await this.scope.validarGestion(u, d.plantelId);
+        await this.scope.validarGestion(u, d.plantelId, m);
         await m.getRepository(Plantel).findOne({ where: { id: d.plantelId }, lock: { mode: 'pessimistic_write' } });
         const repo = m.getRepository(AperturaCartera), peticionHash = hash(d);
         const previa = await repo.findOne({ where: { idempotencia: d.idempotencia }, relations: { solicitud: true, alumno: { usuario: true } } });
         if (previa) {
           if (previa.creadoPorId !== u.sub || previa.peticionHash !== peticionHash) throw new ConflictException('Idempotencia asociada a otra apertura');
-          await this.scope.validarGestion(u, previa.plantelId);
+          await this.scope.validarGestion(u, previa.plantelId, m);
           return { ...this.proyectar(previa), avisos: await pendientesApertura(m, previa) };
         }
         const precio = await this.cotizarIntegral(m, d, u);
@@ -243,7 +243,7 @@ export class CarteraService {
     return this.ds.transaction('READ COMMITTED', async m => {
       const repo = m.getRepository(AperturaCartera), previa = await repo.findOneBy({ id });
       if (!previa) throw new NotFoundException('Apertura no encontrada');
-      await this.scope.validarGestion(u, previa.plantelId);
+      await this.scope.validarGestion(u, previa.plantelId, m);
       await m.getRepository(Plantel).findOne({ where: { id: previa.plantelId }, lock: { mode: 'pessimistic_write' } });
       const a = await repo.findOneOrFail({ where: { id }, lock: { mode: 'pessimistic_write' } });
       if (a.estado === 'ABIERTA') return this.proyectar(await repo.findOneOrFail({ where: { id }, relations: { solicitud: true } }));

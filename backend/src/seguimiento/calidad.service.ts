@@ -20,7 +20,7 @@ export class CalidadService {
       .getRepository(Alumno)
       .findOne({ where: { id: d.alumnoId }, ...(bloquear ? { lock: { mode: 'pessimistic_write' as const } } : {}) });
     if (!alumno) throw new NotFoundException();
-    await this.scope.validarGestion(u, alumno.plantelId);
+    await this.scope.validarGestion(u, alumno.plantelId, m);
     const usuario = await m
       .getRepository(Usuario)
       .findOne({
