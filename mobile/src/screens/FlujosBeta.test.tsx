@@ -22,6 +22,7 @@ import Tareas from "./Tareas";
 import EstadoCuenta from "./EstadoCuenta";
 import Perfil from "./Perfil";
 import { api } from "../api/client";
+import { avisosDisponibles } from "../push";
 import {
   Alert,
   Image,
@@ -63,7 +64,7 @@ const marcaPrueba = vi.hoisted(() => ({
 vi.mock("../marca", () => ({
   useMarca: () => ({ marca: marcaPrueba }),
 }));
-vi.mock("../push", () => ({ activarPush: vi.fn(), desactivarPush: vi.fn() }));
+vi.mock("../push", () => ({ avisosDisponibles: vi.fn(() => true), activarPush: vi.fn(), desactivarPush: vi.fn() }));
 vi.mock("expo-secure-store", () => ({
   getItemAsync: vi.fn(async () => null),
   setItemAsync: vi.fn(async () => undefined),
@@ -294,8 +295,38 @@ it("pago requiere confirmación antes de crear orden", async () => {
     expect.any(Array),
   );
 });
+const abrirSeccion = (nombre: string) => act(async () =>
+  vista.root.findByProps({ accessibilityLabel: nombre }).props.onPress());
+it("solicita eliminar la cuenta solo tras confirmar y muestra el folio", async () => {
+  vi.mocked(api.post).mockResolvedValue({ data: { id: 7 } });
+  await montar(<Perfil />);
+  await abrirSeccion("Seguridad");
+  await abrirSeccion("Solicitar eliminación de cuenta");
+  expect(api.post).not.toHaveBeenCalled();
+  const enviar = vi.mocked(Alert.alert).mock.calls.at(-1)?.[2]?.find(b => b.text === "Enviar solicitud");
+  await act(async () => { enviar?.onPress?.(); enviar?.onPress?.(); });
+  expect(api.post).toHaveBeenCalledOnce();
+  expect(api.post).toHaveBeenCalledWith("/seguimiento/tramites", expect.objectContaining({ tipo: "ELIMINACION_CUENTA" }));
+  expect(texto()).toContain("folio #7");
+});
+it("muestra el aviso de privacidad aunque la marca no tenga enlaces configurados", async () => {
+  await montar(<Perfil />);
+  await abrirSeccion("Seguridad");
+  vi.mocked(Linking.openURL).mockResolvedValue(undefined);
+  await abrirSeccion("Aviso de privacidad");
+  expect(Linking.openURL).toHaveBeenCalledWith("https://iua.edu.mx/aviso-de-privacidad");
+  expect(texto()).not.toContain("Reglamento");
+});
+it("oculta los botones de avisos cuando la app no tiene configuradas las notificaciones", async () => {
+  vi.mocked(avisosDisponibles).mockReturnValueOnce(false);
+  await montar(<Perfil />);
+  await abrirSeccion("Preferencias");
+  expect(texto()).toContain("Consúltalos en Inicio");
+  expect(texto()).not.toContain("Activar avisos en este dispositivo");
+});
 it("perfil no cambia contraseña sin confirmación coincidente", async () => {
   await montar(<Perfil />);
+  await abrirSeccion("Seguridad");
   await escribir("Contraseña actual", "actual");
   await escribir("Nueva contraseña, mínimo 8 caracteres", "nuevaclave");
   const boton = vista.root.findByProps({
@@ -1361,7 +1392,7 @@ it("explica que la nota de tareas es distinta de la calificación oficial y mues
     data: ruta === "/alumnos/me/tareas/listado" ? { datos: [], total: 0 } : [],
   }));
   await montar(<Tareas />);
-  expect(texto()).toContain("Una entrega evaluada ya no puede sustituirse");
+  expect(texto()).toContain("Una entrega evaluada ya no se puede sustituir y su nota no es la calificación oficial");
   expect(texto()).toContain("No hay tareas disponibles en esta consulta");
 });
 

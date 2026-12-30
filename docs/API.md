@@ -302,7 +302,7 @@ Contrato detallado y límites: [Seguimiento y asistencias](SEGUIMIENTO_ASISTENCI
 | GET /api/asistencias/:id/historial | Personal académico autorizado; el alumno no recibe motivos internos |
 | GET /api/seguimiento/pendientes | Conteos según capacidades y alcance; `plantelId` opcional validado para personal gestor. ADMINISTRATIVO/SUPERADMIN reciben además alumnos sin correo, activación pendiente y carteras en pausa |
 | GET /api/seguimiento/calidad | Diagnóstico administrativo por plantel/global |
-| GET, POST /api/seguimiento/tramites | Lista autorizada; alta solo ALUMNO con clave UUID |
+| GET, POST /api/seguimiento/tramites | Lista autorizada; alta solo ALUMNO con clave UUID. Tipos: CONSTANCIA, CORRECCION, DOCUMENTO y ELIMINACION_CUENTA (una abierta por alumno; otra responde 409) |
 | GET /api/seguimiento/tramites/:id/historial | Propio o personal autorizado |
 | PATCH /api/seguimiento/tramites/:id | Transición con revision y mensaje, asignación validada; alumno solo cancela SOLICITADO |
 | GET, PATCH /api/seguimiento/preferencias | Preferencias de la cuenta autenticada |
@@ -334,3 +334,5 @@ Usuarios admite `GET /api/usuarios/listado?tipo=ALUMNO&activacionPendiente=true&
 ### Boletas: atención y pendientes (1.35.0)
 
 `GET /boletas/seguimiento` amplía sus filtros con estado=PENDIENTE_RESPUESTA, cicloId, grupoId, buscar y atencion=PENDIENTE|EN_ATENCION|RESUELTA. Incluye inscripciones con boleta publicada sin respuesta. Aceptadas/REVISION conservan la consulta de la última respuesta histórica con indicador vigente. `GET /boletas/filtros?tipo=plantel|ciclo|grupo` devuelve metadatos paginados y autorizados; `GET /boletas/mis-pendientes` es exclusivo del alumno propietario. `POST /boletas/inscripciones/:id/atencion` requiere rol de gestión académico, responsable elegible, respuesta/version actual, comentario de 1–2000 y UUID. Requiere En atención antes de resolver. No edita notas ni la aceptación familiar. `GET /boletas/inscripciones/:id/constancias/:respuestaId/pdf` descarga un evento ACEPTADA para familia o gestores con alcance; el maestro no accede al comprobante completo. La app también obtiene enlace firmado con formato=constancia-aceptacion y respuestaId en /reportes/mi-boleta/enlace. No se envían correos ni push por estas operaciones.
+
+- GET `/academico/referencia-iua/diagnostico?lote=SHA256` (SUPERADMIN): informe de conciliación de solo lectura del lote IUA, conteos, referencias, contexto, malla/distribución, candidatos y propuestas. No publica ni modifica datos.

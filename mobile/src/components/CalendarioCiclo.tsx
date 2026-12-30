@@ -2,6 +2,7 @@ import { useTemaAlumno, useEstilosAlumno, type ColoresAlumno } from "../tema-alu
 import { useEffect, useMemo, useState } from "react";
 import { ActivityIndicator, Image, Platform, ScrollView, StyleSheet, View, TouchableOpacity } from "react-native";
 import { useDisenoAlumno } from "../use-diseno-alumno";
+import { FilaOpciones } from "./FilaOpciones";
 import { IconoAlumno } from "./IconoAlumno";
 import { Text } from "./Texto";
 import { api, archivosBase, mensajeDeError } from "../api/client";
@@ -23,6 +24,16 @@ type Evento = {
   imagenNombre: string | null;
 };
 const dia = diaCalendarioEscolar;
+const ALCANCES = [
+  { valor: "CONSOLIDADO", titulo: "Mi plantel e institucional", etiqueta: "Eventos institucionales y de mi plantel" },
+  { valor: "GLOBAL", titulo: "Solo institucional", etiqueta: "Solo eventos institucionales" },
+] as const;
+const VISTAS = [
+  { valor: "mes", titulo: "Mes" },
+  { valor: "ciclo", titulo: "Ciclo completo" },
+  { valor: "imagen", titulo: "Imagen", etiqueta: "Imagen institucional" },
+  { valor: "agenda", titulo: "Agenda", etiqueta: "Agenda accesible" },
+] as const;
 function ImagenCiclo({ evento }: { evento: Evento }) {
   const base = useBase();
   const [url, setUrl] = useState("");
@@ -226,7 +237,6 @@ function ContenidoCalendario({contexto,recordar}:PropsCalendario) {
 
   const eventosSeleccionados = diaSeleccionado ? actividadesDelDia(diaSeleccionado) : [];
   const imagenes = eventos.filter(e => e.imagenNombre);
-  const opcionesVista = { mes: "Mes", ciclo: "Ciclo completo", imagen: "Imagen institucional", agenda: "Agenda accesible" } as const;
   const textoFecha = (fecha: string, opciones: Intl.DateTimeFormatOptions) => {
     const texto = new Intl.DateTimeFormat("es-MX", { ...opciones, timeZone: "UTC" }).format(new Date(fecha + "T12:00:00Z"));
     return texto.charAt(0).toUpperCase() + texto.slice(1);
@@ -240,32 +250,25 @@ function ContenidoCalendario({contexto,recordar}:PropsCalendario) {
     setDiaSeleccionado(destino === hoyEscolar.slice(0, 7) ? hoyEscolar :
       destino === ciclo?.fechaInicio.slice(0, 7) ? ciclo.fechaInicio : destino + "-01");
   };
-  const opcion = (titulo: string, seleccionada: boolean, seleccionar: () => void, etiqueta = titulo) => (
-    <TouchableOpacity key={etiqueta} accessibilityRole="button" accessibilityLabel={etiqueta}
-      accessibilityState={{ selected: seleccionada }} {...{ "aria-pressed": seleccionada }} onPress={seleccionar}
-      style={[estilos.opcion, seleccionada && estilos.opcionActiva]}>
-      <Text style={seleccionada ? estilos.textoActivo : estilos.textoOpcion}>{titulo}</Text>
-    </TouchableOpacity>
-  );
-
   return (
     <View style={[estilos.panel, compacto && estilos.panelCompacto]}>
       <Text accessibilityRole="header" style={[estilos.titulo, compacto && estilos.margenCompacto]}>Calendario del ciclo escolar</Text>
       {ciclos.length === 1 && <Text style={[estilos.secundario, compacto && estilos.margenCompacto]}>{ciclos[0].nombre}</Text>}
-      {ciclos.length > 1 && <View style={[estilos.opciones, compacto && estilos.margenCompacto]}>
-        {ciclos.map(c => opcion(c.nombre, c.id === seleccion, () => {const destino=mesInicialCalendario(c.fechaInicio,c.fechaFin,hoyEscolar);setMes(destino);setSeleccion(c.id);recordar?.({cicloId:c.id,mes:destino});}))}
+      {ciclos.length > 1 && <View style={compacto && estilos.margenCompacto}>
+        <FilaOpciones etiqueta="Ciclo escolar" valor={seleccion} opciones={ciclos.map(c => ({ valor: c.id, titulo: c.nombre }))}
+          cambiar={id => {
+            const elegido = ciclos.find(c => c.id === id);
+            if (!elegido) return;
+            const destino = mesInicialCalendario(elegido.fechaInicio, elegido.fechaFin, hoyEscolar);
+            setMes(destino);
+            setSeleccion(id);
+            recordar?.({ cicloId: id, mes: destino });
+          }} />
       </View>}
-      {!!ciclo && <>
-        <View style={[estilos.opciones, compacto && estilos.margenCompacto]} accessibilityLabel="Alcance del calendario">
-          {opcion("Mi plantel e institucional", ambito === "CONSOLIDADO", () => setAmbito("CONSOLIDADO"), "Eventos institucionales y de mi plantel")}
-          {opcion("Solo institucional", ambito === "GLOBAL", () => setAmbito("GLOBAL"), "Solo eventos institucionales")}
-        </View>
-        <View style={[estilos.vistas, compacto && estilos.margenCompacto]} accessibilityLabel="Vistas del calendario">
-          {(Object.keys(opcionesVista) as Array<keyof typeof opcionesVista>).map(v =>
-            opcion(opcionesVista[v], vista === v, () => setVista(v)),
-          )}
-        </View>
-      </>}
+      {!!ciclo && <View style={[estilos.filtros, compacto && estilos.margenCompacto]}>
+        <FilaOpciones etiqueta="Alcance del calendario" opciones={ALCANCES} valor={ambito} cambiar={setAmbito} />
+        <FilaOpciones etiqueta="Vistas del calendario" opciones={VISTAS} valor={vista} cambiar={setVista} />
+      </View>}
       {cargando && <View style={estilos.carga}><ActivityIndicator color={colores.enlace} /><Text>Consultando calendario…</Text></View>}
       {!!error && <View accessibilityRole="alert" style={estilos.detalleDia}>
         <Text style={{ color: colores.peligro }}>{error}</Text>
@@ -358,12 +361,9 @@ const crearEstilos = (colores: ColoresAlumno) => StyleSheet.create({
   margenCompacto: { marginHorizontal: 8 },
   titulo: { fontSize: 19, fontWeight: "700", color: colores.tinta },
   secundario: { color: colores.gris, lineHeight: 22 },
-  opciones: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
-  vistas: { flexDirection: "row", flexWrap: "wrap", gap: 8, borderTopWidth: 1, borderColor: colores.linea, paddingTop: 12 },
+  filtros: { gap: 8 },
   opcion: { alignSelf: "flex-start", minHeight: 44, paddingHorizontal: 12, paddingVertical: 8, justifyContent: "center", borderRadius: 9, borderWidth: 1, borderColor: colores.linea, backgroundColor: colores.superficie, marginBottom: 2 },
-  opcionActiva: { backgroundColor: colores.pizarra, borderColor: colores.pizarra },
   textoOpcion: { fontSize: 14, color: colores.tinta, fontWeight: "600" },
-  textoActivo: { fontSize: 14, color: colores.sobrePrimario, fontWeight: "700" },
   carga: { flexDirection: "row", gap: 10, alignItems: "center", paddingVertical: 16 },
   distribucion: { gap: 14, minWidth: 0 },
   mes: { borderWidth: 1, borderColor: colores.linea, backgroundColor: colores.papel, borderRadius: 12, overflow: "hidden" },

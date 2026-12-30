@@ -51,7 +51,7 @@ const secciones: Record<string, { titulo: string; icono: NombreIconoAlumno }> = 
   Calendario: { titulo: 'Calendario escolar', icono: 'calendar' },
   Tramites: { titulo: 'Ventanilla de trámites', icono: 'document' },
   Pagos: { titulo: 'Mis finanzas', icono: 'wallet' },
-  Calificaciones: { titulo: 'Avance académico', icono: 'chart' },
+  Calificaciones: { titulo: 'Mis calificaciones', icono: 'chart' },
   Perfil: { titulo: 'Mi perfil', icono: 'user' },
 };
 
@@ -140,7 +140,7 @@ export function NavegacionAlumno({ state, navigation, escritorio, menuAbierto, c
       {state.routes.filter(r => ['Inicio', 'Materias', 'Calificaciones', 'Pagos', 'Perfil'].includes(r.name)).map(r => {
         const activo = r.name === ruta.name;
         const color = activo ? colores.enlace : colores.gris;
-        const label: Record<string, string> = { Inicio: 'Inicio', Materias: 'Aula', Calificaciones: 'Notas', Pagos: 'Cuenta', Perfil: 'Perfil' };
+        const label: Record<string, string> = { Inicio: 'Inicio', Materias: 'Aula', Calificaciones: 'Notas', Pagos: 'Finanzas', Perfil: 'Perfil' };
         return <TouchableOpacity key={r.key} accessibilityRole="tab" accessibilityLabel={ETIQUETAS_NAVEGACION[r.name]}
           aria-selected={activo} accessibilityState={{ selected: activo }} onPress={() => ir(r.name)} style={s.tabInferior}>
           <IconoAlumno nombre={secciones[r.name].icono} color={color} tamano={21} /><Text style={[s.labelInferior, { color }]}>{label[r.name]}</Text>
@@ -179,7 +179,7 @@ const crearEstilos = (colores: ColoresAlumno) => StyleSheet.create({
   ayudaBoton: { minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
   salir: { flexDirection: 'row', gap: 14, alignItems: 'center', minHeight: 68, paddingHorizontal: 26, marginTop: 12, borderTopWidth: 1, borderTopColor: colores.linea },
   inferior: { flexDirection: 'row', backgroundColor: colores.superficie, paddingTop: 10, borderTopWidth: 1, borderTopColor: colores.linea },
-  tabInferior: { flex: 1, minWidth: 0, minHeight: 48, alignItems: 'center', justifyContent: 'center', gap: 5 }, labelInferior: { fontSize: 10, fontWeight: '600' },
+  tabInferior: { flex: 1, minWidth: 0, minHeight: 48, alignItems: 'center', justifyContent: 'center', gap: 5 }, labelInferior: { fontSize: 12, fontWeight: '600' },
   fondoMenu: { flex: 1, backgroundColor: 'rgba(15,30,40,.4)', flexDirection: 'row' }, menuMovil: { backgroundColor: colores.superficie, maxWidth: '88%', width: 264 },
   tituloMenu: { minHeight: 72, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingLeft: 24, borderBottomWidth: 1, borderBottomColor: colores.linea }, cerrarMenu: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },
 });

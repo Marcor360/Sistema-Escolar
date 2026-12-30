@@ -1,9 +1,13 @@
+/** Error propio de la app cuyo texto ya está redactado para el alumno. */
+export class ErrorVisible extends Error {}
+
 type ErrorApi = {
   code?: string;
   response?: { status?: number; data?: { message?: string | string[] } };
 };
 
 export function mensajeDeError(error: unknown): string {
+  if (error instanceof ErrorVisible) return error.message;
   const fallo = (error ?? {}) as ErrorApi;
   if (!fallo.response) {
     return fallo.code === "ECONNABORTED"

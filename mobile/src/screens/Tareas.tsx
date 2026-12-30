@@ -16,6 +16,8 @@ import {
   View,
 } from "react-native";
 import { Text } from "../components/Texto";
+import { UltimaActualizacion } from "../components/UltimaActualizacion";
+import { fechaHoraEscolar } from "../utils/fecha-evento";
 import { useFocusEffect } from "@react-navigation/native";
 import * as DocumentPicker from "expo-document-picker";
 import { api, mensajeDeError } from "../api/client";
@@ -159,7 +161,7 @@ export default function TareasScreen({route,navigation}:{route?:{params?:Context
         setTotal(r.data.total);
         setDatosVigentes(true);
         setFechaConsulta(Date.now());
-        setUltimaActualizacion(new Date().toLocaleString());
+        setUltimaActualizacion(fechaHoraEscolar(new Date().toISOString()));
         setCargaInicialCompleta(true);
       },
       (fallo) => {
@@ -389,14 +391,10 @@ export default function TareasScreen({route,navigation}:{route?:{params?:Context
           <>
             <GuiaPantalla
               titulo="Mis tareas"
-              detalle="Selecciona una tarea, adjunta un archivo de hasta 100 MB o escribe una respuesta de máximo 3000 caracteres. Revisa la fecha de entrega y espera confirmación del servidor antes de salir. Una entrega evaluada ya no puede sustituirse; su nota no equivale necesariamente a la calificación oficial de la materia."
+              detalle="Adjunta un archivo de hasta 100 MB o escribe una respuesta, y espera la confirmación antes de salir. Una entrega evaluada ya no se puede sustituir y su nota no es la calificación oficial de la materia."
             />
             {error !== "" && <ErrorCarga mensaje={error} reintentar={cargar} />}
-            {ultimaActualizacion && (
-              <Text accessibilityRole="text">
-                Última actualización: {ultimaActualizacion}
-              </Text>
-            )}
+            <UltimaActualizacion fecha={ultimaActualizacion} />
             <TouchableOpacity
               onPress={cargar}
               disabled={cargando}

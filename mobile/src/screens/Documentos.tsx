@@ -221,7 +221,7 @@ export default function DocumentosScreen() {
     <ScrollView contentContainerStyle={[base.contenidoLista, diseno.contenidoScroll]} style={[base.pantalla, diseno.pantallaScroll]}
       refreshControl={<RefreshControl refreshing={cargando} onRefresh={cargar} />}>
       <GuiaPantalla titulo="Mis documentos"
-        detalle="Descarga boletas informativas en PDF y abre materiales de clase mediante enlaces privados. Se requiere internet; no se guardan documentos dentro de la app." />
+        detalle="Boletas en PDF y materiales de clase. Necesitas internet para abrirlos." />
       {sinConexion && <Text accessibilityRole="alert" style={estilos.aviso}>
         Sin conexión: muestra temporal disponible durante un máximo de cinco minutos. Para abrir o descargar archivos necesitas internet.
       </Text>}
@@ -236,7 +236,7 @@ export default function DocumentosScreen() {
           accessibilityState={{ disabled: abriendo || sinConexion }}
           disabled={abriendo || sinConexion}
           onPress={() => { void abrirArchivo("boleta", b.inscripcionId, b.cicloId); }}>
-          <Text style={base.tituloTarjeta}>📄 Boleta · {b.ciclo}</Text>
+          <Text style={base.tituloTarjeta}>Boleta · {b.ciclo}</Text>
           <Text style={base.secundario}>{b.grupo} · {b.plantel} · PDF informativo para descarga</Text>
         </TouchableOpacity>
       ))}
@@ -248,7 +248,7 @@ export default function DocumentosScreen() {
             accessibilityLabel={`${carpetaAbierta === m.id ? "Cerrar" : "Abrir"} carpeta ${m.materia.nombre}`}
             accessibilityState={{ expanded: carpetaAbierta === m.id }}
             onPress={() => { void abrirCarpeta(m.id); }}>
-            <Text style={base.tituloTarjeta}>📁 {m.materia.clave} · {m.materia.nombre}</Text>
+            <Text style={base.tituloTarjeta}>{m.materia.clave} · {m.materia.nombre}</Text>
             <Text style={base.secundario}>{m.grupo.nombre} · Ciclo {m.grupo.ciclo.clave}</Text>
           </TouchableOpacity>
           {carpetaAbierta === m.id && (
@@ -263,7 +263,7 @@ export default function DocumentosScreen() {
                   accessibilityState={{ disabled: abriendo || sinConexion }}
                   disabled={abriendo || sinConexion}
                   onPress={() => { void abrirArchivo("material", archivo.id); }}>
-                  <Text style={base.tituloTarjeta}>📄 {archivo.titulo}</Text>
+                  <Text style={base.tituloTarjeta}>{archivo.titulo}</Text>
                   <Text style={base.secundario}>{archivo.archivoNombre} · {archivo.tamanoKb} KB</Text>
                 </TouchableOpacity>
               ))}
