@@ -1,6 +1,6 @@
 {
-  "version": "1.44.3",
-  "alcance": "Candidata 1.44.3. Diagnóstico de conciliación académica por lote y materias compartidas.",
+  "version": "1.44.6",
+  "alcance": "Candidata 1.44.6. Diagnóstico de conciliación académica por lote y materias compartidas.",
   "puertas": [
     {
       "id": "ci_ultimo_sha",

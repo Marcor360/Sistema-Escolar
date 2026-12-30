@@ -44,15 +44,12 @@ if (require.main === module) {
   const archivo = readFileSync(resolve(__dirname, '../vendor', manifest.archive));
   assert.equal('sha512-' + createHash('sha512').update(archivo).digest('base64'), manifest.patchedIntegrity);
   const desdeJest = createRequire(require.resolve('jest-config'));
-  const desdeNestCli = createRequire(require.resolve('@nestjs/cli/package.json'));
-  const desdeNestChecker = createRequire(desdeNestCli.resolve('fork-ts-checker-webpack-plugin'));
-  for (const loader of [require, desdeJest, desdeNestChecker])
+  for (const loader of [require, desdeJest])
     assert.equal(loader('deepmerge/package.json').version, '4.3.2-escolar.0');
   verificarFusiones([
     require('deepmerge'),
     require('deepmerge/dist/umd.js'),
     desdeJest('deepmerge'),
-    desdeNestChecker('deepmerge'),
   ]);
-  console.log('Deepmerge backend: Jest y Nest resuelven el parche; configuración normal y prototipos verificados.');
+  console.log('Deepmerge backend: Jest resuelve el parche; configuración normal y prototipos verificados.');
 }

@@ -16,7 +16,7 @@
 también MySQL. Son motores distintos, así que las entidades TypeORM usan solo
 tipos portables y `DB_TYPE` (mysql|mssql) selecciona el driver sin tocar código.
 `database/` incluye ambos esquemas SQL equivalentes (snake_case vía
-`typeorm-naming-strategies`).
+`SnakeNamingStrategy`, en `backend/src/database/`).
 
 **Sesiones.** Access de 15 minutos y refresh rotativo con hash persistido, revocable por dispositivo. Cookie HttpOnly/SameSite Strict en web y SecureStore en móvil; bearer web en memoria. Cambio inicial obligatorio para altas y revocación global por versión en baja, contraseña o roles. Aplicar migración espejo de sesiones y actualizar API/clientes juntos.
 
