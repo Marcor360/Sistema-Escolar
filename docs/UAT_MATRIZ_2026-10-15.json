@@ -1,6 +1,6 @@
 {
-  "version": "1.44.0",
-  "alcance": "Candidata 1.44.0. Estabilidad de la API: transacciones con una sola conexión, importación rápida y marca en memoria.",
+  "version": "1.44.2",
+  "alcance": "Candidata 1.44.2. Identidad visual IUA en iconos de ambos portales, app y notificaciones.",
   "escenarios": [
     {
       "id": "UAT-01",
