@@ -1,5 +1,4 @@
-import { BadRequestException, ServiceUnavailableException } from '@nestjs/common';
-import { execFile } from 'child_process';
+import { BadRequestException } from '@nestjs/common';
 import { extname } from 'path';
 /** Lista cerrada: no SVG, ejecutables ni documentos con macros. Nunca se confía en el MIME del navegador. */
 export function validarArchivo(buffer: Buffer, nombre: string, mime: string, categoria: string) {
@@ -23,13 +22,4 @@ export function validarArchivo(buffer: Buffer, nombre: string, mime: string, cat
   throw new BadRequestException(
     'Firma, extensión o MIME no válidos. Admite PNG/JPEG y PDF; fotos y logos solo imágenes.',
   );
-}
-export function escanearArchivo(ruta: string): Promise<void> {
-  return new Promise((resolve, reject) => {
-    execFile('clamdscan', ['--no-summary', '--', ruta], { timeout: 30000, maxBuffer: 4096 }, (error) => {
-      if (error)
-        reject(new ServiceUnavailableException('El antivirus rechazó el archivo o no está disponible; no se publicó.'));
-      else resolve();
-    });
-  });
 }

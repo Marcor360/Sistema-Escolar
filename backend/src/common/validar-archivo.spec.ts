@@ -1,6 +1,7 @@
 import { mkdtemp, rm, writeFile } from 'fs/promises';
 import { tmpdir } from 'os';
 import { join } from 'path';
+import * as antivirus from './antivirus';
 import { validarContenidoArchivo } from './validar-archivo';
 
 describe('Contenido de archivos', () => {
@@ -18,6 +19,19 @@ describe('Contenido de archivos', () => {
   }
   it('rechaza un ejecutable renombrado a PDF', async () => {
     await expect(validarContenidoArchivo(await archivo('tarea.pdf', 'MZ ejecutable'))).rejects.toThrow('contenido');
+  });
+  it('consulta el antivirus solo cuando está habilitado y rechaza si no responde', async () => {
+    const analisis = jest.spyOn(antivirus, 'escanearArchivo').mockRejectedValue(new Error('sin antivirus'));
+    const tarea = await archivo('tarea.pdf', '%PDF-1.7\n');
+    try {
+      await expect(validarContenidoArchivo(tarea)).resolves.toBeUndefined();
+      expect(analisis).not.toHaveBeenCalled();
+      process.env.ANTIVIRUS_CARGAS = 'true';
+      await expect(validarContenidoArchivo(tarea)).rejects.toThrow('sin antivirus');
+    } finally {
+      delete process.env.ANTIVIRUS_CARGAS;
+      analisis.mockRestore();
+    }
   });
   it('acepta PDF y texto UTF-8, pero rechaza texto binario', async () => {
     await expect(validarContenidoArchivo(await archivo('tarea.pdf', '%PDF-1.7\n'))).resolves.toBeUndefined();
