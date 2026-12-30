@@ -4,6 +4,7 @@ const ayudas: Readonly<Record<string, string>> = {
   '/boletas': 'Revisa boletas y solicitudes de atención. La respuesta de un alumno o comentario de un docente no modifica por sí sola las calificaciones oficiales.',
   '/seguimiento': 'Consulta pendientes y trámites. Un recordatorio no genera por sí solo una inscripción, un cargo ni un pago.',
   '/asistencias': 'El docente asignado registra asistencias de su clase. Administrativo consulta según plantel y el alumno consulta únicamente las suyas; una falta no altera automáticamente su calificación.',
+  '/horarios': 'Control Escolar programa día, hora y salón de cada clase; el sistema rechaza choques de grupo, docente o salón. Maestros y alumnos solo consultan su propio horario del ciclo vigente.',
   '/calendario': 'Publica eventos para una audiencia autorizada; revisa plantel, ciclo y fechas antes de guardar. Un evento no genera una actividad ni un cobro.',
   '/avisos': 'Prepara y revisa destinatarios antes de publicar comunicados. Guardar un borrador y enviarlo son acciones distintas.',
   '/alumnos': 'Primero se crea el expediente del alumno. La matrícula no significa que ya esté inscrito ni que tenga cargos: la apertura de cartera y asignación de grupo se gestionan aparte.',

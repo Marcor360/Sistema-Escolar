@@ -345,4 +345,17 @@ Usuarios admite `GET /api/usuarios/listado?tipo=ALUMNO&activacionPendiente=true&
 
 `GET /boletas/seguimiento` amplía sus filtros con estado=PENDIENTE_RESPUESTA, cicloId, grupoId, buscar y atencion=PENDIENTE|EN_ATENCION|RESUELTA. Incluye inscripciones con boleta publicada sin respuesta. Aceptadas/REVISION conservan la consulta de la última respuesta histórica con indicador vigente. `GET /boletas/filtros?tipo=plantel|ciclo|grupo` devuelve metadatos paginados y autorizados; `GET /boletas/mis-pendientes` es exclusivo del alumno propietario. `POST /boletas/inscripciones/:id/atencion` requiere rol de gestión académico, responsable elegible, respuesta/version actual, comentario de 1–2000 y UUID. Requiere En atención antes de resolver. No edita notas ni la aceptación familiar. `GET /boletas/inscripciones/:id/constancias/:respuestaId/pdf` descarga un evento ACEPTADA para familia o gestores con alcance; el maestro no accede al comprobante completo. La app también obtiene enlace firmado con formato=constancia-aceptacion y respuestaId en /reportes/mi-boleta/enlace. No se envían correos ni push por estas operaciones.
 
+## Horarios de clase · 1.47.0
+
+| Ruta | Contrato |
+|---|---|
+| GET /api/horarios/mio | MAESTRO sus clases, ALUMNO sus grupos y recursamientos activos; solo ciclo vigente |
+| GET /api/horarios?grupoId=ID | ADMINISTRATIVO por plantel y SUPERADMIN global |
+| POST /api/horarios y PUT /api/horarios/:id | grupoMateriaId, diaSemana 1–7 (lunes a domingo), inicio y fin HH:MM, salonId opcional; 409 si hay choque de grupo, docente o salón |
+| DELETE /api/horarios/:id | Quita la sesión semanal; no afecta la clase ni sus registros |
+| GET /api/horarios/salones?plantelId=ID | Salones del plantel, activos e inactivos |
+| POST /api/horarios/salones y PATCH /api/horarios/salones/:id | nombre único por plantel, capacidad opcional; activo solo en PATCH |
+
+[Reglas y límites](HORARIOS.md).
+
 - GET `/academico/referencia-iua/diagnostico?lote=SHA256` (SUPERADMIN): informe de conciliación de solo lectura del lote IUA, conteos, referencias, contexto, malla/distribución, candidatos y propuestas. No publica ni modifica datos.

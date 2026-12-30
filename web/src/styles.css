@@ -1215,3 +1215,13 @@ dialog :is(.boton, button):focus-visible { outline: 3px solid var(--dorado); out
 .clave-manual { overflow-wrap: anywhere; font-size: 1rem; }
 .codigos-recuperacion { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px; margin: 12px 0; padding: 0; list-style: none; }
 .codigos-recuperacion code { font-size: 1rem; }
+
+/* Horario semanal: una columna por día que se apila en pantallas angostas. */
+.horario-semana { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 170px), 1fr)); gap: 16px; }
+.horario-semana h3 { margin: 0 0 10px; font-size: .9375rem; }
+.horario-semana ul { display: grid; gap: 10px; list-style: none; margin: 0; padding: 0; }
+.horario-semana li { display: grid; gap: 4px; padding: 12px; border: 1px solid var(--linea); border-radius: var(--radio-sm); font-size: .875rem; overflow-wrap: anywhere; }
+.horario-hora { color: var(--texto-secundario); font-variant-numeric: tabular-nums; }
+.horario-form { border: 0; margin: 0; padding: 0; min-width: 0; }
+.horario-form .campo { min-width: 0; max-width: 100%; }
+.horario-form select { max-width: 100%; }

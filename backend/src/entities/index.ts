@@ -96,3 +96,5 @@ export * from './distribucion-periodo.entity';
 export * from './control-curricular.entity';
 export * from './segundo-factor.entity';
 export * from './codigo-recuperacion.entity';
+export * from './salon.entity';
+export * from './horario-clase.entity';
