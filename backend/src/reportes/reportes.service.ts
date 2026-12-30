@@ -60,22 +60,10 @@ export class ReportesService {
       docentesQb.getCount(),
       this.grupos.count({ where: grupoWhere }),
     ]);
-    const adeudos = await this.cargos.adeudos(user, plantelId);
-    const saldoPendiente = Math.round(adeudos.reduce((s, c) => s + c.saldo, 0) * 100) / 100;
-    const porAlumno = new Map<number, { abonado: number; saldo: number; vencidos: number }>();
     const hoyMexico = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Mexico_City',
       year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
-    for (const cargo of adeudos) {
-      if (cargo.alumno.estatus !== 'ACTIVO') continue;
-      const datos = porAlumno.get(cargo.alumnoId) ?? { abonado: 0, saldo: 0, vencidos: 0 };
-      datos.abonado += cargo.pagado;
-      datos.saldo += cargo.saldo;
-      if (cargo.fechaVencimiento && cargo.fechaVencimiento < hoyMexico) datos.vencidos++;
-      porAlumno.set(cargo.alumnoId, datos);
-    }
-    const alumnosSinAbono = [...porAlumno.values()].filter(v => v.abonado === 0).length;
-    const alumnosConAbonoParcial = [...porAlumno.values()].filter(v => v.abonado > 0).length;
-    const alumnosConVencidos = [...porAlumno.values()].filter(v => v.vencidos > 0).length;
+    const adeudos = await this.cargos.adeudoPorAlumno(planteles, hoyMexico);
+    const deActivos = adeudos.filter((a) => a.estatus === 'ACTIVO');
 
     const inicioMes = new Date();
     inicioMes.setDate(1);
@@ -93,12 +81,12 @@ export class ReportesService {
       alumnosActivos,
       docentesActivos,
       grupos: totalGrupos,
-      saldoPendiente,
-      cargosConAdeudo: adeudos.length,
-      alumnosConSaldo: porAlumno.size,
-      alumnosSinAbono,
-      alumnosConAbonoParcial,
-      alumnosConVencidos,
+      saldoPendiente: Math.round(adeudos.reduce((s, a) => s + a.saldo, 0) * 100) / 100,
+      cargosConAdeudo: adeudos.reduce((s, a) => s + a.cargos, 0),
+      alumnosConSaldo: deActivos.length,
+      alumnosSinAbono: deActivos.filter((a) => a.abonado === 0).length,
+      alumnosConAbonoParcial: deActivos.filter((a) => a.abonado > 0).length,
+      alumnosConVencidos: deActivos.filter((a) => a.vencidos > 0).length,
       cobradoMes: Number(pagosMes?.total ?? 0),
     };
   }
