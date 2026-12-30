@@ -67,6 +67,30 @@ describe('Automatización financiera optativa', () => {
     );
   });
 
+  it('el fallo de un plantel no detiene los recargos de los demás y se reintenta', async () => {
+    jest.setSystemTime(new Date('2026-11-04T12:00:00Z'));
+    const { service, cargos } = preparar({ RECARGOS_AUTOMATICOS_HABILITADOS: 'true', FINANZAS_AUTO_ACTOR_ID: '10' });
+    const planteles = () => cargos.aplicarRecargos.mock.calls.map(([dto]) => dto.plantelId);
+    cargos.aplicarRecargos.mockRejectedValueOnce(new Error('BD no disponible'));
+    await service['ejecutarAutomaticos']();
+    expect(planteles()).toEqual([3, 4]);
+    await service['ejecutarAutomaticos']();
+    expect(planteles()).toEqual([3, 4, 3, 4]);
+    await service['ejecutarAutomaticos']();
+    expect(planteles()).toHaveLength(4);
+  });
+
+  it('el fallo de un plantel no detiene los avisos de los demás', async () => {
+    jest.setSystemTime(new Date('2026-11-03T12:00:00Z'));
+    const { service } = preparar({
+      COBRANZA_DIA3_HABILITADA: 'true', FINANZAS_AUTO_ACTOR_ID: '10', SMTP_HOST: 'smtp.example.test',
+    });
+    const avisos = jest.spyOn(service, 'enviarAvisos').mockRejectedValueOnce(new Error('BD no disponible'))
+      .mockResolvedValue({ programados: 0, omitidos: 0, mensaje: '' });
+    await service['ejecutarAutomaticos']();
+    expect(avisos.mock.calls.map(([, plantelId]) => plantelId)).toEqual([3, 4]);
+  });
+
   it('rechaza un actor inactivo o sin rol FINANZAS', async () => {
     jest.setSystemTime(new Date('2026-11-04T12:00:00Z'));
     const { service, repo, cargos } = preparar({
