@@ -103,11 +103,18 @@ export class CobranzaService implements OnModuleInit, OnModuleDestroy {
       const planteles = await this.scope.plantelesDe(actor);
       if (!planteles || planteles.length === 0) throw new Error('El actor automático necesita planteles asignados');
       if (enviarHoy && !this.config.get<string>('SMTP_HOST')) throw new Error('El correo SMTP no está configurado');
+      let conFallos = false;
       for (const plantelId of planteles) {
-        if (enviarHoy) await this.enviarAvisos(actor, plantelId, false, true, true);
-        if (aplicarHoy) await this.cargos.aplicarRecargos({ plantelId, porcentaje: 10, confirmado: true }, actor);
+        try {
+          if (enviarHoy) await this.enviarAvisos(actor, plantelId, false, true, true);
+          if (aplicarHoy) await this.cargos.aplicarRecargos({ plantelId, porcentaje: 10, confirmado: true }, actor);
+        } catch (error) {
+          // Los demás planteles continúan. La siguiente hora reintenta sin duplicar avisos ni recargos.
+          conFallos = true;
+          this.logger.warn(`Automatización financiera pendiente en plantel=${plantelId}: ${error instanceof Error ? error.name : 'Error'}`);
+        }
       }
-      if (aplicarHoy) this.ultimoDiaRecargos = fecha;
+      if (aplicarHoy && !conFallos) this.ultimoDiaRecargos = fecha;
     } finally {
       this.automatizando = false;
     }
