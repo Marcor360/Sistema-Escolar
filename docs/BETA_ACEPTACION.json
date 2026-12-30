@@ -1,6 +1,6 @@
 {
-  "version": "1.44.2",
-  "alcance": "Candidata 1.44.2. Avisos y recargos automáticos independientes por plantel.",
+  "version": "1.44.4",
+  "alcance": "Candidata 1.44.4. Avisos y recargos automáticos independientes por plantel.",
   "puertas": [
     {
       "id": "ci_ultimo_sha",

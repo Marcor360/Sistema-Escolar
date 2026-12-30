@@ -1,3 +1,4 @@
+import logoIua from "../../assets/iua/logo.png";
 import { BandejaAvisos } from '../components/BandejaAvisos';
 import { AvancePlan } from '../components/AvancePlan';
 import { PendientesBoletas } from '../components/PendientesBoletas';
@@ -1447,4 +1448,22 @@ it('bandeja alumno pagina, filtra y actualiza avisos leídos', async () => {
   expect(api.patch).toHaveBeenCalledWith('/notificaciones/3/leer');
   expect(alLeer).toHaveBeenCalledWith(3);
   expect(texto()).toContain('119 sin leer');
+});
+
+it("usa el logo local de IUA cuando no se han configurado logos", async () => {
+  await montar(<Login />);
+  expect(vista.root.findByType(Image).props.source).toBe(logoIua);
+});
+
+it("recupera el logo local de IUA si fallan los dos logos remotos", async () => {
+  marcaPrueba.logoAlumnoUrl = '/uploads/alumno.webp';
+  marcaPrueba.logoUrl = '/uploads/institucional.webp';
+  await montar(<Login />);
+  const imagen = () => vista.root.findByType(Image).props;
+  expect(imagen().source.uri).toBe('https://e.test/uploads/alumno.webp');
+  await act(async () => { imagen().onError(); });
+  expect(imagen().source.uri).toBe('https://e.test/uploads/institucional.webp');
+  await act(async () => { imagen().onError(); });
+  expect(imagen().source).toBe(logoIua);
+  expect(imagen().accessibilityLabel).toBe('Logo de IUA Universidad');
 });
