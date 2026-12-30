@@ -1,6 +1,6 @@
 {
-  "version": "1.43.22",
-  "alcance": "Candidata 1.43.22. Registro de cobros de Openpay sin conciliar",
+  "version": "1.43.23",
+  "alcance": "Candidata 1.43.23. Registro de cobros de Openpay sin conciliar",
   "puertas": [
     {
       "id": "ci_ultimo_sha",
