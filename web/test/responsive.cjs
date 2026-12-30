@@ -165,6 +165,7 @@ async function esperarServidor() {
       if(path.endsWith('/actividades/1')) data=actividadDocente;
       if(path.endsWith('/materiales/1')) data=materialDocente;
       if(path.endsWith('/actividades/1/entregas/listado')) data={datos:[entregaDocente],total:12,pagina:1,porPagina:10};
+      if(path.endsWith('/actividades/1/sin-entrega')) data={datos:[{id:2,matricula:'MATRICULA-LARGA-2026-0002',nombre:'Maximiliano Alejandro',apellidoPaterno:'Villavicencio'}],total:41};
       if(path.endsWith('/entregas/1')) data=entregaDocente;
 
       const temaBeta = {id:1,grupoMateriaId:1,indice:1,titulo:'Unidad temática de prueba con un título extenso',contenido:'Contenido independiente de tareas y calificaciones. '.repeat(8),estado:'PUBLICADO',revision:1,desde:null,hasta:null,parcial:null,enlace:null,adjuntos:[]};

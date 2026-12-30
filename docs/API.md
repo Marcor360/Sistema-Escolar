@@ -132,6 +132,9 @@ y pertenencia) en el propio streaming.
 - GET `/grupo-materias/:id/actividades` · `/grupo-materias/:id/materiales`.
 - POST `/actividades/:id/entrega` (ALUMNO, multipart `archivo`, límite MAX_UPLOAD_MB (5 MB por defecto), formatos permitidos).
 - GET `/actividades/:id/entregas` y PATCH `/entregas/:id/calificar` (docente dueño).
+- GET `/actividades/:id/sin-entrega` (docente dueño o administración): inscritos y recursantes vigentes sin entrega; paginado, solo matrícula y nombre.
+- GET `/alumnos/me/tareas/listado`: primero lo pendiente por fecha límite, después lo pendiente sin fecha y al final lo entregado, de lo más reciente a lo más antiguo.
+- GET `/alumnos/me/tareas/:id`: misma forma que cada elemento del listado, con `descripcion` y, en `entrega`, `id`, `archivoNombre` y `fechaEntregado`.
 - POST `/grupo-materias/:id/materiales` (multipart) para subir material de clase.
 
 ## Calificaciones

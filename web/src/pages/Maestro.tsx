@@ -7,6 +7,8 @@ import { Encabezado } from '../components/Encabezado';
 import { SelectorBuscable } from '../components/SelectorBuscable';
 import { Paginador } from '../components/Paginador';
 import { useConfirmacion } from '../components/useConfirmacion';
+import { fechaHora } from '../utils/formato';
+import { SinEntrega } from '../features/maestro/SinEntrega';
 import type { GrupoMateria, Actividad, Material, Entrega } from '../features/maestro/tipos';
 const INICIAL = { titulo: '', descripcion: '', tipo: 'TAREA', parcial: '1', ponderacion: '0', fechaEntrega: '' };
 export default function MaestroPage() {
@@ -379,6 +381,10 @@ export default function MaestroPage() {
                     <p>
                       {e.estatus} · {e.calificacion ?? 'Sin calificar'}
                     </p>
+                    <p>
+                      Entregó el {fechaHora(e.fechaEntregado)}
+                      {actividadActual?.fechaEntrega && e.fechaEntregado > actividadActual.fechaEntrega && ' (después de la fecha límite)'}
+                    </p>
                     <p>{e.comentarioAlumno || 'Sin comentario del alumno'}</p>
                     {e.respuestaTexto && (
                       <div>
@@ -400,6 +406,7 @@ export default function MaestroPage() {
                     </button>
                   </article>
                 ))}
+              {modo === 'entregas' && actividadActual && <SinEntrega actividadId={actividadActual.id} />}
             </section>
           )}
           {['actividad-nueva', 'actividad-editar'].includes(modo) && listo && (

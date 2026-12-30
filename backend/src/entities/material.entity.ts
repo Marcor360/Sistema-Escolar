@@ -1,7 +1,8 @@
-import { Column, CreateDateColumn, Entity, JoinColumn, ManyToOne, PrimaryGeneratedColumn } from 'typeorm';
+import { Column, CreateDateColumn, Entity, Index, JoinColumn, ManyToOne, PrimaryGeneratedColumn } from 'typeorm';
 import { GrupoMateria } from './grupo-materia.entity';
 
 @Entity('materiales')
+@Index('idx_material_clase', ['grupoMateriaId'])
 export class Material {
   @PrimaryGeneratedColumn() id!: number;
   @Column() grupoMateriaId!: number;

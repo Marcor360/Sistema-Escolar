@@ -7,6 +7,7 @@ import { MovimientoBancario } from '../entities/movimiento-bancario.entity';
 import { Asistencia } from '../entities/asistencia.entity';
 import { Tramite } from '../entities/tramite.entity';
 import { PreferenciaNotificacion } from '../entities/preferencia-notificacion.entity';
+import { clasesDeAlumno } from '../common/clases-alumno';
 import { ScopeService } from '../planteles/scope.service';
 import { JwtUser } from '../common/current-user.decorator';
 import { PreferenciasDto } from './seguimiento.dto';
@@ -43,16 +44,12 @@ export class SeguimientoService {
       const mes=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Mexico_City'}).format(new Date()).slice(0,7)+'-01';
       const faltas=await this.ds.getRepository(Asistencia).createQueryBuilder('a').where('a.alumno_id=:id AND a.estado=:estado AND a.fecha>=:mes',{id:alumno.id,estado:'FALTA',mes}).getCount();
       tarjetas.push({titulo:'Faltas registradas este mes',cantidad:faltas,ruta:'/asistencias'});
-      const tareas = await this.ds
+      const clases = await clasesDeAlumno(this.ds.manager, alumno.id);
+      const tareas = !clases.length ? 0 : await this.ds
         .getRepository(Actividad)
         .createQueryBuilder('a')
-        .innerJoin('a.grupoMateria', 'gm')
-        .innerJoin(Inscripcion, 'i', 'i.grupo_id=gm.grupo_id AND i.alumno_id=:alumno AND i.estatus=:estatus', {
-          alumno: alumno.id,
-          estatus: 'ACTIVA',
-        })
         .leftJoin(Entrega, 'e', 'e.actividad_id=a.id AND e.alumno_id=:alumno', { alumno: alumno.id })
-        .where('a.activo=:activo AND e.id IS NULL', { activo: true })
+        .where('a.grupo_materia_id IN (:...clases) AND a.activo=:activo AND e.id IS NULL', { clases, activo: true })
         .getCount();
       tarjetas.push({ titulo: 'Actividades sin entrega', cantidad: tareas, ruta: '/' });
     }
@@ -85,7 +82,12 @@ export class SeguimientoService {
             .createQueryBuilder('e')
             .innerJoin('e.actividad', 'a')
             .innerJoin('a.grupoMateria', 'gm')
+            .innerJoin('gm.grupo', 'g')
+            .innerJoin('g.ciclo', 'c')
+            .innerJoin('g.plantel', 'p')
             .where('gm.docente_id=:d AND e.calificacion IS NULL', { d: d.id })
+            // Solo lo que el docente todavía puede abrir y calificar.
+            .andWhere('a.activo=:activo AND g.activo=:activo AND c.activo=:activo AND p.activo=:activo', { activo: true })
             .getCount(),
           ruta: '/maestro?vista=consulta',
         });

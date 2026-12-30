@@ -1,6 +1,6 @@
 {
-  "version": "1.47.0",
-  "alcance": "Candidata 1.47.0. Horarios de clase por grupo, docente y salón, con aviso de choques.",
+  "version": "1.48.2",
+  "alcance": "Candidata 1.48.2. Recorrido de tareas: instrucciones y archivo propios en la API, pendientes primero, alumnos sin entrega para el docente, envíos simultáneos sin bloqueos e índices del aula. Incluye dos migraciones aditivas.",
   "puertas": [
     {
       "id": "ci_ultimo_sha",

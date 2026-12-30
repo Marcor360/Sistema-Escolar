@@ -10,6 +10,8 @@ import { Cargo } from './cargo.entity';
 export type OrdenEstatus = 'CREADA' | 'PENDIENTE' | 'COMPLETADA' | 'FALLIDA' | 'CANCELADA' | 'EXPIRADA';
 
 @Entity('ordenes_pago')
+@Index('idx_orden_pago_cargo', ['cargoId'])
+@Index('idx_orden_pago_alumno', ['alumnoId'])
 export class OrdenPago {
   @PrimaryGeneratedColumn() id!: number;
   @Index('idx_orden_pago_plantel') @Column() plantelId!: number;

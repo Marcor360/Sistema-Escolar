@@ -47,7 +47,7 @@ export default function TemariosPage() {
       <p>Fechas en la hora de este dispositivo. Vacío significa sin límite. Se guardan con zona horaria explícita.</p>
       <label htmlFor="tema-desde">Disponible desde</label><input id="tema-desde" type="datetime-local" value={form.desde} onChange={e => setForm({ ...form, desde: e.target.value })} />
       <label htmlFor="tema-hasta">Disponible hasta</label><input id="tema-hasta" type="datetime-local" value={form.hasta} onChange={e => setForm({ ...form, hasta: e.target.value })} />
-      <label htmlFor="tema-parcial">Parcial informativo (no cambia notas)</label><select id="tema-parcial" value={form.parcial} onChange={e => setForm({ ...form, parcial: e.target.value })}><option value="">Sin parcial</option>{[1, 2, 3].map(p => <option key={p} value={p}>Parcial {p}</option>)}</select>
+      <label htmlFor="tema-parcial">Parcial informativo (no cambia notas)</label><select id="tema-parcial" value={form.parcial} onChange={e => setForm({ ...form, parcial: e.target.value })}><option value="">Sin parcial</option>{[1, 2, 3, 4].map(p => <option key={p} value={p}>Parcial {p}</option>)}</select>
       <label htmlFor="tema-enlace">Enlace de referencia HTTPS (opcional)</label><input id="tema-enlace" type="url" maxLength={1000} value={form.enlace} onChange={e => setForm({ ...form, enlace: e.target.value })} />
       <button disabled={enviando || (modo === 'nuevo' && !clase)}>{enviando ? 'Guardando…' : 'Guardar tema'}</button>
     </fieldset></form>}

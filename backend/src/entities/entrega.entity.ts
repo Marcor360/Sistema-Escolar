@@ -1,9 +1,10 @@
-import { Column, Entity, JoinColumn, ManyToOne, PrimaryGeneratedColumn, Unique } from 'typeorm';
+import { Column, Entity, Index, JoinColumn, ManyToOne, PrimaryGeneratedColumn, Unique } from 'typeorm';
 import { decimalTransformer } from '../common/decimal.transformer';
 import { Actividad } from './actividad.entity';
 import { Alumno } from './alumno.entity';
 
 @Entity('entregas')
+@Index('idx_entrega_alumno', ['alumnoId'])
 @Unique('uq_entrega', ['actividadId', 'alumnoId'])
 export class Entrega {
   @PrimaryGeneratedColumn() id!: number;

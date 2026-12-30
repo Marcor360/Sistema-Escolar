@@ -1,10 +1,11 @@
-import { Column, Entity, JoinColumn, ManyToOne, PrimaryGeneratedColumn, Unique } from 'typeorm';
+import { Column, Entity, Index, JoinColumn, ManyToOne, PrimaryGeneratedColumn, Unique } from 'typeorm';
 import { Grupo } from './grupo.entity';
 import { Materia } from './materia.entity';
 import { Docente } from './docente.entity';
 
 /** Materia impartida en un grupo por un docente. */
 @Entity('grupo_materias')
+@Index('idx_clase_docente', ['docenteId'])
 @Unique('uq_gm', ['grupoId', 'materiaId'])
 export class GrupoMateria {
   @PrimaryGeneratedColumn() id!: number;

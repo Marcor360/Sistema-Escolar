@@ -35,7 +35,7 @@ export function registrarMaestroPaginado(ctx: ContextoIntegracion) {
     expect((await ctx.api(ruta + '/actividades/listado?pagina=0', { token: maestro })).response.status).toBe(400);
     expect((await ctx.api('/alumnos/me/tareas/listado', { token: alumno })).data).toMatchObject({ total: 115, pagina: 1, porPagina: 10 });
     expect((await ctx.api('/alumnos/me/tareas/listado?pagina=12', { token: alumno })).data.datos).toHaveLength(5);
-    const entregaPropia = (await ctx.api('/alumnos/me/tareas/listado', { token: alumno })).data.datos[0].entrega; expect(entregaPropia.alumnoId).toBe(alumnoPropio);
+    const entregaPropia = (await ctx.api('/alumnos/me/tareas/listado?pagina=12', { token: alumno })).data.datos.at(-1).entrega; expect(entregaPropia.alumnoId).toBe(alumnoPropio);
     expect((await ctx.api('/alumnos/me/tareas', { token: alumno })).data).toHaveLength(115);
     expect((await ctx.api(ruta + '/actividades', { token: maestro })).data).toHaveLength(115);
     expect((await ctx.api(ruta + '/materiales', { token: alumno })).data).toHaveLength(12);

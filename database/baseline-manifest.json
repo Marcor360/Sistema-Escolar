@@ -80,7 +80,9 @@
         "migracion_historial_distribucion.sql",
         "migracion_revision_curricular_alumno.sql",
         "migracion_segundo_factor.sql",
-        "migracion_horarios_clase.sql"
+        "migracion_horarios_clase.sql",
+        "migracion_indices_aula.sql",
+        "migracion_temas_cuatro_parciales.sql"
       ]
     },
     "sqlserver": {
@@ -161,7 +163,9 @@
         "migracion_historial_distribucion.sql",
         "migracion_revision_curricular_alumno.sql",
         "migracion_segundo_factor.sql",
-        "migracion_horarios_clase.sql"
+        "migracion_horarios_clase.sql",
+        "migracion_indices_aula.sql",
+        "migracion_temas_cuatro_parciales.sql"
       ]
     }
   }

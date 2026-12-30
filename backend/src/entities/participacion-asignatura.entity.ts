@@ -3,6 +3,7 @@ import { Alumno } from './alumno.entity';
 import { GrupoMateria } from './grupo-materia.entity';
 import { Inscripcion } from './inscripcion.entity';
 @Entity('participaciones_asignatura')
+@Index('idx_participacion_clase', ['grupoMateriaId', 'estado'])
 @Unique('uq_participacion_idempotencia', ['idempotencia'])
 @Unique('uq_participacion_intento', ['alumnoId','grupoMateriaId','intento'])
 @Index('uq_participacion_activa', ['activoClave'], { unique: true, where: 'activo_clave IS NOT NULL' })

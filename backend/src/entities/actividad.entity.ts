@@ -1,10 +1,11 @@
-import { Column, CreateDateColumn, Entity, JoinColumn, ManyToOne, PrimaryGeneratedColumn } from 'typeorm';
+import { Column, CreateDateColumn, Entity, Index, JoinColumn, ManyToOne, PrimaryGeneratedColumn } from 'typeorm';
 import { decimalTransformer } from '../common/decimal.transformer';
 import { GrupoMateria } from './grupo-materia.entity';
 
 export type ActividadTipo = 'TAREA' | 'EXAMEN' | 'PROYECTO' | 'PARTICIPACION';
 
 @Entity('actividades')
+@Index('idx_actividad_clase', ['grupoMateriaId', 'activo'])
 export class Actividad {
   @PrimaryGeneratedColumn() id!: number;
   @Column() grupoMateriaId!: number;

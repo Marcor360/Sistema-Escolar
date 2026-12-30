@@ -9,6 +9,7 @@ import { registrarCarteraIntegral } from './integration/cartera-integral.cases';
 import { registrarReinscripcionesPeriodo } from './integration/reinscripciones-periodo.cases';
 import { registrarEvaluaciones } from './integration/evaluaciones.cases';
 import { registrarEntregasConservacion } from './integration/entregas-conservacion.cases';
+import { registrarArchivosLigados, registrarRecorridoTareas } from './integration/recorrido-tareas.cases';
 import { registrarSeguimiento } from './integration/seguimiento.cases';
 import { registrarHorarios } from './integration/horarios.cases';
 import { registrarCalendarioCiclo } from './integration/calendario-ciclo.cases';
@@ -520,6 +521,7 @@ Object.keys(casos).map(Number).sort((a,b) => a-b).forEach((id) => casos[id](cont
   });
 
   registrarEntregasConservacion(contexto);
+  registrarRecorridoTareas(contexto);
   registrarBeta(contexto);
   registrarOutbox(contexto);
   registrarSegundoFactor(contexto);
@@ -578,5 +580,6 @@ Object.keys(casos).map(Number).sort((a,b) => a-b).forEach((id) => casos[id](cont
   registrarCicloOperativo(contexto);
   registrarAperturaFlexible(contexto);
   registrarConcurrencia(contexto);
+  registrarArchivosLigados(contexto);
   registrarConexionesAnidadas();
 });
