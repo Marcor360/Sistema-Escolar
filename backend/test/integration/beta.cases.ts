@@ -65,7 +65,7 @@ export function registrarBeta(ctx: ContextoIntegracion) {
       expect((await ctx.api('/auth/activar-cuenta', { method: 'POST', body: { token: codigos[1], password: 'corta' } })).response.status).toBe(400);
       const resultados = await Promise.allSettled([activacion.activar(codigos[1], password), activacion.activar(codigos[1], password)]);
       expect(resultados.filter(r => r.status === 'fulfilled')).toHaveLength(1);
-      const activo = await usuarios.findOne({ where: { id: nuevo.id }, select: ['id', 'passwordHash', 'activacionPendiente', 'passwordChangeRequired', 'sessionVersion'] });
+      const activo = await usuarios.findOne({ where: { id: nuevo.id }, select: { id: true, passwordHash: true, activacionPendiente: true, passwordChangeRequired: true, sessionVersion: true } });
       await expect(auth.resetPassword(reset, 'Otra_Contraseña_42!')).rejects.toThrow();
       expect((await ctx.dataSource.getRepository(PasswordResetToken).findOneByOrFail({ token: createHash('sha256').update(reset).digest('hex') })).usado).toBe(true);
       expect(activo!.activacionPendiente).toBe(false);

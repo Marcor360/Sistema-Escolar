@@ -9,7 +9,7 @@ import { config as loadEnv } from 'dotenv';
 loadEnv();
 
 import { DataSource, DataSourceOptions } from 'typeorm';
-import { SnakeNamingStrategy } from 'typeorm-naming-strategies';
+import { SnakeNamingStrategy } from '../database/snake-naming.strategy';
 import { join } from 'path';
 import {
   Rol, Usuario, Alumno, Docente, CicloEscolar, Materia, Grupo, GrupoMateria,

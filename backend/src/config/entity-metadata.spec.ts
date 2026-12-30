@@ -1,6 +1,6 @@
 import 'reflect-metadata';
 import { DataSource } from 'typeorm';
-import { SnakeNamingStrategy } from 'typeorm-naming-strategies';
+import { SnakeNamingStrategy } from '../database/snake-naming.strategy';
 import * as entities from '../entities';
 
 // Valida los decoradores reales con el mismo compilador estricto que la API,

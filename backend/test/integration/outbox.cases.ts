@@ -13,7 +13,7 @@ import { ContextoIntegracion } from './contexto';
 
 export function registrarOutbox(ctx: ContextoIntegracion) {
   const nuevo = async (clave: string, pendiente = true) => {
-    const root = await ctx.dataSource.getRepository(Usuario).findOne({ where: { id: ctx.superadminId }, select: ['id', 'passwordHash'] });
+    const root = await ctx.dataSource.getRepository(Usuario).findOne({ where: { id: ctx.superadminId }, select: { id: true, passwordHash: true } });
     return ctx.dataSource.getRepository(Usuario).save({ email: `outbox_${clave}_${ctx.sufijo}@example.invalid`, nombre: 'Outbox', apellidoPaterno: 'Prueba', activo: true, activacionPendiente: pendiente, passwordHash: root!.passwordHash, sessionVersion: 0 });
   };
   const reiniciar = () => new CorreoAccesoOutboxService(ctx.dataSource, ctx.app.get(NotificacionesService), ctx.app.get(ConfigService), ctx.app.get(ConfiguracionService));
