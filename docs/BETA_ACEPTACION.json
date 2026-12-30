@@ -1,6 +1,6 @@
 {
-  "version": "1.44.8",
-  "alcance": "Candidata 1.44.8. App móvil: eliminación de cuenta, privacidad, avisos push configurables e interfaz del alumno.",
+  "version": "1.50.0",
+  "alcance": "Candidata 1.50.0. Actualización de la app móvil a Expo 58 y React Native 0.88.",
   "puertas": [
     {
       "id": "ci_ultimo_sha",

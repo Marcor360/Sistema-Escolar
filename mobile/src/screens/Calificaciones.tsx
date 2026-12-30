@@ -270,7 +270,7 @@ export default function CalificacionesScreen({ abrirCarrera }: { abrirCarrera?: 
             <Vacio mensaje="Aún no hay calificaciones capturadas." />
           ) : !cargaInicialCompleta && !error ? (
             <ActivityIndicator accessibilityLabel="Cargando calificaciones" />
-          ) : null
+          ) : undefined
         }
         renderItem={({ item: [, materia] }) => {
           const promedio = materia.parciales[0]?.promedioOficial;

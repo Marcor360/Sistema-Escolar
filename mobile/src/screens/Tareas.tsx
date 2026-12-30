@@ -434,7 +434,7 @@ export default function TareasScreen({route,navigation}:{route?:{params?:Context
             <Vacio mensaje="No hay tareas disponibles en esta consulta. Revisa Mis materias o actualiza la lista." />
           ) : !cargaInicialCompleta && !error ? (
             <ActivityIndicator accessibilityLabel="Cargando tareas" />
-          ) : null
+          ) : undefined
         }
         renderItem={({ item }) => (
           <Tarjeta>

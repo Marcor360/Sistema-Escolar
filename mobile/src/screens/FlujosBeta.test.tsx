@@ -312,7 +312,7 @@ it("solicita eliminar la cuenta solo tras confirmar y muestra el folio", async (
 it("muestra el aviso de privacidad aunque la marca no tenga enlaces configurados", async () => {
   await montar(<Perfil />);
   await abrirSeccion("Seguridad");
-  vi.mocked(Linking.openURL).mockResolvedValue(true);
+  vi.mocked(Linking.openURL).mockResolvedValue(undefined);
   await abrirSeccion("Aviso de privacidad");
   expect(Linking.openURL).toHaveBeenCalledWith("https://iua.edu.mx/aviso-de-privacidad");
   expect(texto()).not.toContain("Reglamento");

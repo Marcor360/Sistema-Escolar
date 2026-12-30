@@ -16,8 +16,8 @@ export function AlertasWeb() {
     Alert.alert = (titulo, mensaje, botones) => {
       origen.current = document.activeElement as HTMLElement;
       setAviso({
-        titulo,
-        mensaje,
+        titulo: titulo ?? "",
+        mensaje: mensaje ?? undefined,
         botones: botones?.length ? botones : [{ text: "Aceptar" }],
       });
     };

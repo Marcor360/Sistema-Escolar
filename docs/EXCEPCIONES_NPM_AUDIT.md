@@ -54,3 +54,7 @@ Mantenimiento: comprobar las publicaciones oficiales antes de cada actualizació
 CI detectó siete avisos bajos transitivos de Expo y ocho de Jest/Nest CLI cuyo origen común es `deepmerge@4.3.1`, [GHSA-gcqx-w48m-w2h4](https://github.com/advisories/GHSA-gcqx-w48m-w2h4). Se reprodujo que un target JSON con `__proto__` altera el prototipo del objeto devuelto. El registro no publica todavía una versión oficial corregida.
 
 Se incorpora el parche local `deepmerge@4.3.2-escolar.0` siguiendo la política de vendor existente: fuente y bundles revisables, licencia, origen e integridades SHA-512. Se descarta `__proto__` en ambas entradas y se usan propiedades de datos propias para evitar setters heredados. Las regresiones compartidas verifican configuración habitual, arrays, símbolos, ataques desde ambas entradas y resolución real de la dependencia desde Expo, Jest y el checker de Nest. Backend y móvil conservan una copia idéntica del tarball para instalaciones independientes; ambos locks fijan su integridad. Cero excepciones nuevas; el gate sigue bloqueando cualquier aviso de cualquier severidad. La evidencia de audit y export Android corresponde al SHA validado en el PR.
+
+## Actualización a Expo SDK 58 — 30 de diciembre de 2026
+
+Expo 58 y React Native 0.88 ya no dependen de `braces` ni de `deepmerge`, por lo que se retiran sus copias locales de la app. `node-forge` sigue presente en las herramientas de Expo y conserva su parche. Falta validar el build nativo firmado.
