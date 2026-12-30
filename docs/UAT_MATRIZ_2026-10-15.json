@@ -1,6 +1,6 @@
 {
-  "version": "1.46.0",
-  "alcance": "Candidata 1.46.0. Verificación en dos pasos y dirección en modo consulta",
+  "version": "1.47.0",
+  "alcance": "Candidata 1.47.0. Horarios de clase por grupo, docente y salón, con aviso de choques.",
   "escenarios": [
     {
       "id": "UAT-01",
