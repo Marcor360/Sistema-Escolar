@@ -4,6 +4,7 @@ import { FormEvent } from 'react';
 import { pesos } from '../../utils/formato';
 import { SelectorBuscable } from '../../components/SelectorBuscable';
 import { Paginador } from '../../components/Paginador';
+import { Link } from 'react-router-dom';
 import type { Alumno, Cargo, ResultadoPagos } from './tipos';
 interface Props {
 vista?: 'legado' | 'consulta' | 'nuevo' | 'colegiaturas';
@@ -17,7 +18,7 @@ cargarPagos: (pagina?: number) => Promise<void>;
 }
 export function PanelPagos({ vista = 'legado', registrarPago, formPago, setFormPago, enviando, resultadoPagos, corregir, cargarPagos }: Props) { return (<div id="panel-pagos" role="tabpanel" aria-label="Pagos" tabIndex={0}>
           {(vista === 'legado' || vista === 'nuevo') && <section className="panel">
-            <h2>Registrar pago manual</h2>
+            <h2>Registrar pago manual</h2><p><Link className="boton secundario" to="/operaciones?vista=importar&tipo=PAGOS">Importar pagos desde CSV o Excel</Link></p>
             <form onSubmit={registrarPago} className="fila">
               <SelectorBuscable<Alumno> ruta="/finanzas/alumnos" valor={formPago.alumnoId} cambiar={(id) => setFormPago({ ...formPago, alumnoId: id, cargoId: '' })} etiqueta="Alumno" texto={(a) => `${a.matricula} — ${a.usuario.nombre} ${a.usuario.apellidoPaterno}`} />
               <SelectorBuscable<Cargo> ruta="/finanzas/cargos" valor={formPago.cargoId} cambiar={(id) => setFormPago({ ...formPago, cargoId: id })}
