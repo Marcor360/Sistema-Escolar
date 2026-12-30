@@ -2,6 +2,7 @@ import { beforeEach, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
   post: vi.fn(), del: vi.fn(), get: vi.fn(), set: vi.fn(), deleteSecure: vi.fn(),
+  constantes: { easConfig: { projectId: 'expo-qa' }, expoConfig: { extra: { firebaseAndroid: true } } },
   getToken: vi.fn(), permissions: vi.fn(), channel: vi.fn(), dismiss: vi.fn(),
 }));
 vi.mock('./api/client', () => ({ api: { post: mocks.post, delete: mocks.del } }));
@@ -19,9 +20,10 @@ vi.mock('expo-secure-store', () => ({
   getItemAsync: mocks.get, setItemAsync: mocks.set, deleteItemAsync: mocks.deleteSecure,
 }));
 vi.mock('expo-crypto', () => ({ randomUUID: () => 'e9a3af62-e408-4e1f-9dec-bf3998f8200a' }));
-vi.mock('expo-constants', () => ({ default: { easConfig: { projectId: 'expo-qa' } } }));
+vi.mock('expo-constants', () => ({ default: mocks.constantes }));
 vi.mock('react-native', () => ({ Platform: { OS: 'android' } }));
-import { activarPush, limpiarPreferenciaPushLocal } from './push';
+import { activarPush, avisosDisponibles, limpiarPreferenciaPushLocal } from './push';
+import { mensajeDeError } from './api/errores';
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -47,4 +49,15 @@ it('evita guardar una suscripción tardía después de cerrar sesión', async ()
 it('guarda la preferencia únicamente al confirmar API y permiso del dispositivo', async () => {
   expect(await activarPush(8)).toBe(true);
   expect(mocks.set).toHaveBeenCalledWith('push_optin_8', 'true');
+});
+it('explica sin tecnicismos que faltan los avisos cuando la compilación no incluye Firebase', async () => {
+  mocks.constantes.expoConfig.extra.firebaseAndroid = false;
+  try {
+    expect(avisosDisponibles()).toBe(false);
+    const fallo = await activarPush(9).catch((error: unknown) => error);
+    expect(mensajeDeError(fallo)).toContain('todavía no están disponibles');
+    expect(mocks.getToken).not.toHaveBeenCalled();
+  } finally {
+    mocks.constantes.expoConfig.extra.firebaseAndroid = true;
+  }
 });

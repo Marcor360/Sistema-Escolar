@@ -14,6 +14,8 @@ import {
   View,
 } from "react-native";
 import { Text } from "../components/Texto";
+import { UltimaActualizacion } from "../components/UltimaActualizacion";
+import { fechaHoraEscolar } from "../utils/fecha-evento";
 import { useFocusEffect } from "@react-navigation/native";
 import { api, mensajeDeError } from "../api/client";
 import { radio, espacio, tipografia, textoSobreFondo } from "../theme";
@@ -108,7 +110,7 @@ export default function EstadoCuentaScreen() {
         setEstadoPorUsuario({ usuario: usuarioActual, datos: r.data });
         setFechaConsulta(Date.now());
         setDatosVigentes(true);
-        setUltimaActualizacion(new Date().toLocaleString());
+        setUltimaActualizacion(fechaHoraEscolar(new Date().toISOString()));
       },
       (fallo) => {
         setDatosVigentes(false);
@@ -205,9 +207,9 @@ export default function EstadoCuentaScreen() {
         <RefreshControl refreshing={cargando} onRefresh={cargar} />
       }
     >
-      <BannerAlumno titulo="Mis finanzas" icono="wallet" detalle="Tu estado de cuenta, en un solo lugar. Revisa los cargos pendientes y consulta tus pagos registrados." />
+      <BannerAlumno titulo="Mis finanzas" icono="wallet" detalle="Cargos pendientes y pagos registrados." />
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 12, marginBottom: 20 }}>
-        <Text style={base.tituloTarjeta}>Ventanilla de pagos</Text>
+        <Text style={base.tituloTarjeta}>Estado de cuenta</Text>
         <TouchableOpacity accessibilityRole="button" accessibilityLabel="Actualizar estado de cuenta" disabled={cargando || pagando} style={base.botonAccesible} onPress={cargar}>
           <Text style={{ color: colores.enlace, fontWeight: '600', fontSize: 13 }}>{cargando ? 'Actualizando…' : 'Actualizar estado de cuenta'}</Text>
         </TouchableOpacity>
@@ -216,11 +218,7 @@ export default function EstadoCuentaScreen() {
       {!estado && cargando && (
         <ActivityIndicator accessibilityLabel="Cargando estado de cuenta" />
       )}
-      {ultimaActualizacion && (
-        <Text accessibilityRole="text">
-          Última actualización: {ultimaActualizacion}
-        </Text>
-      )}
+      <UltimaActualizacion fecha={ultimaActualizacion} />
       {estado && !datosVigentes && (
         <Text accessibilityRole="alert" style={base.errorTexto}>
           Los saldos mostrados pueden estar desactualizados. Actualiza tu estado de cuenta antes de pagar.

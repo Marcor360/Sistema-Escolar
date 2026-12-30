@@ -302,7 +302,7 @@ Contrato detallado y límites: [Seguimiento y asistencias](SEGUIMIENTO_ASISTENCI
 | GET /api/asistencias/:id/historial | Personal académico autorizado; el alumno no recibe motivos internos |
 | GET /api/seguimiento/pendientes | Conteos según capacidades y alcance; `plantelId` opcional validado para personal gestor. ADMINISTRATIVO/SUPERADMIN reciben además alumnos sin correo, activación pendiente y carteras en pausa |
 | GET /api/seguimiento/calidad | Diagnóstico administrativo por plantel/global |
-| GET, POST /api/seguimiento/tramites | Lista autorizada; alta solo ALUMNO con clave UUID |
+| GET, POST /api/seguimiento/tramites | Lista autorizada; alta solo ALUMNO con clave UUID. Tipos: CONSTANCIA, CORRECCION, DOCUMENTO y ELIMINACION_CUENTA (una abierta por alumno; otra responde 409) |
 | GET /api/seguimiento/tramites/:id/historial | Propio o personal autorizado |
 | PATCH /api/seguimiento/tramites/:id | Transición con revision y mensaje, asignación validada; alumno solo cancela SOLICITADO |
 | GET, PATCH /api/seguimiento/preferencias | Preferencias de la cuenta autenticada |

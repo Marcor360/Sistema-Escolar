@@ -16,6 +16,8 @@ import {
   View,
 } from "react-native";
 import { Text } from "../components/Texto";
+import { UltimaActualizacion } from "../components/UltimaActualizacion";
+import { fechaHoraEscolar } from "../utils/fecha-evento";
 import { useFocusEffect } from "@react-navigation/native";
 import { api, archivosBase, mensajeDeError } from "../api/client";
 import { BannerAlumno, useBase, ErrorCarga, Tarjeta, Vacio } from "./comunes";
@@ -149,7 +151,7 @@ export default function CalificacionesScreen({ abrirCarrera }: { abrirCarrera?: 
         setTotal(r.data.total);
         setOffline(r.offline);
         setCacheExpira(r.fecha + 5 * 60000);
-        setUltimaActualizacion(new Date(r.fecha).toLocaleString());
+        setUltimaActualizacion(fechaHoraEscolar(r.fecha));
         setCargaInicialCompleta(true);
       },
       (fallo) => setError(mensajeDeError(fallo)),
@@ -200,18 +202,14 @@ export default function CalificacionesScreen({ abrirCarrera }: { abrirCarrera?: 
         keyboardShouldPersistTaps="handled"
         ListHeaderComponent={
           <>
-            <BannerAlumno titulo="Avance académico" icono="chart" detalle="Consulta tus calificaciones y boletas. Cada paso cuenta en tu formación." />
+            <BannerAlumno titulo="Mis calificaciones" icono="chart" detalle="Parciales, boletas y avance de tu carrera." />
             <View style={base.tarjeta}>
               <Text style={base.tituloTarjeta}>Boleta de calificaciones</Text>
-              <Text style={base.secundario}>Revisa el detalle por materia y elige el ciclo que quieres consultar. Un parcial pendiente no equivale a cero.</Text>
+              <Text style={base.secundario}>Elige el ciclo que quieres consultar. Un parcial pendiente no equivale a cero.</Text>
             </View>
 
             {error !== "" && <ErrorCarga mensaje={error} reintentar={cargar} />}
-            {ultimaActualizacion && (
-              <Text accessibilityRole="text">
-                Última actualización: {ultimaActualizacion}
-              </Text>
-            )}
+            <UltimaActualizacion fecha={ultimaActualizacion} />
             {offline && (
               <Text accessibilityRole="alert">
                 Sin conexión: copia de lectura de esta sesión, hasta 5 minutos.

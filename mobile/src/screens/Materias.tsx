@@ -17,6 +17,8 @@ import {
   View,
 } from "react-native";
 import { Text } from "../components/Texto";
+import { UltimaActualizacion } from "../components/UltimaActualizacion";
+import { fechaHoraEscolar } from "../utils/fecha-evento";
 import { useFocusEffect } from "@react-navigation/native";
 import { api, archivosBase, mensajeDeError } from "../api/client";
 import { useSesion } from "../sesion";
@@ -146,7 +148,7 @@ export default function MateriasScreen({ abrirTareas }: { abrirTareas?: () => vo
         setTotal(r.data.total);
         setOffline(r.offline);
         setCacheExpira(r.fecha + 5 * 60000);
-        setUltimaActualizacion(new Date(r.fecha).toLocaleString());
+        setUltimaActualizacion(fechaHoraEscolar(r.fecha));
         setCargaInicialCompleta(true);
       },
       (fallo) => setError(mensajeDeError(fallo)),
@@ -241,17 +243,13 @@ export default function MateriasScreen({ abrirTareas }: { abrirTareas?: () => vo
             <BannerAlumno
               icono="aula"
               titulo="Mi aula"
-              detalle="Consulta materiales de clase. En Tareas y entregas puedes subir archivos o enviar una respuesta."
+              detalle="Materiales de clase, tareas y entregas."
             />
             {abrirTareas && <TouchableOpacity accessibilityRole="button" accessibilityLabel="Tareas y entregas · Subir tarea" style={{ backgroundColor: marca.colorPrimario, borderRadius: 8, padding: 16, marginBottom: 24, minHeight: 52, alignSelf: 'flex-start' }} onPress={abrirTareas}>
-              <Text style={{ color: textoSobreFondo(marca.colorPrimario), fontWeight: "700" }}>Tareas y entregas · Subir tarea  →</Text>
+              <Text style={{ color: textoSobreFondo(marca.colorPrimario), fontWeight: "700" }}>Tareas y entregas · Subir tarea</Text>
             </TouchableOpacity>}
             {error !== "" && <ErrorCarga mensaje={error} reintentar={cargar} />}
-            {ultimaActualizacion && (
-              <Text accessibilityRole="text">
-                Última actualización: {ultimaActualizacion}
-              </Text>
-            )}
+            <UltimaActualizacion fecha={ultimaActualizacion} />
             {offline && (
               <Text accessibilityRole="alert">
                 Sin conexión: copia de materias de esta sesión, hasta 5 minutos.
@@ -311,7 +309,7 @@ export default function MateriasScreen({ abrirTareas }: { abrirTareas?: () => vo
                   <Sello texto="Sin docente asignado" tono="aviso" />
                 )}
                 <Text style={estilos.indicador}>
-                  {desplegada ? "Ocultar materiales ▲" : "Ver materiales ▼"}
+                  {desplegada ? "Ocultar materiales" : "Ver materiales"}
                 </Text>
               </TouchableOpacity>
 
@@ -359,7 +357,7 @@ export default function MateriasScreen({ abrirTareas }: { abrirTareas?: () => vo
                           { color: colores.enlace },
                         ]}
                       >
-                        📄 {m.titulo}
+                        {m.titulo}
                       </Text>
                       <Text style={base.secundario}>
                         {m.archivoNombre} · {m.tamanoKb} KB

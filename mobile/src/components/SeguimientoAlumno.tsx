@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Alert, TextInput, TouchableOpacity, View } from "react-native";
 import * as Crypto from "expo-crypto";
+import { FilaOpciones } from "./FilaOpciones";
 import { Text } from "./Texto";
 import { api, mensajeDeError } from "../api/client";
 import { useTemaAlumno } from "../tema-alumno";
@@ -19,6 +20,25 @@ type Tramite = {
   detalle: string;
   estado: string;
   revision: number;
+};
+const VISTAS = [
+  { valor: "pendientes", titulo: "Mis pendientes" },
+  { valor: "asistencias", titulo: "Mis asistencias" },
+  { valor: "tramites", titulo: "Trámites" },
+  { valor: "preferencias", titulo: "Preferencias de avisos" },
+  { valor: "sesiones", titulo: "Sesiones abiertas" },
+] as const;
+const TIPOS_SOLICITUD = [
+  { valor: "CONSTANCIA", titulo: "Constancia" },
+  { valor: "CORRECCION", titulo: "Corrección" },
+  { valor: "DOCUMENTO", titulo: "Documento" },
+];
+const TITULOS_TRAMITE: Record<string, string> = {
+  ...Object.fromEntries(TIPOS_SOLICITUD.map(t => [t.valor, t.titulo])),
+  ELIMINACION_CUENTA: "Eliminación de cuenta", // Se solicita desde Perfil → Seguridad.
+};
+const ESTADOS_TRAMITE: Record<string, string> = {
+  SOLICITADO: "Solicitado", EN_REVISION: "En revisión", RESUELTO: "Resuelto", RECHAZADO: "Rechazado", CANCELADO: "Cancelado",
 };
 const categorias: Record<string, string> = { GENERAL: 'General', ACADEMICA: 'Académica', FINANCIERA: 'Financiera' };
 type Preferencia = { tipo: string; push: boolean; correo: boolean };
@@ -138,49 +158,25 @@ function Contenido({ vistaInicial, cambiarVista }: { vistaInicial: string; cambi
   const { colores } = useTemaAlumno();
   const campo = { minHeight: 46, color: colores.tinta, backgroundColor: colores.papel, borderColor: colores.linea,
     borderWidth: 1, borderRadius: 8, padding: 12 } as const;
-  const boton = (titulo: string, accion: () => void, deshabilitado = false, seleccionado?: boolean, primario = false) => (
+  const boton = (titulo: string, accion: () => void, deshabilitado = false, primario = false) => (
     <TouchableOpacity
       accessibilityRole="button"
-      accessibilityState={{ disabled: deshabilitado, selected: seleccionado }}
+      accessibilityState={{ disabled: deshabilitado }}
       style={[base.botonAccesible, { paddingHorizontal: 14, borderWidth: 1, borderRadius: 9,
-        borderColor: seleccionado ? colores.enlace : colores.linea,
-        backgroundColor: primario ? colores.pizarra : seleccionado ? colores.suave : colores.superficie,
+        borderColor: colores.linea,
+        backgroundColor: primario ? colores.pizarra : colores.superficie,
         opacity: deshabilitado ? 0.64 : 1 }]}
       disabled={deshabilitado}
       onPress={accion}
     >
-      <Text style={{ color: primario ? colores.sobrePrimario : seleccionado ? colores.enlace : colores.tinta, fontWeight: primario || seleccionado ? "700" : "500" }}>{titulo}</Text>
+      <Text style={{ color: primario ? colores.sobrePrimario : colores.tinta, fontWeight: primario ? "700" : "500" }}>{titulo}</Text>
     </TouchableOpacity>
   );
   return (
     <View style={[base.tarjeta, { gap: 12 }]}>
       <Text accessibilityRole="header" style={base.tituloTarjeta}>Mi seguimiento escolar</Text>
-      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
-      {([
-        "pendientes",
-        "asistencias",
-        "tramites",
-        "preferencias",
-        "sesiones",
-      ] as const).map((v) => (
-        <View key={v}>
-          {boton(
-            v === "tramites"
-              ? "Trámites"
-              : v === "sesiones"
-                ? "Sesiones abiertas"
-                : v === "preferencias"
-                  ? "Preferencias de avisos"
-                  : v === "asistencias"
-                    ? "Mis asistencias"
-                    : "Mis pendientes",
-            () => { setVista(v); cambiarVista?.(v); },
-            ocupado,
-            vista === v,
-          )}
-        </View>
-      ))}
-      </View>
+      <FilaOpciones etiqueta="Secciones de seguimiento" opciones={VISTAS} valor={vista as VistaSeguimientoAlumno} deshabilitado={ocupado}
+        cambiar={v => { setVista(v); cambiarVista?.(v); }} />
       {cargando && <Text accessibilityRole="alert">Consultando…</Text>}
       {!!error && <Text accessibilityRole="alert">{error}</Text>}
       {!!mensaje && <Text>{mensaje}</Text>}
@@ -244,13 +240,7 @@ function Contenido({ vistaInicial, cambiarVista }: { vistaInicial: string; cambi
       {vista === "tramites" && (
         <>
           <Text accessibilityRole="header" style={base.tituloTarjeta}>Solicitar un trámite</Text>
-          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
-            {["CONSTANCIA", "CORRECCION", "DOCUMENTO"].map((t) => (
-              <View key={t}>
-                {boton((tipo === t ? "✓ " : "") + t, () => setTipo(t), ocupado, tipo === t)}
-              </View>
-            ))}
-          </View>
+          <FilaOpciones etiqueta="Tipo de trámite" opciones={TIPOS_SOLICITUD} valor={tipo} cambiar={setTipo} deshabilitado={ocupado} />
           <TextInput
             accessibilityLabel="Detalle de la solicitud"
             placeholder="Describe lo que necesitas"
@@ -275,13 +265,12 @@ function Contenido({ vistaInicial, cambiarVista }: { vistaInicial: string; cambi
                 if (vigente.current) setDetalle("");
               }),
             ocupado || detalle.trim().length < 5,
-            undefined,
             true,
           )}
           {tramites.map((t) => (
             <View key={t.id} style={{ borderTopWidth: 1, borderColor: colores.linea, gap: 8, paddingTop: 12 }}>
               <Text style={base.tituloTarjeta}>
-                Folio #{t.id} · {t.tipo} · {t.estado}
+                Folio #{t.id} · {TITULOS_TRAMITE[t.tipo] ?? t.tipo} · {ESTADOS_TRAMITE[t.estado] ?? t.estado}
               </Text>
               <Text>{t.detalle}</Text>
               {boton("Consultar seguimiento del folio " + t.id, () => {
@@ -322,7 +311,7 @@ function Contenido({ vistaInicial, cambiarVista }: { vistaInicial: string; cambi
           ))}
           {historial.map((h, i) => (
             <Text key={i}>
-              {h.estado}: {h.mensaje}
+              {ESTADOS_TRAMITE[h.estado] ?? h.estado}: {h.mensaje}
             </Text>
           ))}
         </>
