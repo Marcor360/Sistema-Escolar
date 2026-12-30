@@ -268,9 +268,15 @@ describe('OrdenesService.procesarWebhook', () => {
     expect(notificaciones.crear).not.toHaveBeenCalled();
   });
 
-  it('ignora un webhook con importe alterado', async () => {
-    const orden = { id: 12, idExterno: 'ch_12', monto: 125, estatus: 'PENDIENTE' };
+  const cobro = (cambios: Record<string, unknown> = {}, type = 'charge.succeeded') => ({
+    type,
+    transaction: {
+      id: 'ch_12', order_id: 'ORD-12', amount: 125, currency: 'MXN', transaction_type: 'charge', status: 'completed', ...cambios,
+    },
+  });
+  const crear = (orden: Record<string, unknown> | null) => {
     const pagos = { registrarDePasarela: jest.fn() };
+    const bitacora = { registrarCobroSinConciliar: jest.fn().mockResolvedValue(false) };
     const service = new OrdenesService(
       stub<Repository<OrdenPago>>({ findOne: jest.fn().mockResolvedValue(orden) }),
       stub<AlumnosService>({}),
@@ -278,22 +284,33 @@ describe('OrdenesService.procesarWebhook', () => {
       stub<PagosService>(pagos),
       stub<OpenpayService>({}),
       stub<NotificacionesService>({}),
-      stub<BitacoraFinancieraService>({}),
+      stub<BitacoraFinancieraService>(bitacora),
       stub<DataSource>({}),
     );
-    await expect(
-      service.procesarWebhook({
-        type: 'charge.succeeded',
-        transaction: {
-          id: 'ch_12',
-          order_id: 'ORD-12',
-          amount: 0.01,
-          currency: 'MXN',
-          transaction_type: 'charge',
-          status: 'completed',
-        },
-      }),
-    ).resolves.toEqual({ ok: true, ignorado: true });
+    return { service, pagos, bitacora };
+  };
+  const orden = { id: 12, plantelId: 2, idExterno: 'ch_12', monto: 125, estatus: 'PENDIENTE' };
+
+  it.each([
+    ['importe alterado', orden, { amount: 0.01 }, 'importe distinto'],
+    ['otra moneda', orden, { currency: 'USD' }, 'moneda distinta'],
+    ['referencia ajena', orden, { order_id: 'ORD-99' }, 'referencia no corresponde'],
+    ['segundo cobro de la orden', { ...orden, estatus: 'COMPLETADA' }, { id: 'ch_99' }, 'otro cobro'],
+    ['orden vencida', { ...orden, estatus: 'EXPIRADA' }, {}, 'estaba EXPIRADA'],
+    ['orden desconocida', null, {}, 'orden desconocida'],
+  ])('no aplica y registra un cobro aprobado con %s', async (_caso, actual, cambios, motivo) => {
+    const { service, pagos, bitacora } = crear(actual);
+    await expect(service.procesarWebhook(cobro(cambios))).resolves.toEqual({ ok: true, ignorado: true });
     expect(pagos.registrarDePasarela).not.toHaveBeenCalled();
+    expect(bitacora.registrarCobroSinConciliar).toHaveBeenCalledWith(actual, expect.stringContaining(motivo));
+  });
+
+  it('no registra incidencia por avisos repetidos ni por cobros no aprobados', async () => {
+    const completada = crear({ ...orden, estatus: 'COMPLETADA' });
+    await expect(completada.service.procesarWebhook(cobro())).resolves.toEqual({ ok: true });
+    expect(completada.bitacora.registrarCobroSinConciliar).not.toHaveBeenCalled();
+    const fallida = crear(null);
+    await fallida.service.procesarWebhook(cobro({ status: 'failed' }, 'charge.failed'));
+    expect(fallida.bitacora.registrarCobroSinConciliar).not.toHaveBeenCalled();
   });
 });

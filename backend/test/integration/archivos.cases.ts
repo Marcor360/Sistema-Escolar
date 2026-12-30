@@ -33,6 +33,16 @@ it('entrega materiales solo a un alumno inscrito y sirve el enlace firmado', asy
     expect(descarga.headers.get('content-disposition')).toContain(encodeURIComponent('guía-数学'));
     expect(await descarga.text()).toBe('archivo de prueba');
     expect((await ctx.api(`/materiales/${carga.data.id}`, { method: 'PATCH', token: tokenAdmin, body: { titulo: 'Guía corregida' } })).response.status).toBe(200);
+    expect(descarga.headers.get('content-security-policy')).toContain('sandbox');
+    const disfrazado = new FormData(); disfrazado.append('titulo', 'Apuntes');
+    disfrazado.append('archivo', new Blob(['<!doctype html><p>texto</p>'], { type: 'text/html' }), 'apuntes.txt');
+    const apuntes = await ctx.api(`/grupo-materias/${asignacion.id}/materiales`, { method: 'POST', token: tokenAdmin, body: disfrazado });
+    expect(apuntes.data.mime).toBe('text/plain');
+    const enlaceApuntes = await ctx.api(`/archivos/materiales/${apuntes.data.id}/enlace`, { token: tokenAlumno });
+    const servido = await fetch(new URL(enlaceApuntes.data.url, ctx.baseUrl));
+    expect(servido.headers.get('content-type')).toContain('text/plain');
+    expect(servido.headers.get('x-content-type-options')).toBe('nosniff');
+    expect((await ctx.api(`/materiales/${apuntes.data.id}`, { method: 'DELETE', token: tokenAdmin })).response.status).toBe(200);
     const antes = readdirSync(process.env.UPLOADS_DIR!);
     const invalido = new FormData(); invalido.append('titulo', 'x'.repeat(151)); invalido.append('archivo', new Blob(['archivo de prueba']), 'invalido.txt');
     expect((await ctx.api(`/grupo-materias/${asignacion.id}/materiales`, { method: 'POST', token: tokenAdmin, body: invalido })).response.status).toBe(400);

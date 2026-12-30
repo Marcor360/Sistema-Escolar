@@ -206,6 +206,7 @@ async function instalarBaseline(): Promise<void> {
     user: process.env.DB_USER,
     password: process.env.DB_PASS,
     database: dbName,
+    allowPublicKeyRetrieval: true,
     multipleStatements: true,
   });
   try {
@@ -258,7 +259,7 @@ describe('Integración de flujos críticos (base aislada)', () => {
   ) => {
     const headers: Record<string, string> = { ...opciones.headers };
     if (opciones.token) headers.authorization = `Bearer ${opciones.token}`;
-    let body: BodyInit | undefined;
+    let body: RequestInit['body'];
     if (opciones.body instanceof FormData) body = opciones.body;
     else if (opciones.body !== undefined) {
       headers['content-type'] = 'application/json';

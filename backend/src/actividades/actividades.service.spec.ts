@@ -129,6 +129,7 @@ describe('edición de actividad frente a baja concurrente', () => {
       parcial: 1,
       ponderacion: 0,
       fechaEntrega: null,
+      grupoMateria: { id: 12, grupo: { id: 3, nombre: 'A' }, materia: { id: 4, clave: 'MAT', nombre: 'Matemáticas' } },
     };
     const actual = { ...antigua, activo: false };
     const repo = {

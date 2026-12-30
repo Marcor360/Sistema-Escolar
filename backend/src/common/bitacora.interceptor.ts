@@ -1,4 +1,4 @@
-import { CallHandler, ExecutionContext, Injectable, NestInterceptor } from '@nestjs/common';
+import { CallHandler, ExecutionContext, Injectable, Logger, NestInterceptor } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Observable, tap } from 'rxjs';
 import { Repository } from 'typeorm';
@@ -7,6 +7,8 @@ import { BitacoraActividad } from '../entities/bitacora-actividad.entity';
 /** Registra escrituras sin guardar cuerpos de solicitudes ni datos personales de formularios. */
 @Injectable()
 export class BitacoraInterceptor implements NestInterceptor {
+  private readonly logger = new Logger(BitacoraInterceptor.name);
+
   constructor(
     @InjectRepository(BitacoraActividad)
     private readonly repo: Repository<BitacoraActividad>,
@@ -34,7 +36,9 @@ export class BitacoraInterceptor implements NestInterceptor {
     const registrar = (resultado: 'EXITO' | 'ERROR', statusCode: number, respuesta?: unknown) => {
       const idRespuesta = (respuesta as { id?: unknown } | null)?.id;
       const id = idRespuesta !== undefined && /^\d+$/.test(String(idRespuesta)) ? Number(idRespuesta) : entidadId;
-      void this.repo.insert({ ...base, entidadId: id, resultado, statusCode }).catch((): undefined => undefined);
+      void this.repo.insert({ ...base, entidadId: id, resultado, statusCode }).catch((error: unknown) => {
+        this.logger.error(`No se guardó en bitácora: ${metodo} ${base.entidad} estado=${statusCode} (${error instanceof Error ? error.name : 'error'})`);
+      });
     };
 
     return next.handle().pipe(

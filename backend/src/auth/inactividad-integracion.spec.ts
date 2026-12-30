@@ -26,7 +26,7 @@ describe('Sesiones inactivas: seguridad de la API', () => {
     };
     const usuarios = { findOne: jest.fn().mockResolvedValue({ ...usuario, roles }),
       manager: { getRepository: jest.fn(() => sesiones) } };
-    const strategy = new JwtStrategy({ get: () => 'test-secret' } as never, usuarios as never,
+    const strategy = new JwtStrategy({ getOrThrow: () => 'test-secret' } as never, usuarios as never,
       { findOne: jest.fn().mockResolvedValue({ id: 1 }) } as never, {} as never);
     return { sesiones, strategy, builder };
   }

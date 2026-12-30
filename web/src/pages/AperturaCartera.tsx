@@ -33,7 +33,7 @@ function Directorio() {
       <td data-etiqueta="Apertura / alumno"><strong>#{a.id}</strong><span>{a.nombreAlumno || `Alumno ${a.alumnoId}`}{a.matricula ? ` · ${a.matricula}` : ''}</span></td>
       <td data-etiqueta="Estado"><strong>{estadoApertura(a.estado).titulo}</strong><span className="texto-ayuda">{estadoApertura(a.estado).descripcion}</span></td>
       <td data-etiqueta="Grupo">{a.grupoId ? `Grupo ${a.grupoId}` : 'Sin grupo asignado'}</td>
-      <td data-etiqueta="Conceptos y cargos"><p>{a.conceptos.length} cuotas · Total contratado: <strong>{montoMXN(a.total ?? a.conceptos.reduce((s,c)=>s+c.monto,0))}</strong></p><Link className="boton secundario" to={`/apertura-cartera/${a.id}?${q.toString()}`}>Ver cuotas y pagos<span className="sr-only"> de apertura #{a.id}</span></Link></td>
+      <td data-etiqueta="Conceptos y cargos"><p>{a.conceptos.length} cuotas · Total contratado: <strong>{montoMXN(a.total ?? a.conceptos.reduce((s,c)=>s+c.monto,0))}</strong></p><Link className="boton secundario" to={`/apertura-cartera/${a.id}?${q.toString()}`}>Ver cuotas y pagos{' '}<span className="sr-only">de apertura #{a.id}</span></Link></td>
     </tr>)}{!cargando&&!datos.length&&<tr><td className="vacio" colSpan={4}>Sin aperturas para esta consulta.</td></tr>}</tbody></table></div>
     <Paginador total={total} pagina={pagina} porPagina={10} deshabilitado={cargando} onCambio={p=>setQ(prev => { const next = new URLSearchParams(prev); next.set('pagina',String(p)); return next; })}/>
   </>}</>;

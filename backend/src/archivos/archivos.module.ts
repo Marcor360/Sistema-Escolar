@@ -23,7 +23,7 @@ import { LogoPublicoController } from './logo-publico.controller';
     JwtModule.registerAsync({
       inject: [ConfigService],
       useFactory: (config: ConfigService) => ({
-        secret: config.get<string>('JWT_SECRET') || 'cambiar-en-produccion',
+        secret: config.getOrThrow<string>('JWT_SECRET'),
       }),
     }),
   ],

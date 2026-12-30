@@ -13,6 +13,8 @@ import { Alumno } from '../entities/alumno.entity';
 import { ConceptoPago } from '../entities/concepto-pago.entity';
 import { AlumnosService } from '../alumnos/alumnos.service';
 import { ScopeService } from '../planteles/scope.service';
+import { esConflictoUnico } from '../academico/conflictos';
+import { enLotes } from '../common/lotes';
 import { ConceptosService } from './conceptos.service';
 import { BitacoraFinancieraService } from './bitacora-financiera.service';
 import { JwtUser } from '../common/current-user.decorator';
@@ -20,16 +22,18 @@ import { AplicarRecargosDto, CrearCargoDto, GenerarColegiaturasDto, ListarCargos
 
 const redondear = (n: number) => Math.round(n * 100) / 100;
 
-function esConflictoUnico(error: unknown): boolean {
-  const e = error as { code?: string; errno?: number; number?: number; originalError?: { info?: { number?: number } } };
-  return e?.code === 'ER_DUP_ENTRY' || e?.errno === 1062 || e?.number === 2601 || e?.number === 2627 ||
-    e?.originalError?.info?.number === 2601 || e?.originalError?.info?.number === 2627;
-}
-
 export interface CargoConSaldo extends Cargo {
   total: number;
   pagado: number;
   saldo: number;
+}
+
+export interface AdeudoDeAlumno {
+  estatus: string;
+  cargos: number;
+  saldo: number;
+  abonado: number;
+  vencidos: number;
 }
 
 /**
@@ -54,19 +58,22 @@ export class CargosService {
     return redondear(cargo.monto - cargo.descuento + cargo.recargo);
   }
 
-  /** Suma de pagos confirmados por cargo, en UNA consulta agrupada (evita N+1). */
+  /** Suma de pagos confirmados por cargo, agrupada en la base (evita N+1). */
   async pagadoPorCargo(cargoIds: number[], manager?: EntityManager): Promise<Map<number, number>> {
-    if (cargoIds.length === 0) return new Map();
     const pagos = manager?.getRepository(Pago) ?? this.pagos;
-    const filas = await pagos
-      .createQueryBuilder('p')
-      .select('p.cargo_id', 'cargoId')
-      .addSelect('SUM(p.monto)', 'pagado')
-      .where('p.estatus = :e', { e: 'CONFIRMADO' })
-      .andWhere('p.cargo_id IN (:...ids)', { ids: cargoIds })
-      .groupBy('p.cargo_id')
-      .getRawMany<{ cargoId: number; pagado: string }>();
-    return new Map(filas.map((f) => [Number(f.cargoId), redondear(Number(f.pagado))]));
+    const pagado = new Map<number, number>();
+    for (const ids of enLotes(cargoIds)) {
+      const filas = await pagos
+        .createQueryBuilder('p')
+        .select('p.cargo_id', 'cargoId')
+        .addSelect('SUM(p.monto)', 'pagado')
+        .where('p.estatus = :e', { e: 'CONFIRMADO' })
+        .andWhere('p.cargo_id IN (:...ids)', { ids })
+        .groupBy('p.cargo_id')
+        .getRawMany<{ cargoId: number; pagado: string }>();
+      for (const f of filas) pagado.set(Number(f.cargoId), redondear(Number(f.pagado)));
+    }
+    return pagado;
   }
 
   async listar(query: ListarCargosDto, user: JwtUser) {
@@ -216,11 +223,14 @@ export class CargosService {
     const alumnoIds = [...new Set(inscripciones.map((i) => i.alumnoId))];
     if (alumnoIds.length === 0) return { generados: 0, omitidos: 0 };
 
-    const existentes = await this.cargos.find({
-      select: { alumnoId: true },
-      where: { concepto: { tipo: 'COLEGIATURA' }, cicloId: dto.cicloId, periodo: dto.periodo, alumnoId: In(alumnoIds) },
-    });
-    const yaGenerados = new Set(existentes.map((c) => c.alumnoId));
+    const yaGenerados = new Set<number>();
+    for (const ids of enLotes(alumnoIds)) {
+      const existentes = await this.cargos.find({
+        select: { alumnoId: true },
+        where: { concepto: { tipo: 'COLEGIATURA' }, cicloId: dto.cicloId, periodo: dto.periodo, alumnoId: In(ids) },
+      });
+      for (const c of existentes) yaGenerados.add(c.alumnoId);
+    }
 
     const dia = String(dto.diaVencimiento ?? 5).padStart(2, '0');
     const vencimiento = `${dto.periodo}-${dia}`;
@@ -375,6 +385,29 @@ export class CargosService {
         return this.proyectarCargoFinanciero({ ...cargo, total, pagado: abonado, saldo: redondear(total - abonado) }, incluirContacto) as CargoConSaldo;
       })
       .filter((c) => c.saldo > 0);
+  }
+
+  /** Adeudo por alumno calculado en la base; el resumen no carga cargos ni expedientes. */
+  async adeudoPorAlumno(planteles: number[] | null, hoy: string): Promise<AdeudoDeAlumno[]> {
+    const total = '(c.monto - c.descuento + c.recargo)';
+    const pagado = 'COALESCE(p.pagado, 0)';
+    const qb = this.cargos.createQueryBuilder('c')
+      .innerJoin('c.alumno', 'a')
+      .leftJoin((sub) => sub.select('pago.cargo_id', 'cargo_id').addSelect('SUM(pago.monto)', 'pagado').from(Pago, 'pago')
+        .where('pago.estatus = :confirmado', { confirmado: 'CONFIRMADO' }).groupBy('pago.cargo_id'), 'p', 'p.cargo_id = c.id')
+      .select('a.estatus', 'estatus')
+      .addSelect('COUNT(*)', 'cargos')
+      .addSelect(`SUM(${total} - ${pagado})`, 'saldo')
+      .addSelect(`SUM(${pagado})`, 'abonado')
+      .addSelect('SUM(CASE WHEN c.fecha_vencimiento < :hoy THEN 1 ELSE 0 END)', 'vencidos')
+      .where('c.estatus IN (:...estatus)', { estatus: ['PENDIENTE', 'PARCIAL', 'VENCIDO'], hoy })
+      .andWhere(`${total} - ${pagado} > 0`)
+      .groupBy('c.alumno_id').addGroupBy('a.estatus');
+    if (planteles !== null) qb.andWhere('c.plantel_id IN (:...planteles)', { planteles });
+    const filas = await qb.getRawMany<Record<keyof AdeudoDeAlumno, string>>();
+    return filas.map((f) => ({
+      estatus: f.estatus, cargos: Number(f.cargos), saldo: Number(f.saldo), abonado: Number(f.abonado), vencidos: Number(f.vencidos),
+    }));
   }
 
   /** Estado de cuenta de un alumno: cargos con saldos + historial de pagos. */

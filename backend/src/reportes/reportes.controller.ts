@@ -17,8 +17,8 @@ export class ReportesController {
 
   @Get('resumen')
   @Roles('ADMINISTRATIVO', 'FINANZAS')
-  resumen(@CurrentUser() user: JwtUser, @Query('plantelId') plantelId?: string) {
-    return this.service.resumen(user, plantelId ? Number(plantelId) : undefined);
+  resumen(@CurrentUser() user: JwtUser, @Query('plantelId', new ParseIntPipe({ optional: true })) plantelId?: number) {
+    return this.service.resumen(user, plantelId);
   }
 
   @Get('boleta/:alumnoId')
@@ -49,8 +49,8 @@ export class ReportesController {
 
   @Get('adeudos.xlsx')
   @Roles('FINANZAS', 'ADMINISTRATIVO')
-  adeudos(@CurrentUser() user: JwtUser, @Res() res: Response, @Query('plantelId') plantelId?: string) {
-    return this.service.adeudosExcel(user, res, plantelId ? Number(plantelId) : undefined);
+  adeudos(@CurrentUser() user: JwtUser, @Res() res: Response, @Query('plantelId', new ParseIntPipe({ optional: true })) plantelId?: number) {
+    return this.service.adeudosExcel(user, res, plantelId);
   }
   @Get('me/estado-cuenta.pdf')
   @ApiOperation({ summary: 'Descargar estado de cuenta PDF del alumno autenticado' })

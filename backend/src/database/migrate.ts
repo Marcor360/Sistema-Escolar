@@ -184,7 +184,7 @@ async function run(): Promise<void> {
         await record(runner, filename);
       } catch (error) {
         const detalle = error instanceof Error ? error.message : String(error);
-        throw new Error(`Falló ${filename}; el esquema puede haber cambiado aunque no aparezca como aplicada. Inspecciona el esquema antes de reparar o reintentar. Detalle: ${detalle}`);
+        throw new Error(`Falló ${filename}; el esquema puede haber cambiado aunque no aparezca como aplicada. Inspecciona el esquema antes de reparar o reintentar. Detalle: ${detalle}`, { cause: error });
       }
       applied.add(filename);
       console.log(`Aplicada: ${filename}`);
