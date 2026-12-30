@@ -1,6 +1,6 @@
 # Sistema Escolar Multiplataforma · IUA
 
-**Versión candidata: `1.44.5`** · Actualización del backend a NestJS 12 y TypeORM 1. CI, UAT y despliegue pendientes.
+**Versión candidata: `1.44.6`** · Diagnóstico de conciliación académica por lote y materias compartidas. CI, UAT y despliegue pendientes.
 
 Sistema escolar multiplataforma para operación académica, administrativa y financiera. Monorepo TypeScript con una API NestJS como única fuente de reglas de negocio; frontend web React/Vite y aplicación Expo **exclusiva para ALUMNO**. Las funciones de gestión, docentes, finanzas y superadministración solo están en web.
 
