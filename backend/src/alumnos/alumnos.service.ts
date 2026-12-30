@@ -1,3 +1,4 @@
+import { clasePublica } from '../common/clase-publica';
 import { condicionBusquedaAlumno } from '../common/busqueda-alumno';
 import { PaginacionDto } from '../common/paginacion.dto';
 import { clasesRecursadas } from '../recursamientos/acceso-recursamiento';
@@ -568,7 +569,7 @@ export class AlumnosService {
       skip: (q.pagina - 1) * q.porPagina,
       take: q.porPagina,
     });
-    return { datos, total, pagina: q.pagina, porPagina: q.porPagina };
+    return { datos: datos.map(clasePublica), total, pagina: q.pagina, porPagina: q.porPagina };
   }
 
   /** Materias del alumno en sus grupos con inscripción activa. */
@@ -580,12 +581,13 @@ export class AlumnosService {
     const recursadas = await clasesRecursadas(this.dataSource.manager, alumno.id);
     if (!inscripciones.length && !recursadas.length) return [];
     const grupoIds = [...new Set(inscripciones.map((insc) => insc.grupoId))];
-    return this.grupoMaterias.find({
+    const clases = await this.grupoMaterias.find({
       where: [
         ...(grupoIds.length ? [{ grupoId: In(grupoIds) }] : []),
         ...(recursadas.length ? [{ id: In(recursadas) }] : []),
       ],
       order: { grupoId: 'ASC', materiaId: 'ASC' },
     });
+    return clases.map(clasePublica);
   }
 }

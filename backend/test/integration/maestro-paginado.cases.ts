@@ -39,6 +39,19 @@ export function registrarMaestroPaginado(ctx: ContextoIntegracion) {
     expect((await ctx.api('/alumnos/me/tareas', { token: alumno })).data).toHaveLength(115);
     expect((await ctx.api(ruta + '/actividades', { token: maestro })).data).toHaveLength(115);
     expect((await ctx.api(ruta + '/materiales', { token: alumno })).data).toHaveLength(12);
+    // Ninguna respuesta para alumno o docente incluye datos de contacto, expediente o cuenta de otra persona.
+    const reservados = /"(sessionVersion|correoPersonal|telefono|email|cedulaProfesional|passwordHash|passwordChangeRequired|curp|tutorNombre|tutorTelefono|fechaNacimiento)":/;
+    const sinPlantel = (dato: unknown) => JSON.stringify(dato, (clave, valor) => clave === 'plantel' ? undefined : valor);
+    const entregasClase = `/actividades/${actividades[0].id}/entregas`;
+    const revisar: [string, string][] = [
+      ...['/alumnos/me/tareas', '/alumnos/me/tareas/listado', '/alumnos/me/materias', '/alumnos/me/materias/listado', ruta + '/actividades'].map((r): [string, string] => [r, alumno]),
+      ...['/academico/mis-grupos', `/academico/grupos/${clase.grupoId}/materias`, `/academico/grupos/${clase.grupoId}/alumnos`, ruta + '/actividades', entregasClase, entregasClase + '/listado', `/calificaciones/grupo-materia/${clase.id}`].map((r): [string, string] => [r, maestro]),
+    ];
+    for (const [r, t] of revisar) {
+      const consulta = await ctx.api(r, { token: t });
+      expect([r, consulta.response.status]).toEqual([r, 200]);
+      expect([r, sinPlantel(consulta.data).match(reservados)?.[0]]).toEqual([r, undefined]);
+    }
     const ajeno = await ctx.api('/academico/grupos', { method: 'POST', token: root, body: { nombre: 'UXCL-B-' + ctx.sufijo, plantelId: ctx.otroPlantelId, cicloId: base.grupo.cicloId } });
     const otra = await ctx.dataSource.getRepository(GrupoMateria).save({ regimenEvaluacion: 'LEGADO_100', grupoId: ajeno.data.id, materiaId: base.materiaId, docenteId: ctx.docenteFueraDeAlcanceId });
     for (const t of [admin, maestro, alumno]) expect((await ctx.api('/grupo-materias/' + otra.id + '/materiales/listado', { token: t })).response.status).toBe(403);

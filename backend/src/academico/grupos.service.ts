@@ -1,3 +1,4 @@
+import { clasePublica } from '../common/clase-publica';
 import { exigirMateriaPeriodoIua } from '../catalogos-academicos/regla-iua';
 import { cargarMateriasDelGrupo } from '../catalogos-academicos/materias-del-periodo';
 import { exigirMateriaDePlan } from '../catalogos-academicos/publicacion-iua.service';
@@ -200,9 +201,9 @@ async materiasDeGrupo(grupoId: number, user: JwtUser) {
     await this.validarAccesoGrupo(grupoId, user);
     if (esMaestroRestringido(user)) {
       const docente = await this.docentes.obtenerPorUsuario(user.sub);
-      return this.grupoMaterias.find({ where: { grupoId, docenteId: docente.id } });
+      return (await this.grupoMaterias.find({ where: { grupoId, docenteId: docente.id } })).map(clasePublica);
     }
-    return this.grupoMaterias.find({ where: { grupoId } });
+    return (await this.grupoMaterias.find({ where: { grupoId } })).map(clasePublica);
   }
 
 async asignarMateria(grupoId: number, dto: AsignarMateriaDto, user: JwtUser) {
@@ -312,6 +313,6 @@ async validarAccesoGrupo(grupoId: number, user: JwtUser): Promise<void> {
 async misGrupos(usuarioId: number) {
     const docente = await this.docentes.obtenerPorUsuario(usuarioId);
     const asignaciones = await this.grupoMaterias.find({ where: { docenteId: docente.id } });
-    return asignaciones.filter((gm) => grupoVigente(gm.grupo) && gm.materia.activo);
+    return asignaciones.filter((gm) => grupoVigente(gm.grupo) && gm.materia.activo).map(clasePublica);
   }
 }
