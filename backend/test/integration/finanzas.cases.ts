@@ -1,5 +1,6 @@
 import { curpFicticia } from './identidad-ficticia';
 import { ContextoIntegracion } from './contexto';
+import { CargosService } from '../../src/finanzas/cargos.service';
 import { CobranzaService } from '../../src/finanzas/cobranza.service';
 import { NotificacionesService } from '../../src/notificaciones/notificaciones.service';
 import { expect, it, jest } from '@jest/globals';
@@ -71,6 +72,29 @@ it('evita pago manual sobre una orden pendiente y deduplica webhooks concurrente
     expect(await ctx.dataSource.getRepository(Notificacion).countBy({ usuarioId: ctx.alumnoUsuarioId })).toBe(1);
     expect((await ctx.dataSource.getRepository(OrdenPago).findOneByOrFail({ id: ctx.ordenId })).estatus).toBe('COMPLETADA');
     expect((await ctx.dataSource.getRepository(Cargo).findOneByOrFail({ id: ctx.cargoWebhookId })).estatus).toBe('PAGADO');
+  });
+
+it('devuelve a conciliación una orden vencida cuando Openpay informa después el cobro', async () => {
+    const repo = ctx.dataSource.getRepository(OrdenPago);
+    const { alumnoId, plantelId } = await repo.findOneByOrFail({ id: ctx.ordenId });
+    const orden = await repo.save({ alumnoId, plantelId, cargoId: null, monto: 80, descripcion: 'Orden vencida', estatus: 'EXPIRADA' as const });
+    const admin = await ctx.dataSource.getRepository(Usuario).findOneByOrFail({ id: ctx.adminId });
+    const token = await ctx.emitirToken(admin.email);
+    const listar = async () => (await ctx.api('/finanzas/conciliacion/ordenes', { token })).data.datos.filter((o: { id: number }) => o.id === orden.id);
+    expect(await listar()).toEqual([]);
+
+    const evento = { type: 'charge.succeeded', transaction: {
+      id: `tarde${ctx.sufijo}`, order_id: `ORD-${orden.id}`, amount: 80, currency: 'MXN', transaction_type: 'charge', status: 'completed',
+    } };
+    const avisos = await Promise.all(Array.from({ length: 4 }, () => ctx.api('/finanzas/webhook/openpay', { method: 'POST', body: evento })));
+    for (const aviso of avisos) expect(aviso.data).toEqual({ ok: true, ignorado: true });
+
+    expect(await listar()).toEqual([expect.objectContaining({ motivo: 'Openpay informó un cobro aprobado que no se aplicó' })]);
+    const bitacora = await ctx.api('/finanzas/conciliacion/resoluciones', { token });
+    expect(bitacora.data.datos.filter((b: { accion: string; entidadId: number }) =>
+      b.accion === 'COBRO_SIN_CONCILIAR' && b.entidadId === orden.id)).toHaveLength(1);
+    expect(await ctx.dataSource.getRepository(Pago).countBy({ ordenPagoId: orden.id })).toBe(0);
+    await repo.update(orden.id, { estatus: 'CANCELADA' });
   });
   },
   16: (ctx) => {
@@ -320,6 +344,16 @@ export function registrarRecorridoFinanciero(ctx: ContextoIntegracion) {
     const excel = await fetch(`${ctx.baseUrl}/reportes/adeudos.xlsx?plantelId=${ctx.plantelId}`,{ headers: { authorization: `Bearer ${token}` } }); expect(excel.status).toBe(200);
     const libro = new ExcelJS.Workbook(); await libro.xlsx.load(Buffer.from(await excel.arrayBuffer()) as any);
     const filas = libro.worksheets[0].getSheetValues().filter((f) => JSON.stringify(f).includes(`FO${ctx.sufijo}`.toUpperCase())); expect(filas).toHaveLength(1); expect(JSON.stringify(filas[0])).toContain('Cargo para conciliación'); expect(filas[0]).toContain(70);
+    // El resumen calculado en la base coincide con el detalle de adeudos cargo por cargo.
+    const actor = { sub: ctx.superadminId,email: '',nombre: '',roles: ['SUPERADMIN'] };
+    const detalle = await ctx.app.get(CargosService).adeudos(actor,ctx.plantelId);
+    const activos = new Map<number,number>(); for (const c of detalle) if (c.alumno.estatus === 'ACTIVO') activos.set(c.alumnoId,(activos.get(c.alumnoId) ?? 0) + c.pagado);
+    const vencidos = new Set(detalle.filter((c) => c.alumno.estatus === 'ACTIVO' && c.fechaVencimiento === '2026-01-01').map((c) => c.alumnoId)); expect(vencidos.size).toBeGreaterThan(0);
+    const resumen = await ctx.api(`/reportes/resumen?plantelId=${ctx.plantelId}`,{ token }); expect(resumen.response.status).toBe(200);
+    expect(resumen.data).toMatchObject({ cargosConAdeudo: detalle.length,saldoPendiente: Math.round(detalle.reduce((t,c) => t + c.saldo,0) * 100) / 100,alumnosConSaldo: activos.size,
+      alumnosSinAbono: [...activos.values()].filter((v) => v === 0).length,alumnosConAbonoParcial: [...activos.values()].filter((v) => v > 0).length });
+    expect(resumen.data.alumnosConVencidos).toBeGreaterThanOrEqual(vencidos.size); expect(resumen.data.alumnosConAbonoParcial).toBeGreaterThan(0);
+    expect((await ctx.api('/reportes/resumen?plantelId=abc',{ token })).response.status).toBe(400);
     for (const accion of ['ANULAR_PAGO','CANCELAR_CARGO','CONCILIAR_PAGO']) expect(await ctx.dataSource.getRepository(BitacoraFinanciera).existsBy({ accion,usuarioId: ctx.superadminId })).toBe(true);
   });
 }

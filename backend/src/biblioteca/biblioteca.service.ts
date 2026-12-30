@@ -10,7 +10,8 @@ import { JwtUser } from '../common/current-user.decorator';
 import { uploadsPath } from '../common/uploads-path';
 import { programarLimpieza } from '../archivos/archivo-limpieza.service';
 import { CrearCarpetaDto, ConsultaBibliotecaDto, SubirBibliotecaDto } from './biblioteca.dto';
-import { escanearArchivo, validarArchivo } from './validar-archivo';
+import { escanearArchivo } from '../common/antivirus';
+import { validarArchivo } from './validar-archivo';
 @Injectable()
 export class BibliotecaService {
   constructor(

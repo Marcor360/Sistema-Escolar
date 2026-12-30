@@ -3,6 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import { createHash, randomUUID } from 'crypto';
 import { DataSource, In, LessThan, MoreThan } from 'typeorm';
 import { AuthCorreoOutbox, TipoCorreoAcceso } from '../entities/auth-correo-outbox.entity';
+import { BitacoraActividad } from '../entities/bitacora-actividad.entity';
 import { ActivacionToken } from '../entities/activacion-token.entity';
 import { PasswordResetToken } from '../entities/password-reset-token.entity';
 import { Usuario } from '../entities/usuario.entity';
@@ -16,6 +17,7 @@ import { ClavesCorreoAcceso } from './correo-acceso-claves';
 const VIGENCIA_MS = 3600000;
 const LEASE_MS = 120000; // Mayor que el socketTimeout SMTP (30 s); se renueva mientras se envía.
 const MAX_INTENTOS = 6;
+const DIA_MS = 86400000;
 const ABIERTOS = ['PENDIENTE', 'PROCESANDO'] as const;
 
 @Injectable()
@@ -173,8 +175,13 @@ export class CorreoAccesoOutboxService implements OnModuleInit, OnModuleDestroy 
     } finally { clearInterval(heartbeat); await renovando; }
   }
 
+  /** Un aviso por cuenta al día: repetir la recuperación no debe llenar el correo del personal. */
   private async notificarAyudaPlantel(usuario: Usuario) {
     if (!usuario.email) return;
+    const bitacora = this.ds.getRepository(BitacoraActividad);
+    const aviso = { usuarioId: usuario.id, metodo: 'CORREO', ruta: 'auth/aviso-plantel' };
+    const avisado = await bitacora.existsBy({ ...aviso, createdAt: MoreThan(new Date(Date.now() - DIA_MS)) });
+    if (avisado) return;
     const alumno = await this.ds.getRepository(Alumno).findOne({ where: { usuarioId: usuario.id } });
     const asignaciones = alumno ? [] : await this.ds.getRepository(UsuarioPlantel).find({ where: { usuarioId: usuario.id, activo: true } });
     const ids = alumno ? [alumno.plantelId] : asignaciones.map(a => a.plantelId);
@@ -182,7 +189,14 @@ export class CorreoAccesoOutboxService implements OnModuleInit, OnModuleDestroy 
     const responsables = await this.ds.getRepository(UsuarioPlantel).find({ where: { plantelId: In(ids), activo: true }, relations: { usuario: true } });
     const correos = [...new Set(responsables.filter(a => a.usuario.activo && a.usuario.roles.some(r => r.clave === 'ADMINISTRATIVO')).map(a => a.usuario.email))];
     const marca = await this.marca.obtener();
-    for (const email of correos) if (email) await this.correo.enviarEmail(email, 'Apoyo de acceso · Cuenta escolar', plantillaApoyoAcceso(usuario.email, marca));
-
+    let entregado = false;
+    for (const email of correos) if (email) {
+      try {
+        const { simulado } = await this.correo.enviarEmail(email, 'Apoyo de acceso · Cuenta escolar', plantillaApoyoAcceso(usuario.email, marca));
+        entregado ||= !simulado;
+      } catch { this.logger.warn('OUTBOX aviso_plantel_fallido para un responsable'); }
+    }
+    // Solo cuenta el aviso entregado: si falla el envío, la siguiente solicitud lo vuelve a intentar.
+    if (entregado) await bitacora.insert({ ...aviso, createdAt: new Date() });
   }
 }

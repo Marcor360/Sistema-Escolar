@@ -10,6 +10,7 @@ import { ActivarCuentaDto, CambiarPasswordDto, ForgotPasswordDto, LoginDto, Rese
 import { JwtAuthGuard } from '../common/jwt-auth.guard';
 import { CurrentUser, JwtUser } from '../common/current-user.decorator';
 import { Portal, PortalActual } from '../common/portales';
+import { LimiteAcceso } from './limite-acceso';
 
 const LIMITE_ESTRICTO = { default: { limit: 5, ttl: 60_000 } };
 
@@ -24,13 +25,13 @@ export class AuthController {
   @ApiResponse({ status: 403, description: 'Rol, portal, alcance u origen no autorizado' })
   @ApiResponse({ status: 409, description: 'Conflicto con el estado actual' })
   @Post('login')
-  @Throttle(LIMITE_ESTRICTO)
+  @LimiteAcceso()
   async login(@Body() dto: LoginDto, @PortalActual() portal: Portal, @Ip() ip: string, @Res({ passthrough: true }) res: Response, @Headers('user-agent') agente?:string) {
     return this.responder(await this.auth.login(dto.email, dto.password, portal, ip, agente, false, dto.dispositivoId), portal, res);
   }
 
   @Post('login-alumno-web')
-  @Throttle(LIMITE_ESTRICTO)
+  @LimiteAcceso()
   @ApiOperation({summary:'Acceso exclusivo del portal web del alumno; refresh HttpOnly'})
   async loginAlumnoWeb(@Body() dto:LoginDto,@PortalActual() portal:Portal,@Ip() ip:string,@Res({passthrough:true}) res:Response,@Headers('user-agent') agente?:string){
     if(portal!=='WEB')throw new ForbiddenException('Utiliza el acceso de la app para Android/iOS');

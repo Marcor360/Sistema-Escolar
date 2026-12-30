@@ -13,6 +13,7 @@ import {
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, In, IsNull, Repository } from 'typeorm';
+import { mimePorNombre } from '../common/tipos-archivo';
 import { validarContenidoArchivo } from '../common/validar-archivo';
 import { unlink } from 'fs/promises';
 import { resolve } from 'path';
@@ -129,17 +130,51 @@ export class ActividadesService {
     return { calificacion: e.calificacion === null ? null : notaEnEscala({ calificacion: e.calificacion, escalaMaxima: e.escalaMaxima }, clase),
       escalaMaxima: escalaDe(clase), calificacionOriginal: e.calificacion, escalaOriginal: e.escalaMaxima ?? 100 };
   }
-  private proyectarEntrega(e: Entrega, clase: ClaseEvaluacion = {}) {
+  /** Respuestas explícitas: las relaciones cargadas incluyen datos personales que no se publican. */
+  private proyectarActividad(a: Actividad) {
+    const { id, regimenEvaluacion, grupoId, materiaId, grupo, materia } = a.grupoMateria;
+    return {
+      id: a.id,
+      grupoMateriaId: a.grupoMateriaId,
+      titulo: a.titulo,
+      descripcion: a.descripcion,
+      tipo: a.tipo,
+      parcial: a.parcial,
+      ponderacion: a.ponderacion,
+      fechaEntrega: a.fechaEntrega,
+      activo: a.activo,
+      createdAt: a.createdAt,
+      grupoMateria: {
+        id,
+        regimenEvaluacion,
+        grupoId,
+        materiaId,
+        grupo: { id: grupo.id, nombre: grupo.nombre },
+        materia: { id: materia.id, clave: materia.clave, nombre: materia.nombre },
+      },
+    };
+  }
+  private proyectarTarea(a: Actividad, entrega: Entrega | undefined) {
+    return { ...this.proyectarActividad(a), entrega: entrega ? this.proyectarEntregaPropia(entrega, a.grupoMateria) : null };
+  }
+  private proyectarEntregaPropia(e: Entrega, clase: ClaseEvaluacion = {}) {
     return {
       id: e.id,
       actividadId: e.actividadId,
+      alumnoId: e.alumnoId,
       estatus: e.estatus,
       ...this.notaEntrega(e, clase),
       comentarioAlumno: e.comentarioAlumno,
       respuestaTexto: e.respuestaTexto ?? null,
       comentarioDocente: e.comentarioDocente,
       fechaEntregado: e.fechaEntregado,
+      archivoNombre: e.archivoNombre ?? null,
       archivoRuta: e.archivoRuta ? 'privado' : null,
+    };
+  }
+  private proyectarEntrega(e: Entrega, clase: ClaseEvaluacion = {}) {
+    return {
+      ...this.proyectarEntregaPropia(e, clase),
       alumno: {
         id: e.alumno.id,
         matricula: e.alumno.matricula,
@@ -198,10 +233,11 @@ export class ActividadesService {
   async listarPorGrupoMateria(grupoMateriaId: number, user: JwtUser) {
     if (user.roles.includes('ALUMNO')) await this.validarAlumnoEnGrupoMateria(grupoMateriaId, user);
     else await this.validarPropiedad(grupoMateriaId, user);
-    return this.actividades.find({
+    const actividades = await this.actividades.find({
       where: { grupoMateriaId, activo: true },
       order: { fechaEntrega: 'ASC' },
     });
+    return actividades.map((a) => this.proyectarActividad(a));
   }
 
   async crear(dto: CrearActividadDto, user: JwtUser) {
@@ -241,7 +277,7 @@ export class ActividadesService {
               ? new Date(dto.fechaEntrega)
               : null,
       });
-      return actividades.save(actividad);
+      return this.proyectarActividad(await actividades.save(actividad));
     });
   }
 
@@ -303,7 +339,7 @@ export class ActividadesService {
         const ahora = new Date();
         entrega.estatus = actividad.fechaEntrega !== null && ahora > actividad.fechaEntrega ? 'TARDE' : 'ENTREGADA';
         entrega.fechaEntregado = ahora;
-        return entregas.save(entrega);
+        return this.proyectarEntregaPropia(await entregas.save(entrega), actividad.grupoMateria);
       });
       if (reemplazo.anterior && archivo) {
         const nombre = reemplazo.anterior.replace(/^\/uploads\//, '');
@@ -321,7 +357,7 @@ export class ActividadesService {
     const actividad = await this.obtener(actividadId);
     await this.validarPropiedad(actividad.grupoMateriaId, user);
     const filas = await this.entregas.find({ where: { actividadId }, order: { fechaEntregado: 'ASC' } });
-    return filas.map(e=>({...e,...this.notaEntrega(e, actividad.grupoMateria)}));
+    return filas.map((e) => this.proyectarEntrega(e, actividad.grupoMateria));
   }
 
   async calificarEntrega(entregaId: number, dto: CalificarEntregaDto, user: JwtUser) {
@@ -344,7 +380,7 @@ export class ActividadesService {
       actual.estatus = 'CALIFICADA';
       const guardada = await entregas.save(actual);
       await manager.getRepository(BitacoraAcademica).insert({usuarioId:user.sub,plantelId:clase.grupo.plantelId,accion:'ENTREGA_CALIFICACION',entidadId:actual.id,detalle:JSON.stringify({anterior,escalaAnterior,nueva:guardada.calificacion,escalaNueva:guardada.escalaMaxima??100}),fecha:new Date()});
-      return {...guardada,...this.notaEntrega(guardada, clase)};
+      return this.proyectarEntregaPropia(guardada, clase);
     });
   }
 
@@ -373,7 +409,7 @@ export class ActividadesService {
       : [];
     const porActividad = new Map(entregas.map((e) => [e.actividadId, e]));
     return {
-      datos: datos.map((a) => ({ ...a, entrega: porActividad.has(a.id) ? {...porActividad.get(a.id)!,...this.notaEntrega(porActividad.get(a.id)!, a.grupoMateria)} : null })),
+      datos: datos.map((a) => this.proyectarTarea(a, porActividad.get(a.id))),
       total,
       pagina: q.pagina,
       porPagina: q.porPagina,
@@ -424,7 +460,7 @@ export class ActividadesService {
       where: { alumnoId: alumno.id, actividadId: In(actividades.map((a) => a.id)) },
     });
     const porActividad = new Map(entregas.map((e) => [e.actividadId, e]));
-    return actividades.map((a) => ({ ...a, entrega: porActividad.has(a.id) ? {...porActividad.get(a.id)!,...this.notaEntrega(porActividad.get(a.id)!, a.grupoMateria)} : null }));
+    return actividades.map((a) => this.proyectarTarea(a, porActividad.get(a.id)));
   }
 
   // ---- Materiales ----
@@ -439,7 +475,7 @@ export class ActividadesService {
           titulo: titulo || archivo.originalname,
           archivoNombre: archivo.originalname,
           archivoRuta: `/uploads/${archivo.filename}`,
-          mime: archivo.mimetype,
+          mime: mimePorNombre(archivo.originalname),
           tamanoKb: Math.round(archivo.size / 1024),
         }),
       );

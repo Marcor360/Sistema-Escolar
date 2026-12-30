@@ -26,6 +26,8 @@ export function registrarEntregasConservacion(ctx: ContextoIntegracion) {
     let root: string, alumnoToken: string, admin: string;
     let alumnoId: number, gmId: number, actividadId: number, legadoId: number, cicloLegadoId: number;
     let ruta: string;
+    const rutaGuardada = async (id: number) =>
+      (await ctx.dataSource.getRepository(Entrega).findOneByOrFail({ id })).archivoRuta!;
     const curpLegado = 'ZETA900101HDFRRL09';
     beforeAll(async () => {
       const ds = ctx.dataSource;
@@ -122,7 +124,8 @@ export function registrarEntregasConservacion(ctx: ContextoIntegracion) {
         body: form,
       });
       expect(carga.response.status).toBe(201);
-      ruta = carga.data.archivoRuta;
+      expect(carga.data.archivoRuta).toBe('privado');
+      ruta = await rutaGuardada(carga.data.id);
       ctx.archivoPrueba = ruta;
       expect(statSync(resolve(process.env.UPLOADS_DIR!, basename(ruta))).size).toBe(MAX_ENTREGA_BYTES);
       const antes = readdirSync(process.env.UPLOADS_DIR!);
@@ -144,7 +147,7 @@ export function registrarEntregasConservacion(ctx: ContextoIntegracion) {
       });
       expect(enviada.response.status).toBe(201);
       expect(enviada.data.respuestaTexto).toHaveLength(3000);
-      expect(enviada.data.archivoRuta).toBe(ruta);
+      expect(await rutaGuardada(enviada.data.id)).toBe(ruta);
       const docente = await ctx.api(`/actividades/${actividadId}/entregas/listado`, { token: root });
       expect(docente.response.status).toBe(200);
       expect(docente.data.datos[0].respuestaTexto).toHaveLength(3000);

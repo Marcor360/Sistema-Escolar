@@ -308,7 +308,7 @@ export default function DashboardPage() {
                 .map((acceso) => (
                   <Link className="acceso-rapido" to={acceso.ruta} key={acceso.ruta}>
                     <span>
-                      <strong>{acceso.titulo}</strong>
+                      <strong>{acceso.titulo}</strong>{' '}
                       <small>{acceso.detalle}</small>
                     </span>
                     <span className="acceso-flecha" aria-hidden="true">
