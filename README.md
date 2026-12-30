@@ -50,7 +50,7 @@ La candidata **1.38.0** permite registrar una apertura con el nivel académico y
 
 | Directorio | Responsabilidad | Tecnología |
 | --- | --- | --- |
-| `backend/` | API, DTO, guards, autorización, persistencia y endpoints Swagger | NestJS 11, TypeORM, Node 24 |
+| `backend/` | API, DTO, guards, autorización, persistencia y endpoints Swagger | NestJS 12, TypeORM 1, Node 24 |
 | `web/` | Operación académica, docencia, administración, finanzas y SUPERADMIN | React 19, Vite 8 |
 | `mobile/` | Experiencia alumno: consultas, tareas, calificaciones, avisos y documentos | Expo 57 / React Native |
 | `database/` | Baseline y migraciones espejo MySQL 8.4 / SQL Server 2022 | SQL |
