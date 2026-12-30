@@ -1,4 +1,4 @@
-import { ConflictException, Injectable, NotFoundException, ServiceUnavailableException } from '@nestjs/common';
+import { ConflictException, ForbiddenException, Injectable, NotFoundException, ServiceUnavailableException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { randomBytes } from 'crypto';
 import { readFile } from 'fs/promises';
@@ -43,6 +43,7 @@ export class DocumentosService {
       const contenido = dto.tipo === 'CONSTANCIA'
         ? await this.contenidoConstancia(manager, alumno, nombreInstitucion)
         : await this.contenidoKardex(manager, alumno, nombreInstitucion);
+      await this.exigirPlanteles(contenido, user, manager);
       const documentos = manager.getRepository(DocumentoEmitido);
       const documento = await documentos.save(documentos.create({
         codigo: randomBytes(16).toString('hex'), tipo: dto.tipo, alumnoId: alumno.id, plantelId: alumno.plantelId,
@@ -71,6 +72,7 @@ export class DocumentosService {
     const documento = await this.ds.getRepository(DocumentoEmitido).findOneBy({ id });
     if (!documento) throw new NotFoundException('Documento no encontrado');
     await this.scope.validarGestion(user, documento.plantelId);
+    await this.exigirPlanteles(JSON.parse(documento.contenidoJson) as Contenido, user);
     return this.generar(documento);
   }
 
@@ -101,7 +103,7 @@ export class DocumentosService {
     if (!inscripcion) throw new ConflictException('El alumno no tiene una inscripción activa en el ciclo vigente');
     const { grupo } = inscripcion;
     return {
-      ...this.titular(alumno, institucion), plantel: grupo.plantel.nombre, plan: grupo.carrera?.nombre ?? null, rvoe: await rvoeDeGrupo(manager, grupo),
+      ...this.titular(alumno, institucion), planteles: [grupo.plantelId], plantel: grupo.plantel.nombre, plan: grupo.carrera?.nombre ?? null, rvoe: await rvoeDeGrupo(manager, grupo),
       nivel: grupo.nivel?.nombre ?? null, periodo: grupo.periodoAcademico?.nombre ?? grupo.grado, grupo: grupo.nombre,
       ciclo: grupo.ciclo.nombre, fechaInicio: grupo.ciclo.fechaInicio, fechaFin: grupo.ciclo.fechaFin,
     };
@@ -110,19 +112,21 @@ export class DocumentosService {
   private async contenidoKardex(manager: EntityManager, alumno: Alumno, institucion: string): Promise<ContenidoKardex> {
     // El plan es el de la inscripción regular más reciente; un kárdex no mezcla planes.
     const ultima = await manager.getRepository(Inscripcion).findOne({
-      where: { alumnoId: alumno.id, grupo: { tipo: 'REGULAR' } }, relations: { grupo: { carrera: true } }, order: { id: 'DESC' },
+      where: { alumnoId: alumno.id, grupo: { tipo: 'REGULAR' } }, relations: { grupo: { carrera: true, ciclo: true } }, order: { grupo: { ciclo: { fechaInicio: 'DESC' } }, id: 'DESC' },
     });
     if (!ultima) throw new ConflictException('El alumno no tiene inscripciones regulares');
     const { materias } = await historialEgreso(manager, alumno.id);
-    const especiales = await manager.getRepository(GrupoMateria).find({
-      select: { id: true }, loadEagerRelations: false,
-      where: { id: In(materias.map((m) => m.claseId)), grupo: { tipo: 'ESPECIAL' } },
+    const clases = await manager.getRepository(GrupoMateria).find({
+      select: { id: true, grupo: { id: true, tipo: true, plantelId: true, ciclo: { id: true, fechaInicio: true } } },
+      relations: { grupo: { ciclo: true } }, loadEagerRelations: false,
+      where: { id: In(materias.map((m) => m.claseId)) },
     });
-    const filas = filasKardex(materias.filter(materiaCursada), ultima.grupo.carreraId, new Set(especiales.map((c) => c.id)));
+    const { filas, planteles } = filasKardex(materias.filter(materiaCursada), ultima.grupo.carreraId, new Map(clases.map(({ id, grupo }) =>
+      [id, { plantelId: grupo.plantelId, fechaInicio: grupo.ciclo.fechaInicio, especial: grupo.tipo === 'ESPECIAL' }])));
     if (!filas.length) throw new ConflictException('El alumno todavía no tiene calificaciones definitivas con evaluación cerrada');
     return {
       ...this.titular(alumno, institucion), plan: ultima.grupo.carrera?.nombre ?? null, rvoe: await rvoeDeGrupo(manager, ultima.grupo),
-      filas, ...resumenKardex(filas),
+      planteles, filas, ...resumenKardex(filas),
     };
   }
 
@@ -135,6 +139,14 @@ export class DocumentosService {
     if (!alumno) throw new NotFoundException('Alumno no encontrado');
     await this.scope.validarGestion(user, alumno.plantelId, manager);
     return alumno;
+  }
+
+  /** Un traslado no amplía el alcance: las calificaciones de otro plantel exigen acceso a él. */
+  private async exigirPlanteles({ planteles }: Contenido, user: JwtUser, manager?: EntityManager) {
+    const permitidos = await this.scope.plantelesDe(user, manager);
+    if (permitidos !== null && planteles.some((id) => !permitidos.includes(id))) {
+      throw new ForbiddenException('El documento incluye información de otro plantel. Debe gestionarlo personal con acceso a todos los planteles del alumno');
+    }
   }
 
   private async consultar(alumnoId: number) {

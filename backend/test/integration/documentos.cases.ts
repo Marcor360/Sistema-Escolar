@@ -76,6 +76,12 @@ export function registrarDocumentos(ctx: ContextoIntegracion) {
     expect(descarga.response.headers.get('content-type')).toContain('application/pdf');
     expect((await ctx.api(ruta.replace(`/${constancia.data.id}/`, `/${kardex.data.id}/`))).response.status).toBe(403);
 
+    // Un traslado no permite que el plantel nuevo lea las calificaciones del anterior.
+    await ds.getRepository(Alumno).update(alumno.id, { plantelId: ctx.otroPlantelId });
+    expect((await emitir('KARDEX', adminB)).response.status).toBe(403);
+    await ds.getRepository(DocumentoEmitido).update(kardex.data.id, { plantelId: ctx.otroPlantelId });
+    expect((await ctx.api(`/documentos/${kardex.data.id}/pdf`, { token: adminB })).response.status).toBe(403);
+
     const cancelar = (token: string) => ctx.api(`/documentos/${constancia.data.id}/cancelar`, { method: 'POST', token, body: { motivo: 'Datos por corregir' } });
     expect((await cancelar(adminB)).response.status).toBe(403);
     expect((await cancelar(admin)).response.status).toBe(201);

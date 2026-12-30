@@ -6,7 +6,7 @@ Control Escolar emite constancias de estudios y kárdex en PDF. Cada documento t
 
 - **Constancia:** requiere alumno activo con inscripción regular activa en el ciclo vigente.
 - **Kárdex:** incluye solo resultados definitivos con evaluación cerrada, del plan de la inscripción regular más reciente. No incluye programas especiales, parciales ni promedios propuestos.
-- **Promedio:** simple, en base 10 y a dos decimales, con el último resultado de cada materia. No pondera créditos.
+- **Promedio:** simple, en base 10 y a dos decimales, con el último resultado de cada materia según la fecha de su ciclo. No pondera créditos.
 - El contenido queda fijo al emitir. Corregir después una nota o un nombre no cambia el documento; hay que cancelarlo y emitir otro.
 - Cancelar exige motivo, queda en la bitácora académica y no se revierte. El motivo no se muestra al público ni al alumno.
 - El folio (`CE-000012`, `KA-000013`) es consecutivo y visible. El código del QR es aleatorio de 128 bits, así que no se deduce del folio.
@@ -21,6 +21,8 @@ El promedio se incluye para detectar un kárdex alterado. Solo lo ve quien tiene
 ## Acceso
 
 ADMINISTRATIVO emite, descarga y cancela en sus planteles; SUPERADMIN, en todos. ALUMNO descarga los propios no cancelados desde Mis documentos en la app o portal. DIRECTOR consulta y descarga en sus planteles, sin emitir ni cancelar. MAESTRO y FINANZAS no reciben acceso.
+
+Si el alumno se trasladó, emitir o descargar su kárdex exige acceso a todos los planteles que aportan calificaciones; si nadie lo tiene, lo hace SUPERADMIN.
 
 ## Publicación
 
