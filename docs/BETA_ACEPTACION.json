@@ -1,6 +1,6 @@
 {
-  "version": "1.44.0",
-  "alcance": "Candidata 1.44.0. Estabilidad de la API: transacciones con una sola conexión, importación rápida y marca en memoria.",
+  "version": "1.44.1",
+  "alcance": "Candidata 1.44.1. App móvil: eliminación de cuenta, privacidad, avisos push configurables e interfaz del alumno.",
   "puertas": [
     {
       "id": "ci_ultimo_sha",
