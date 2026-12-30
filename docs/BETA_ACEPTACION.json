@@ -1,6 +1,6 @@
 {
-  "version": "1.44.2",
-  "alcance": "Candidata 1.44.2. Identidad visual IUA en iconos de ambos portales, app y notificaciones.",
+  "version": "1.44.5",
+  "alcance": "Candidata 1.44.5. Actualización del backend a NestJS 12 y TypeORM 1",
   "puertas": [
     {
       "id": "ci_ultimo_sha",

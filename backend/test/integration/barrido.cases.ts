@@ -205,7 +205,7 @@ export function registrarBarrido(ctx: ContextoIntegracion) {
     const ganador = resultados.findIndex(r => r.status === 'fulfilled');
     expect(resultados.filter(r => r.status === 'fulfilled')).toHaveLength(1);
     expect(resultados).toEqual(expect.arrayContaining([expect.objectContaining({ status: 'rejected', reason: expect.any(UnauthorizedException) })]));
-    const usuario = await ctx.dataSource.getRepository(Usuario).findOneOrFail({ where: { id: alta.data.id }, select: ['id', 'passwordHash', 'sessionVersion'] });
+    const usuario = await ctx.dataSource.getRepository(Usuario).findOneOrFail({ where: { id: alta.data.id }, select: { id: true, passwordHash: true, sessionVersion: true } });
     expect(usuario.sessionVersion).toBe(version + 1);
     expect(await compararPassword(nuevas[ganador], usuario.passwordHash)).toBe(true);
     expect(await compararPassword(actual, usuario.passwordHash)).toBe(false);

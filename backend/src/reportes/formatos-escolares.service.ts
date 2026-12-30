@@ -79,7 +79,7 @@ export class FormatosEscolaresService {
     const inscripciones = await this.ds.getRepository(Inscripcion).find({
       where: { alumnoId, ...(inscripcionId ? { id: inscripcionId } : {}),
         ...(cicloId ? { grupo: { cicloId } } : inscripcionId ? {} : { grupo: { ciclo: { activo: true } } }) },
-      relations: ['grupo.carrera', 'grupo.periodoAcademico'], order: { id: 'DESC' },
+      relations: { grupo: { carrera: true, periodoAcademico: true } }, order: { id: 'DESC' },
     });
     if (!inscripciones.length) throw new NotFoundException('No hay inscripción en el contexto seleccionado');
     if (inscripciones.length !== 1) throw new BadRequestException('Selecciona la inscripción de la boleta');
