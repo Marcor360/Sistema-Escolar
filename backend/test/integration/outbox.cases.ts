@@ -20,6 +20,15 @@ export function registrarOutbox(ctx: ContextoIntegracion) {
   const repo = () => ctx.dataSource.getRepository(AuthCorreoOutbox);
   const drenar = () => ctx.app.get(CorreoAccesoOutboxService).procesar();
   const anticipar = async (id: string) => repo().update(id, { proximoIntento: new Date(Date.now() - 1000) });
+  // Otros flujos dejan reintentos sintéticos que pueden vencer durante estos casos.
+  // Drenarlos antes evita depender del reloj, del orden y de la velocidad del motor.
+  const drenarPrevios = async () => {
+    const previos = jest.spyOn(ctx.app.get(NotificacionesService), 'enviarEmail').mockResolvedValue({ simulado: false });
+    try {
+      await repo().update({ estado: 'PENDIENTE' }, { proximoIntento: new Date(Date.now() - 1000) });
+      while (await reiniciar().procesar()) { /* Solo fixtures de la base aislada. */ }
+    } finally { previos.mockRestore(); }
+  };
 
   it('avisos: finaliza el último intento abandonado sin robar leases vigentes y recupera el penúltimo', async () => {
     const usuario = await nuevo('lease_eventos', false);
@@ -76,6 +85,7 @@ export function registrarOutbox(ctx: ContextoIntegracion) {
   });
 
   it('outbox: 110 solicitudes concurrentes se confirman y coalescen sin SMTP ni pérdida por reinicio', async () => {
+    await drenarPrevios();
     const usuario = await nuevo('coalescer');
     const correo = jest.spyOn(ctx.app.get(NotificacionesService), 'enviarEmail').mockResolvedValue({ simulado: false });
     try {
@@ -93,6 +103,7 @@ export function registrarOutbox(ctx: ContextoIntegracion) {
 
   for (const tipo of ['ACTIVACION', 'RECUPERACION'] as const) {
     it(`outbox: ${tipo} rota tras 60 segundos e invalida el código anterior con solicitudes concurrentes`, async () => {
+      await drenarPrevios();
       const usuario = await nuevo('rotacion60_' + tipo, tipo === 'ACTIVACION');
       const correo = jest.spyOn(ctx.app.get(NotificacionesService), 'enviarEmail').mockResolvedValue({ simulado: false });
       const solicitar = () => tipo === 'ACTIVACION'
@@ -138,6 +149,7 @@ export function registrarOutbox(ctx: ContextoIntegracion) {
   }
 
   it('outbox: fallo SMTP y reinicio conservan el mismo código, hash y Message-ID; dos workers no lo envían a la vez', async () => {
+    await drenarPrevios();
     const usuario = await nuevo('reintento');
     await ctx.app.get(ActivacionService).solicitar(usuario.email);
     const trabajo = await repo().findOneByOrFail({ usuarioId: usuario.id });
@@ -174,6 +186,7 @@ export function registrarOutbox(ctx: ContextoIntegracion) {
   });
 
   it('outbox: no roba leases vigentes y cancela al cambiar versión, activar o deshabilitar la cuenta', async () => {
+    await drenarPrevios();
     const correo = jest.spyOn(ctx.app.get(NotificacionesService), 'enviarEmail').mockResolvedValue({ simulado: false });
     try {
       const usuario = await nuevo('lease');
@@ -198,6 +211,7 @@ export function registrarOutbox(ctx: ContextoIntegracion) {
   });
 
   it('outbox: recuperación mantiene respuesta genérica, uso único y revocación de códigos anteriores', async () => {
+    await drenarPrevios();
     const usuario = await nuevo('recuperar', false);
     const auth = ctx.app.get(AuthService);
     const original = 'codigo-anterior';
@@ -219,6 +233,7 @@ export function registrarOutbox(ctx: ContextoIntegracion) {
   });
 
   it('outbox: SMTP lento no retiene locks ni impide commits de seguridad; el token ya está confirmado', async () => {
+    await drenarPrevios();
     const usuario = await nuevo('sinlock');
     await ctx.app.get(ActivacionService).solicitar(usuario.email);
     let liberar!: () => void, empezo!: () => void;
@@ -243,13 +258,7 @@ export function registrarOutbox(ctx: ContextoIntegracion) {
   });
 
   it('outbox: 112 solicitudes distintas sobreviven sin el antiguo tope de cien, en lotes de diez', async () => {
-    // Otros flujos dejan reintentos sintéticos que pueden vencer mientras se crea
-    // este lote en un motor lento. Drenarlos antes evita depender del reloj/orden.
-    const previos = jest.spyOn(ctx.app.get(NotificacionesService), 'enviarEmail').mockResolvedValue({ simulado: false });
-    try {
-      await repo().update({ estado: 'PENDIENTE' }, { proximoIntento: new Date(Date.now() - 1000) });
-      while (await reiniciar().procesar()) { /* Solo fixtures de la base aislada. */ }
-    } finally { previos.mockRestore(); }
+    await drenarPrevios();
     const usuarios: Usuario[] = [];
     for (let i = 0; i < 112; i++) {
       const usuario = await nuevo('lote' + i); usuarios.push(usuario);
@@ -270,6 +279,7 @@ export function registrarOutbox(ctx: ContextoIntegracion) {
   });
 
   it('outbox: seis fallos terminan sin reintentos infinitos; TTL y retención se aplican en DB', async () => {
+    await drenarPrevios();
     const usuario = await nuevo('terminal');
     const correo = jest.spyOn(ctx.app.get(NotificacionesService), 'enviarEmail').mockResolvedValue({ simulado: true });
     try {
