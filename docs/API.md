@@ -347,3 +347,5 @@ Usuarios admite `GET /api/usuarios/listado?tipo=ALUMNO&activacionPendiente=true&
 | POST /api/horarios/salones y PATCH /api/horarios/salones/:id | nombre único por plantel, capacidad opcional; activo solo en PATCH |
 
 [Reglas y límites](HORARIOS.md).
+
+- GET `/academico/referencia-iua/diagnostico?lote=SHA256` (SUPERADMIN): informe de conciliación de solo lectura del lote IUA, conteos, referencias, contexto, malla/distribución, candidatos y propuestas. No publica ni modifica datos.
