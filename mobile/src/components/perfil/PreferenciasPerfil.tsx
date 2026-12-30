@@ -1,3 +1,4 @@
+import { useNavigation, type NavigationProp } from "@react-navigation/native";
 import { useRef, useState } from "react";
 import { Alert, TouchableOpacity, View } from "react-native";
 import { mensajeDeError } from "../../api/client";
@@ -6,6 +7,7 @@ import { repetirRecorridoAlumno } from "../../recorrido-alumno";
 import { Tarjeta, useBase } from "../../screens/comunes";
 import { useSesion } from "../../sesion";
 import { useTemaAlumno, type ModoAlumno } from "../../tema-alumno";
+import type { PortalAlumnoParamList } from "../../utils/enlaces-portal-alumno";
 import { BotonEnlace } from "../BotonEnlace";
 import { Text } from "../Texto";
 
@@ -38,6 +40,7 @@ export function PreferenciasPerfil() {
 
 function AvisosDispositivo() {
   const base = useBase();
+  const navegacion = useNavigation<NavigationProp<PortalAlumnoParamList>>();
   const { sesion } = useSesion();
   const pushEnCurso = useRef(false);
   const [configurandoPush, setConfigurandoPush] = useState(false);
@@ -79,6 +82,7 @@ function AvisosDispositivo() {
         <BotonEnlace titulo="Desactivar avisos en este dispositivo" deshabilitado={configurandoPush} ocupado={configurandoPush}
           onPress={() => { void configurarPush(false); }} />
       </>}
+      <BotonEnlace titulo="Elegir qué avisos recibir" onPress={() => navegacion.navigate("Tramites", { vista: "preferencias" })} />
     </Tarjeta>
   );
 }

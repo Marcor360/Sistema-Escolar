@@ -26,3 +26,9 @@ it('temarios: firma ligada al adjunto exacto, sin permitir otro archivo o recurs
   expect(() => resolverEnlacePrivado('https://example.test', '/api/archivos/temarios/10?t=abc.def', 'temario', 9)).toThrow();
   expect(() => resolverEnlacePrivado('https://example.test', '/api/archivos/materiales/9?t=abc.def', 'temario', 9)).toThrow();
 });
+
+it('entregas: solo abre el archivo de la entrega solicitada', () => {
+  expect(resolverEnlacePrivado('https://example.test', '/api/archivos/entregas/7?t=abc.def', 'entrega', 7)).toBe('https://example.test/api/archivos/entregas/7?t=abc.def');
+  expect(() => resolverEnlacePrivado('https://example.test', '/api/archivos/entregas/8?t=abc.def', 'entrega', 7)).toThrow();
+  expect(() => resolverEnlacePrivado('https://example.test', '/api/archivos/materiales/7?t=abc.def', 'entrega', 7)).toThrow();
+});

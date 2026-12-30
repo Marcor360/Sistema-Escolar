@@ -742,7 +742,7 @@ function AppInterna({ marca, setMarca }: { marca: Marca; setMarca: (marca: Marca
                   escritorio={escritorio}
                   menuAbierto={menuAbierto}
                   alternarMenu={() => setMenuAbierto(v => !v)}
-                  abrirPerfil={() => { if (navegacion.isReady()) navegacion.navigate("Perfil", { screen: "MiPerfil" }); }}
+                  abrirPerfil={() => { if (navegacion.isReady()) navegacion.navigate("Perfil", { screen: "MiPerfil", pop: true }); }}
                 />
                 <AnchoPortalContext.Provider value={escritorio ? width - (menuAbierto ? 264 : 88) : width}>
                   <Tab.Navigator
@@ -765,7 +765,7 @@ function AppInterna({ marca, setMarca }: { marca: Marca; setMarca: (marca: Marca
                     <Tab.Screen name="Inicio" component={InicioScreen} />
                     <Tab.Screen name="Materias" component={MateriasConTareas} />
                     <Tab.Screen name="Calificaciones" options={{ tabBarLabel: "Notas" }}>
-                       {() => <CalificacionesScreen abrirCarrera={() => navegacion.navigate("Perfil", { screen: "MiCarrera" })} />}
+                       {() => <CalificacionesScreen abrirCarrera={() => navegacion.navigate("Perfil", { screen: "MiCarrera", initial: false })} />}
                      </Tab.Screen>
                     <Tab.Screen name="Pagos" component={EstadoCuentaScreen} options={{ title: "Mis finanzas", tabBarLabel: "Finanzas" }} />
                     <Tab.Screen name="Calendario" component={CalendarioAlumnoScreen} />
@@ -778,7 +778,7 @@ function AppInterna({ marca, setMarca }: { marca: Marca; setMarca: (marca: Marca
           ) : <LoginScreen aviso={avisoCierre} />}
           {sesion && <RecorridoAlumno key={sesion.sub} usuarioId={sesion.sub} navegar={(pantalla, paso) => {
             if (!navegacion.isReady()) return;
-            if (pantalla === "Materias") navegacion.navigate("Materias", { screen: paso?.subpantalla ?? "MisMaterias" });
+            if (pantalla === "Materias") navegacion.navigate("Materias", { screen: paso?.subpantalla ?? "MisMaterias", initial: false });
             else if (pantalla === "Tramites") navegacion.navigate("Tramites", { vista: paso?.vista ?? "tramites" });
             else navegacion.navigate(pantalla);
           }} />}

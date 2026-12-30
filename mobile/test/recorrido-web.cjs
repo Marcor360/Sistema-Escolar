@@ -123,7 +123,7 @@ const server = http.createServer((req, res) => {
           ],
         }];
         if (p.endsWith("/finanzas/me/saldo")) data = {saldoTotal:1825};
-        if (p.endsWith("/alumnos/me/tareas/91")) data = {id:91,titulo:"Tarea QA",tipo:"TAREA",parcial:1,fechaEntrega:null,entrega:null};
+        if (p.endsWith("/alumnos/me/tareas/91")) data = {id:91,titulo:"Tarea QA",tipo:"TAREA",parcial:1,fechaEntrega:null,entrega:null,descripcion:"Resuelve los ejercicios 1 a 5."};
         if (p.endsWith("/estado-cuenta"))
           data = { saldoTotal: 1825, cargos: [{ id: 1, descripcion: "Colegiatura · Noviembre", fechaVencimiento: "2026-11-20", estatus: "PENDIENTE", total: 2500, pagado: 675, saldo: 1825 }], pagos: [{ id: 2, monto: 675, metodo: "Transferencia", fechaPago: "2026-11-10T12:00:00Z", estatus: "CONFIRMADO", aplicado: true }] };
         if (p.endsWith("/seguimiento/preferencias")) data = [{ tipo:"GENERAL", push:true, correo:true }];
@@ -138,7 +138,7 @@ const server = http.createServer((req, res) => {
         }
         if (p.endsWith("/recursamientos/me")) data = { datos: [], total: 0 };
         if (p.endsWith("/listado")) data = { datos: [], total: 0 };
-        if (p.endsWith("/alumnos/me/tareas/listado")) data = { datos: [{ id: 91, titulo: "Tarea QA", tipo: "TAREA", parcial: 1, fechaEntrega: null, entrega: null }], total: 1 };
+        if (p.endsWith("/alumnos/me/tareas/listado")) data = { datos: [{ id: 91, titulo: "Tarea QA", tipo: "TAREA", parcial: 1, fechaEntrega: null, entrega: null, descripcion: "Resuelve los ejercicios 1 a 5." }], total: 1 };
         if (p.endsWith("/reportes/mis-boletas"))
           data = [
             {
@@ -378,7 +378,8 @@ const server = http.createServer((req, res) => {
       await expect(page.getByRole('heading', { name: 'Mis tareas', exact: true })).toBeVisible();
       expect(renovaciones).toBe(antesDeRecargar + 1);
       await page.getByRole('tab', { name: 'Inicio del alumno', exact: true }).click();
-      await page.getByRole("button", { name: "Ver calendario institucional", exact: true }).click();
+      await page.getByRole('button', { name: 'Consultar horario y calendario', exact: true }).click();
+      await expect(page.getByRole("heading", { name: "Calendario escolar", exact: true })).toBeVisible();
       const diaCalendario = page.getByRole("button", { name: "2026-10-15: 2 evento(s)", exact: true });
       await diaCalendario.click();
       const actividadesCalendario = page.getByRole("heading", { name: "Actividades del 2026-10-15", exact: true }).locator("..");
@@ -391,7 +392,8 @@ const server = http.createServer((req, res) => {
       await expect(page.getByRole("button", { name: "2026-10-15: 1 evento(s)", exact: true })).toBeVisible();
       await expect(actividadesCalendario.getByText("Evento institucional QA", { exact: true })).toBeVisible();
       await expect(actividadesCalendario.getByText("Evento del plantel QA", { exact: true })).toHaveCount(0);
-      await page.getByRole("button", { name: "Ocultar calendario institucional", exact: true }).click();
+      await page.getByRole("button", { name: "Eventos institucionales y de mi plantel", exact: true }).click();
+      await page.getByRole('tab', { name: 'Inicio del alumno', exact: true }).click();
       await page.getByRole('button', { name: 'Abrir menú principal', exact: true }).click();
       await page.getByTestId('menu-lateral-alumno').getByRole('tab', { name: 'Calendario escolar', exact: true }).click();
       if (width >= 1000) await page.getByRole('button', { name: 'Cerrar menú principal', exact: true }).click();
@@ -436,8 +438,9 @@ const server = http.createServer((req, res) => {
         await tab.click();
         await page.waitForTimeout(300);
         if (name.test("materias")) {
-          await page.getByRole("button", { name: "Tareas y entregas · Subir tarea", exact: true }).click();
+          await page.getByRole("button", { name: "Ver y entregar mis tareas", exact: true }).click();
           await expect(page.getByRole("heading", { name: "Mis tareas", exact: true })).toBeVisible();
+          await expect(page.getByText("Resuelve los ejercicios 1 a 5.", { exact: true })).toBeVisible();
           await expect(page.getByRole("button", { name: "Entregar archivo: Tarea QA", exact: true })).toBeDisabled();
           await expect(page.getByRole("button", { name: "Actualizar tareas", exact: true })).toBeVisible();
           await captura('tareas-alumno');

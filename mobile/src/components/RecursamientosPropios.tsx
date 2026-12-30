@@ -1,17 +1,76 @@
-import { useCallback, useState } from 'react';
-import { View, TouchableOpacity } from 'react-native';
-import { useFocusEffect } from '@react-navigation/native';
-import { Text } from './Texto';
-import { api, mensajeDeError } from '../api/client';
-import { useSesion } from '../sesion';
-interface Intento { id:number;materia:string;grupo:string;intento:number;estado:string }
-export function RecursamientosPropios(){
-  const {sesion}=useSesion(),[pagina,setPagina]=useState(1),[total,setTotal]=useState(0),[datos,setDatos]=useState<Intento[]>([]),[error,setError]=useState(''),[cargando,setCargando]=useState(false),[intento,setIntento]=useState(0);
-  const [seleccion,setSeleccion]=useState<number|null>(null);
-  useFocusEffect(useCallback(()=>{let vigente=true;setDatos([]);setTotal(0);setCargando(true);setError('');setSeleccion(null);api.get('/recursamientos/me',{params:{pagina,porPagina:10}}).then(r=>{if(vigente){setDatos(r.data.datos);setTotal(r.data.total);}}).catch(e=>{if(vigente)setError(mensajeDeError(e));}).finally(()=>{if(vigente)setCargando(false);});return()=>{vigente=false;};},[pagina,sesion?.sub,intento]));
-  return <View><Text accessibilityRole="header">Mis recursamientos</Text><Text>Solo la materia inscrita; tu grupo principal se conserva.</Text>{cargando&&<Text>Cargando intentos…</Text>}{error&&<><Text accessibilityRole="alert">{error}</Text><TouchableOpacity accessibilityRole="button" onPress={()=>setIntento(v=>v+1)}><Text>Reintentar recursamientos</Text></TouchableOpacity></>}
-    {!cargando&&!error&&!datos.length&&<Text>Sin recursamientos registrados.</Text>}{datos.map(r=><View key={r.id}><Text>{r.materia} · {r.grupo} · Intento {r.intento} · {r.estado}</Text><TouchableOpacity accessibilityRole="button" onPress={()=>setSeleccion(seleccion===r.id?null:r.id)}><Text>Ver notas del intento {r.intento}</Text></TouchableOpacity>{seleccion===r.id&&<Notas id={r.id}/>}</View>)}
-    {total>10&&<View><TouchableOpacity accessibilityRole="button" disabled={pagina===1||cargando} onPress={()=>setPagina(p=>p-1)}><Text>Anterior</Text></TouchableOpacity><Text>Página {pagina}</Text><TouchableOpacity accessibilityRole="button" disabled={pagina*10>=total||cargando} onPress={()=>setPagina(p=>p+1)}><Text>Siguiente</Text></TouchableOpacity></View>}
-  </View>;
+import { useCallback, useState } from "react";
+import { View } from "react-native";
+import { useFocusEffect } from "@react-navigation/native";
+import { api, mensajeDeError } from "../api/client";
+import { ErrorCarga, Tarjeta, useBase } from "../screens/comunes";
+import { useSesion } from "../sesion";
+import { etiquetaAlumno, etiquetaParcial } from "../utils/etiquetas-alumno";
+import { BotonEnlace } from "./BotonEnlace";
+import { Paginador } from "./Paginador";
+import { Text } from "./Texto";
+
+interface Intento { id: number; materia: string; grupo: string; intento: number; estado: string }
+
+/** La mayoría de los alumnos no recursa: sin registros no se muestra nada. */
+export function RecursamientosPropios() {
+  const base = useBase();
+  const { sesion } = useSesion();
+  const [pagina, setPagina] = useState(1);
+  const [total, setTotal] = useState(0);
+  const [datos, setDatos] = useState<Intento[]>([]);
+  const [error, setError] = useState("");
+  const [cargando, setCargando] = useState(false);
+  const [consulta, setConsulta] = useState(0);
+  const [seleccion, setSeleccion] = useState<number | null>(null);
+  useFocusEffect(useCallback(() => {
+    let vigente = true;
+    setDatos([]);
+    setTotal(0);
+    setCargando(true);
+    setError("");
+    setSeleccion(null);
+    api.get<{ datos: Intento[]; total: number }>("/recursamientos/me", { params: { pagina, porPagina: 10 } })
+      .then((r) => {
+        if (!vigente) return;
+        setDatos(r.data.datos);
+        setTotal(r.data.total);
+      })
+      .catch((e) => { if (vigente) setError(mensajeDeError(e)); })
+      .finally(() => { if (vigente) setCargando(false); });
+    return () => { vigente = false; };
+  }, [pagina, sesion?.sub, consulta]));
+
+  if (error) return <ErrorCarga mensaje={`No se pudieron consultar tus recursamientos. ${error}`} reintentar={() => setConsulta((v) => v + 1)} />;
+  if (!datos.length) return null;
+  return (
+    <Tarjeta>
+      <Text accessibilityRole="header" style={base.tituloTarjeta}>Materias que recursas</Text>
+      {datos.map((r) => (
+        <View key={r.id}>
+          <Text>{r.materia}</Text>
+          <Text style={base.secundario}>Grupo {r.grupo} · Intento {r.intento} · {etiquetaAlumno(r.estado)}</Text>
+          <BotonEnlace titulo={seleccion === r.id ? "Ocultar notas" : "Ver notas"} etiqueta={`Ver notas del intento ${r.intento} de ${r.materia}`}
+            onPress={() => setSeleccion(seleccion === r.id ? null : r.id)} />
+          {seleccion === r.id && <Notas id={r.id} />}
+        </View>
+      ))}
+      <Paginador pagina={pagina} total={total} ocupado={cargando} cambiar={setPagina} />
+    </Tarjeta>
+  );
 }
-function Notas({id}:{id:number}){const [notas,setNotas]=useState<{parcial:number;calificacion:number}[]|null>(null),[error,setError]=useState('');useFocusEffect(useCallback(()=>{let vigente=true;api.get(`/recursamientos/${id}`).then(r=>{if(vigente)setNotas(r.data.calificaciones);}).catch(e=>{if(vigente)setError(mensajeDeError(e));});return()=>{vigente=false;};},[id]));return <View>{error?<Text accessibilityRole="alert">{error}</Text>:notas===null?<Text>Cargando notas…</Text>:notas.length?notas.map(n=><Text key={n.parcial}>Parcial {n.parcial}: {n.calificacion}</Text>):<Text>Sin notas en este intento.</Text>}</View>;}
+
+function Notas({ id }: { id: number }) {
+  const [notas, setNotas] = useState<{ parcial: number; calificacion: number }[] | null>(null);
+  const [error, setError] = useState("");
+  useFocusEffect(useCallback(() => {
+    let vigente = true;
+    api.get(`/recursamientos/${id}`)
+      .then((r) => { if (vigente) setNotas(r.data.calificaciones); })
+      .catch((e) => { if (vigente) setError(mensajeDeError(e)); });
+    return () => { vigente = false; };
+  }, [id]));
+  if (error) return <Text accessibilityRole="alert">{error}</Text>;
+  if (notas === null) return <Text>Cargando notas…</Text>;
+  if (!notas.length) return <Text>Aún no hay notas.</Text>;
+  return <View>{notas.map((n) => <Text key={n.parcial}>{etiquetaParcial(n.parcial)}: {n.calificacion}</Text>)}</View>;
+}

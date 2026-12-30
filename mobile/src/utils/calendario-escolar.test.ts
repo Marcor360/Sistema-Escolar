@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { diaCalendarioEscolar, mesInicialCalendario, eventosDelDia } from "./calendario-escolar";
+import { diaCalendarioEscolar, mesInicialCalendario, eventosDelDia, limitesMes, mesContiguo, nombreMes } from "./calendario-escolar";
 
 describe("Calendario del alumno en Expo y navegador", () => {
   it("usa día civil de Ciudad de México en lugar de UTC o del navegador", () => {
@@ -18,4 +18,13 @@ describe("Calendario del alumno en Expo y navegador", () => {
     expect(eventosDelDia(eventos, "2026-10-21").map((e) => e.id)).toEqual([1]);
     expect(eventosDelDia(eventos, "2026-10-23")).toEqual([]);
   });
+});
+
+it("el mes se consulta completo y nunca después de hoy", () => {
+  expect(limitesMes("2026-11", "2026-12-30")).toEqual({ desde: "2026-11-01", hasta: "2026-11-30" });
+  expect(limitesMes("2026-12", "2026-12-30")).toEqual({ desde: "2026-12-01", hasta: "2026-12-30" });
+  expect(limitesMes("2028-02", "2028-05-01").hasta).toBe("2028-02-29");
+  expect(mesContiguo("2027-01", -1)).toBe("2026-12");
+  expect(mesContiguo("2026-12", 1)).toBe("2027-01");
+  expect(nombreMes("2026-12")).toBe("Diciembre de 2026");
 });

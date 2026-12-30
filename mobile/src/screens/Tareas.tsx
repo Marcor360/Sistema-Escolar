@@ -7,6 +7,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
+  Linking,
   Platform,
   FlatList,
   RefreshControl,
@@ -17,10 +18,13 @@ import {
 } from "react-native";
 import { Text } from "../components/Texto";
 import { UltimaActualizacion } from "../components/UltimaActualizacion";
-import { fechaHoraEscolar } from "../utils/fecha-evento";
+import { BotonEnlace } from "../components/BotonEnlace";
+import { etiquetaAlumno, etiquetaParcial } from "../utils/etiquetas-alumno";
+import { fechaHoraEscolar, plazoEntrega } from "../utils/fecha-evento";
 import { useFocusEffect } from "@react-navigation/native";
 import * as DocumentPicker from "expo-document-picker";
-import { api, mensajeDeError } from "../api/client";
+import { api, archivosBase, mensajeDeError } from "../api/client";
+import { resolverEnlacePrivado } from "../api/enlaces-privados";
 import { tipografia, textoSobreFondo } from "../theme";
 import { useSesion } from "../sesion";
 import { leerBorrador, guardarBorrador, type BorradorTarea } from "../utils/borrador-tarea";
@@ -37,11 +41,15 @@ import {
 interface Tarea {
   id: number;
   titulo: string;
+  descripcion?: string | null;
   tipo: string;
   parcial: number;
   fechaEntrega: string | null;
   grupoMateria?: { materia?: { clave: string; nombre: string } };
   entrega: {
+    id?: number;
+    archivoNombre?: string | null;
+    fechaEntregado?: string | null;
     estatus: string;
     calificacion: number | null;
     escalaMaxima?: number;
@@ -51,12 +59,20 @@ interface Tarea {
   } | null;
 }
 
+/** Las pendientes van primero; dentro de cada grupo se respeta el orden de la API. */
+const separarPorEntrega = (tareas: Tarea[]) => [
+  ...tareas.filter((t) => !t.entrega),
+  ...tareas.filter((t) => t.entrega),
+];
+
 type ContextoTarea={pagina?:number;tareaId?:number};
 export default function TareasScreen({route,navigation}:{route?:{params?:ContextoTarea};navigation?:{setParams:(p:ContextoTarea)=>void}}={}) {
   const {sesion, adjuntoEnMemoria}=useSesion();
   const usuario=sesion?.sub;
   const restaurar=useRef(route?.params?.tareaId);
   const recordar=(tareaId:number)=>{restaurar.current=tareaId;if(route?.params?.tareaId!==tareaId)navigation?.setParams({pagina,tareaId});};
+  // Sin elección del alumno, el detalle solo se abre cuando hay una única tarea.
+  const [abierta, setAbierta] = useState<number | null | undefined>(route?.params?.tareaId);
   const base = useBase();
   const { colores } = useTemaAlumno();
   const estilos = useEstilosAlumno(crearEstilos);
@@ -191,6 +207,15 @@ export default function TareasScreen({route,navigation}:{route?:{params?:Context
     recuperar();
     return adjuntoEnMemoria.escuchar(recuperar);
   }, [adjuntoEnMemoria, usuario, tareas, datosVigentes, fechaConsulta]);
+
+  const abrirEntregado = async (id: number) => {
+    try {
+      const { data } = await api.get<{ url: string }>(`/archivos/entregas/${id}/enlace`);
+      if (activa.current) await Linking.openURL(resolverEnlacePrivado(archivosBase, data.url, "entrega", id));
+    } catch (fallo) {
+      if (activa.current) Alert.alert("No se pudo abrir el archivo", mensajeDeError(fallo));
+    }
+  };
 
   const entregaEnCurso = useRef(false);
   const comprobarDisponible = async (tarea: Tarea) => {
@@ -377,11 +402,12 @@ export default function TareasScreen({route,navigation}:{route?:{params?:Context
   };
 
   const tono = (tarea: Tarea) => {
-    if (!tarea.entrega) return "neutro" as const;
-    if (tarea.entrega.estatus === "CALIFICADA") return "ok" as const;
-    if (tarea.entrega.estatus === "TARDE") return "mal" as const;
-    return "aviso" as const;
+    if (!tarea.entrega) return plazoEntrega(tarea.fechaEntrega).vencido ? "mal" as const : "aviso" as const;
+    return tarea.entrega.estatus === "TARDE" ? "aviso" as const : "ok" as const;
   };
+
+  const ordenadas = separarPorEntrega(tareas);
+  const primeraEntregada = ordenadas.find((t) => t.entrega)?.id;
 
   return (
     <View style={[base.pantalla, diseno.pantalla]}>
@@ -391,7 +417,7 @@ export default function TareasScreen({route,navigation}:{route?:{params?:Context
           <>
             <GuiaPantalla
               titulo="Mis tareas"
-              detalle="Adjunta un archivo de hasta 100 MB o escribe una respuesta, y espera la confirmación antes de salir. Una entrega evaluada ya no se puede sustituir y su nota no es la calificación oficial de la materia."
+              detalle="Abre una tarea para leer las instrucciones y entregarla."
             />
             {error !== "" && <ErrorCarga mensaje={error} reintentar={cargar} />}
             <UltimaActualizacion fecha={ultimaActualizacion} />
@@ -424,52 +450,62 @@ export default function TareasScreen({route,navigation}:{route?:{params?:Context
           </>
         }
         keyboardShouldPersistTaps="handled"
-        data={tareas}
+        data={ordenadas}
         keyExtractor={(t) => String(t.id)}
         refreshControl={
           <RefreshControl refreshing={cargando} onRefresh={cargar} />
         }
         ListEmptyComponent={
           cargaInicialCompleta && !error ? (
-            <Vacio mensaje="No hay tareas disponibles en esta consulta. Revisa Mis materias o actualiza la lista." />
+            <Vacio mensaje="Aún no tienes tareas. Aparecerán aquí cuando tus maestros las publiquen." />
           ) : !cargaInicialCompleta && !error ? (
             <ActivityIndicator accessibilityLabel="Cargando tareas" />
           ) : null
         }
-        renderItem={({ item }) => (
+        renderItem={({ item }) => {
+          const plazo = plazoEntrega(item.fechaEntrega);
+          const calificada = item.entrega?.estatus === "CALIFICADA";
+          const desplegada = abierta === undefined ? tareas.length === 1 : abierta === item.id;
+          const accion = !item.entrega ? "Ver y entregar" : calificada ? "Ver resultado" : "Ver mi entrega";
+          return <>
+          {(item.id === ordenadas[0].id || item.id === primeraEntregada) &&
+            <Text accessibilityRole="header" style={estilos.grupo}>{item.entrega ? "Entregadas" : "Por entregar"}</Text>}
           <Tarjeta>
-            <Text style={base.tituloTarjeta}>{item.titulo}</Text>{item.entrega?.estatus === "CALIFICADA" && <Text style={base.secundario}>Entrega evaluada. Consulta aquí la retroalimentación del docente; la nota oficial del periodo está en Calificaciones.</Text>}
-            {item.entrega?.comentarioDocente && (
-              <Text>
-                Comentarios del profesor: {item.entrega.comentarioDocente}
-              </Text>
-            )}
-            {item.grupoMateria?.materia && (
-              <Text style={base.secundario}>
-                {item.grupoMateria.materia.clave} —{" "}
-                {item.grupoMateria.materia.nombre}
-              </Text>
-            )}
-            <Text style={base.secundario}>
-              {item.tipo} · Parcial {item.parcial}
-              {item.fechaEntrega
-                ? ` · Entrega: ${new Date(item.fechaEntrega).toLocaleString("es-MX")}`
-                : ""}
+            <Text style={base.tituloTarjeta}>{item.titulo}</Text>
+            {item.grupoMateria?.materia && <Text style={base.secundario}>{item.grupoMateria.materia.nombre}</Text>}
+            <Text style={[base.secundario, !item.entrega && plazo.vencido && { color: colores.peligro }]}>
+              {etiquetaAlumno(item.tipo)} · {etiquetaParcial(item.parcial)} · {plazo.texto}
             </Text>
             <Sello
               texto={
                 item.entrega
-                  ? `${item.entrega.estatus}${item.entrega.calificacion !== null ? ` · ${item.entrega.calificacion} / ${item.entrega.escalaMaxima ?? 100}` : ""}`
+                  ? `${etiquetaAlumno(item.entrega.estatus)}${item.entrega.calificacion !== null ? ` · ${item.entrega.calificacion} / ${item.entrega.escalaMaxima ?? 100}` : ""}`
                   : "Sin entregar"
               }
               tono={tono(item)}
             />
-            {item.entrega?.respuestaTexto && (
-              <Text>Respuesta enviada: {item.entrega.respuestaTexto}</Text>
-            )}
-            {item.entrega?.estatus === "CALIFICADA" && !!item.entrega.comentarioAlumno &&
-              <Text>Tu comentario: {item.entrega.comentarioAlumno}</Text>}
-            {item.entrega?.estatus !== "CALIFICADA" && <>
+            <TouchableOpacity accessibilityRole="button" accessibilityLabel={`${desplegada ? "Ocultar detalle" : accion}: ${item.titulo}`}
+              aria-expanded={desplegada} accessibilityState={{ expanded: desplegada }}
+              onPress={() => setAbierta(desplegada ? null : item.id)}
+              style={[base.botonAccesible, estilos.alternar]}>
+              <Text style={{ color: colores.enlace, fontWeight: "700" }}>{desplegada ? "Ocultar detalle" : accion}</Text>
+            </TouchableOpacity>
+            {desplegada && <>
+            <Text accessibilityRole="header" style={estilos.apartado}>Instrucciones</Text>
+            <Text>{item.descripcion?.trim() || "El maestro no agregó instrucciones."}</Text>
+            {item.entrega && <>
+              <Text accessibilityRole="header" style={estilos.apartado}>Mi entrega</Text>
+              {item.entrega.fechaEntregado && <Text style={base.secundario}>Enviada: {fechaHoraEscolar(item.entrega.fechaEntregado)}</Text>}
+              {item.entrega.archivoNombre && <Text>{item.entrega.archivoNombre}</Text>}
+              {item.entrega.archivoNombre && item.entrega.id && <BotonEnlace titulo="Abrir mi archivo"
+                etiqueta={`Abrir mi archivo: ${item.titulo}`} onPress={() => { void abrirEntregado(item.entrega!.id!); }} />}
+              {item.entrega.respuestaTexto && <Text>Respuesta enviada: {item.entrega.respuestaTexto}</Text>}
+              {!!item.entrega.comentarioAlumno && <Text>Tu comentario: {item.entrega.comentarioAlumno}</Text>}
+              {item.entrega.comentarioDocente && <Text>Comentarios del profesor: {item.entrega.comentarioDocente}</Text>}
+              {calificada && <Text style={base.secundario}>Ya fue evaluada y no se puede cambiar. Esta nota es de la tarea; la calificación oficial está en Mis calificaciones.</Text>}
+            </>}
+            {!calificada && <>
+              <Text accessibilityRole="header" style={estilos.apartado}>{item.entrega ? "Cambiar mi entrega" : "Entregar"}</Text>
               <View
                 style={{ flexDirection: "row", flexWrap: "wrap", gap: 10 }}
                 accessibilityRole="radiogroup"
@@ -577,8 +613,10 @@ export default function TareasScreen({route,navigation}:{route?:{params?:Context
                 </Text>
               </TouchableOpacity>
             </>}
+            </>}
           </Tarjeta>
-        )}
+          </>;
+        }}
       />
     </View>
   );
@@ -595,6 +633,9 @@ const crearEstilos = (colores: ColoresAlumno) => StyleSheet.create({
     color: colores.tinta,
     textAlignVertical: "top",
   },
+  grupo: { fontSize: tipografia.subtitulo, fontWeight: "700", color: colores.tinta, marginTop: 8, marginBottom: 12 },
+  apartado: { fontWeight: "700", color: colores.tinta, marginTop: 8 },
+  alternar: { paddingHorizontal: 16, borderRadius: 8, borderWidth: 1, borderColor: colores.linea },
   boton: {
     borderRadius: 8,
     alignSelf: "flex-start",

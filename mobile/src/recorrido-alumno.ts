@@ -10,33 +10,33 @@ export const pasosAlumno: PasoAlumno[] = [
     titulo: "Tu inicio y pendientes",
     pantalla: "Inicio" as const,
     descripcion:
-      "Revisa actividades sin entrega, cargos, avisos y eventos. Desliza para actualizar; un mensaje de error no equivale a una lista vacía.",
+      "Aquí ves primero lo que tienes pendiente: tareas, cargos, trámites y boletas. Toca un pendiente para ir directo a él.",
     comprobar:
-      "Abre Mis asistencias, trámites y pendientes para consultar tu seguimiento.",
+      "Más abajo están los servicios, tus avisos y los próximos eventos.",
   },
   {
     titulo: "Calendario y asistencias propias",
     pantalla: "Calendario",
     descripcion:
-      "Consulta el calendario escolar para consultar mes, ciclo, imagen o agenda en texto. En Mis asistencias verás solo tus registros.",
+      "Consulta las fechas del mes o de todo el ciclo. Tus asistencias están en Inicio, en Mis asistencias.",
     comprobar:
-      "Solo el profesor asignado captura o corrige; si hay un error, solicita revisión.",
+      "Tu maestro captura las asistencias; si ves un error, pídele que lo revise.",
   },
   {
     titulo: "Materias y temarios",
     pantalla: "Materias",
     subpantalla: "MisMaterias",
     descripcion:
-      "Abre una materia para consultar sus temas y materiales. Usa Tareas y entregas para ver las actividades. Los archivos privados requieren sesión vigente y conexión.",
+      "Abre una materia para consultar sus temas y materiales. Usa Ver y entregar mis tareas para las actividades. Necesitas internet para abrir archivos.",
     comprobar:
-      "Confirma materia, grupo y ciclo; si un enlace caduca vuelve a abrirlo desde la app.",
+      "Si un archivo ya no abre, vuelve a tocarlo desde la app.",
   },
   {
     titulo: "Entregar una actividad",
     pantalla: "Materias",
     subpantalla: "MisTareas",
     descripcion:
-      "En Tareas y entregas, elige la actividad. Revisa instrucciones y vencimiento, usa Cargar archivo, revisa el nombre y pulsa Entregar archivo, o escribe una respuesta. Revisa el resultado antes de reintentar.",
+      "Abre la tarea y lee las instrucciones. Usa Cargar archivo y luego Entregar archivo, o escribe tu respuesta. Al terminar aparecerá en Entregadas.",
     comprobar: "Esta guía no envía tareas ni adjunta archivos por ti.",
   },
   {
@@ -69,7 +69,7 @@ export const pasosAlumno: PasoAlumno[] = [
     pantalla: "Tramites",
     vista: "preferencias",
     descripcion:
-      "En Mi seguimiento escolar abre Preferencias de avisos y después Sesiones abiertas. Configura avisos opcionales y revisa tus sesiones. Puedes cerrar las otras; los correos de seguridad siguen habilitados.",
+      "Elige qué avisos recibir y revisa en qué dispositivos está abierta tu cuenta. También llegas desde Mi perfil.",
     comprobar:
       "La consulta siempre corresponde a tu cuenta; no se muestra información de otros alumnos.",
   },

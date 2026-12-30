@@ -13,6 +13,7 @@ import {
 import { useFocusEffect } from "@react-navigation/native";
 import { Text } from "../components/Texto";
 import { api, archivosBase, mensajeDeError } from "../api/client";
+import { etiquetaTamano } from "../utils/etiquetas-alumno";
 import { leerConCache } from "../api/cache-academica";
 import { resolverEnlacePrivado } from "../api/enlaces-privados";
 import { crearControlLectura } from "../api/lectura-vigente";
@@ -223,11 +224,11 @@ export default function DocumentosScreen() {
       <GuiaPantalla titulo="Mis documentos"
         detalle="Boletas en PDF y materiales de clase. Necesitas internet para abrirlos." />
       {sinConexion && <Text accessibilityRole="alert" style={estilos.aviso}>
-        Sin conexión: muestra temporal disponible durante un máximo de cinco minutos. Para abrir o descargar archivos necesitas internet.
+        Sin conexión. Puedes ver esta lista durante cinco minutos; para abrir archivos necesitas internet.
       </Text>}
       {error !== "" && <ErrorCarga mensaje={error} reintentar={cargar} />}
       {cargando && !inicialCompleta && <ActivityIndicator accessibilityLabel="Cargando documentos" />}
-      {abriendo && <Text accessibilityRole="text">Solicitando enlace privado…</Text>}
+      {abriendo && <Text accessibilityRole="text">Abriendo archivo…</Text>}
       <Text accessibilityRole="header" style={estilos.tituloSeccion}>Boletas por ciclo escolar</Text>
       {inicialCompleta && boletasConsultadas && boletas.length === 0 && <Vacio mensaje="No hay boletas de inscripciones disponibles." />}
       {boletas.map((b) => (
@@ -237,7 +238,8 @@ export default function DocumentosScreen() {
           disabled={abriendo || sinConexion}
           onPress={() => { void abrirArchivo("boleta", b.inscripcionId, b.cicloId); }}>
           <Text style={base.tituloTarjeta}>Boleta · {b.ciclo}</Text>
-          <Text style={base.secundario}>{b.grupo} · {b.plantel} · PDF informativo para descarga</Text>
+          <Text style={base.secundario}>{b.grupo} · {b.plantel} · PDF</Text>
+          <Text style={base.accion}>Abrir boleta</Text>
         </TouchableOpacity>
       ))}
       <Text accessibilityRole="header" style={estilos.tituloSeccion}>Materiales de mis materias</Text>
@@ -248,8 +250,9 @@ export default function DocumentosScreen() {
             accessibilityLabel={`${carpetaAbierta === m.id ? "Cerrar" : "Abrir"} carpeta ${m.materia.nombre}`}
             accessibilityState={{ expanded: carpetaAbierta === m.id }}
             onPress={() => { void abrirCarpeta(m.id); }}>
-            <Text style={base.tituloTarjeta}>{m.materia.clave} · {m.materia.nombre}</Text>
-            <Text style={base.secundario}>{m.grupo.nombre} · Ciclo {m.grupo.ciclo.clave}</Text>
+            <Text style={base.tituloTarjeta}>{m.materia.nombre}</Text>
+            <Text style={base.secundario}>{m.materia.clave} · Grupo {m.grupo.nombre} · Ciclo {m.grupo.ciclo.clave}</Text>
+            <Text style={base.accion}>{carpetaAbierta === m.id ? "Ocultar materiales" : "Ver materiales"}</Text>
           </TouchableOpacity>
           {carpetaAbierta === m.id && (
             <View>
@@ -264,14 +267,15 @@ export default function DocumentosScreen() {
                   disabled={abriendo || sinConexion}
                   onPress={() => { void abrirArchivo("material", archivo.id); }}>
                   <Text style={base.tituloTarjeta}>{archivo.titulo}</Text>
-                  <Text style={base.secundario}>{archivo.archivoNombre} · {archivo.tamanoKb} KB</Text>
+                  <Text style={base.secundario}>{archivo.archivoNombre} · {etiquetaTamano(archivo.tamanoKb)}</Text>
+                  <Text style={base.accion}>Abrir archivo</Text>
                 </TouchableOpacity>
               ))}
             </View>
           )}
         </Tarjeta>
       ))}
-      <Text style={estilos.nota}>Los PDF se entregan desde el servidor al navegador o gestor de archivos del teléfono; su destino depende del sistema operativo. No se almacenan en la caché de la app. La boleta informativa requiere que Control Escolar cierre las evaluaciones correspondientes al régimen de cada materia.</Text>
+      <Text style={estilos.nota}>Los archivos se abren en el navegador o en el gestor de archivos de tu teléfono. La boleta estará completa cuando Control Escolar cierre las evaluaciones.</Text>
       <View style={{ height: espacio.xl }} />
     </ScrollView>
   );

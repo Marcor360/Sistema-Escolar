@@ -17,6 +17,7 @@ import {
 } from "react-native";
 import { Text } from "../components/Texto";
 import { UltimaActualizacion } from "../components/UltimaActualizacion";
+import { etiquetaParcial } from "../utils/etiquetas-alumno";
 import { fechaHoraEscolar } from "../utils/fecha-evento";
 import { useFocusEffect } from "@react-navigation/native";
 import { api, archivosBase, mensajeDeError } from "../api/client";
@@ -182,12 +183,13 @@ export default function CalificacionesScreen({ abrirCarrera }: { abrirCarrera?: 
   // Agrupar por materia para lectura tipo boleta
   const materias = new Map<
     string,
-    { nombre: string; parciales: Calificacion[] }
+    { nombre: string; detalle: string; parciales: Calificacion[] }
   >();
   for (const r of registros) {
     const clave = String(r.grupoMateriaId);
     const grupo = materias.get(clave) ?? {
-      nombre: `${r.grupoMateria.materia.clave} — ${r.grupoMateria.materia.nombre} · ${r.grupoMateria.grupo.nombre} · ${r.grupoMateria.grupo.ciclo.nombre}`,
+      nombre: r.grupoMateria.materia.nombre,
+      detalle: `${r.grupoMateria.materia.clave} · Grupo ${r.grupoMateria.grupo.nombre} · ${r.grupoMateria.grupo.ciclo.nombre}`,
       parciales: [],
     };
     grupo.parciales.push(r);
@@ -203,22 +205,18 @@ export default function CalificacionesScreen({ abrirCarrera }: { abrirCarrera?: 
         ListHeaderComponent={
           <>
             <BannerAlumno titulo="Mis calificaciones" icono="chart" detalle="Parciales, boletas y avance de tu carrera." />
-            <View style={base.tarjeta}>
-              <Text style={base.tituloTarjeta}>Boleta de calificaciones</Text>
-              <Text style={base.secundario}>Elige el ciclo que quieres consultar. Un parcial pendiente no equivale a cero.</Text>
-            </View>
-
             {error !== "" && <ErrorCarga mensaje={error} reintentar={cargar} />}
             <UltimaActualizacion fecha={ultimaActualizacion} />
             {offline && (
               <Text accessibilityRole="alert">
-                Sin conexión: copia de lectura de esta sesión, hasta 5 minutos.
-                No confirma cambios.
+                Sin conexión. Puedes ver esta copia durante cinco minutos.
               </Text>
             )}
             {errorBoletas && !offline && (
               <ErrorCarga mensaje={errorBoletas} reintentar={cargarBoletas} />
             )}
+            {abrirCarrera && <TouchableOpacity style={[base.tarjeta, { minHeight: 44 }]} accessibilityRole="button" accessibilityLabel="Consultar mi carrera" onPress={abrirCarrera}><Text style={base.tituloTarjeta}>Mi carrera</Text><Text style={base.secundario}>Avance por materia, créditos y requisitos de egreso.</Text><Text style={base.accion}>Ver mi carrera</Text></TouchableOpacity>}
+            <Text accessibilityRole="header" style={[base.tituloTarjeta, { marginBottom: 12 }]}>Boletas por ciclo</Text>
             {!boletas.length && (
               <TouchableOpacity
                 accessibilityRole="button"
@@ -226,21 +224,8 @@ export default function CalificacionesScreen({ abrirCarrera }: { abrirCarrera?: 
                 onPress={() => descargar()}
                 style={base.tarjeta}
               >
-                <Text>Descargar boleta del ciclo vigente</Text>
+                <Text>Descargar boleta del ciclo actual</Text>
               </TouchableOpacity>
-            )}
-            {abrirCarrera && <TouchableOpacity style={[base.tarjeta, { minHeight: 44 }]} accessibilityRole="button" accessibilityLabel="Consultar mi carrera" onPress={abrirCarrera}><Text style={base.tituloTarjeta}>Mi carrera</Text><Text style={base.secundario}>Avance por materia, créditos y requisitos de egreso.</Text></TouchableOpacity>}
-            <Paginador
-              pagina={pagina}
-              total={total}
-              ocupado={cargando}
-              cambiar={setPagina}
-            />
-            {inscripcionBoleta !== null && (
-              <BoletaInformativa
-                key={`${sesion?.sub}-${inscripcionBoleta}`}
-                inscripcionId={inscripcionBoleta}
-              />
             )}
             {boletas.map((b) => (
               <TouchableOpacity
@@ -251,13 +236,24 @@ export default function CalificacionesScreen({ abrirCarrera }: { abrirCarrera?: 
                 onPress={() => setInscripcionBoleta(b.inscripcionId)}
                 style={base.tarjeta}
               >
-                <Text>
-                  {descargando
-                    ? "Abriendo boleta…"
-                    : `Ver boleta · ${b.ciclo} · ${b.grupo} · ${b.plantel}`}
-                </Text>
+                <Text style={base.tituloTarjeta}>{descargando ? "Abriendo boleta…" : `Boleta ${b.ciclo}`}</Text>
+                <Text style={base.secundario}>Grupo {b.grupo} · {b.plantel}</Text>
+                <Text style={base.accion}>Ver boleta</Text>
               </TouchableOpacity>
             ))}
+            {inscripcionBoleta !== null && (
+              <BoletaInformativa
+                key={`${sesion?.sub}-${inscripcionBoleta}`}
+                inscripcionId={inscripcionBoleta}
+              />
+            )}
+            <Text accessibilityRole="header" style={[base.tituloTarjeta, { marginBottom: 12 }]}>Calificaciones por materia</Text>
+            <Paginador
+              pagina={pagina}
+              total={total}
+              ocupado={cargando}
+              cambiar={setPagina}
+            />
           </>
         }
         data={filas}
@@ -279,18 +275,18 @@ export default function CalificacionesScreen({ abrirCarrera }: { abrirCarrera?: 
               <Text style={base.tituloTarjeta} accessibilityRole="header">
                 {materia.nombre}
               </Text>
+              <Text style={base.secundario}>{materia.detalle}</Text>
               {ordenarPeriodos(materia.parciales).map((p) => (
                 <Text key={p.id} style={base.secundario}>
-                  {p.parcial === 0 ? "Final" : `Parcial ${p.parcial}`}:{" "}
+                  {etiquetaParcial(p.parcial)}:{" "}
                   <Text style={base.monto}>{String(p.calificacion)}</Text>
                 </Text>
               ))}
               <Text style={[base.secundario, { marginTop: 4 }]}>
-                Resultado oficial · escala 0–
-                {materia.parciales[0]?.escalaMaxima ?? 100}:{" "}
+                Calificación oficial (de 0 a {materia.parciales[0]?.escalaMaxima ?? 100}):{" "}
                 <Text style={base.monto}>
                   {promedio == null
-                    ? "Pendiente de evaluación"
+                    ? "Pendiente"
                     : String(promedio)}
                 </Text>
               </Text>

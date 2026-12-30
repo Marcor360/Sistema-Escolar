@@ -10,9 +10,9 @@ export function CalendarioAlumnoScreen({route,navigation}:{route?:{params?:{mes?
   const base = useBase();
   const diseno = useDisenoAlumno();
   return <ScrollView style={[base.pantalla, diseno.pantalla]} contentContainerStyle={base.contenidoLista}>
-    <BannerAlumno titulo="Calendario escolar" icono="calendar" detalle="Consulta tu horario de clases, las fechas y los eventos de tu ciclo escolar." />
+    <BannerAlumno titulo="Calendario escolar" icono="calendar" detalle="Tu horario de clases, las fechas y los eventos del ciclo." />
     <HorarioAlumno />
-    <CalendarioCiclo abiertoInicial contexto={route?.params} recordar={p=>navigation?.setParams(p)} />
+    <CalendarioCiclo contexto={route?.params} recordar={p=>navigation?.setParams(p)} />
   </ScrollView>;
 }
 
@@ -21,6 +21,6 @@ export function TramitesAlumnoScreen({ route, navigation }: { route?: { params?:
   const diseno = useDisenoAlumno();
   return <ScrollView style={[base.pantalla, diseno.pantalla]} contentContainerStyle={base.contenidoLista} keyboardShouldPersistTaps="handled">
     <BannerAlumno titulo="Ventanilla de trámites" icono="document" detalle="Solicitudes, asistencias y avisos." />
-    <SeguimientoAlumno key={route?.params?.vista ?? "tramites"} abiertoInicial vistaInicial={route?.params?.vista ?? "tramites"} cambiarVista={Platform.OS === "web" ? vista => navigation?.setParams({ vista: vista === "tramites" ? undefined : vista }) : undefined} />
+    <SeguimientoAlumno key={route?.params?.vista ?? "tramites"} vistaInicial={route?.params?.vista ?? "tramites"} cambiarVista={Platform.OS === "web" ? vista => navigation?.setParams({ vista: vista === "tramites" ? undefined : vista }) : undefined} />
   </ScrollView>;
 }

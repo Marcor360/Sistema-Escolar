@@ -7,6 +7,8 @@ import { useSesion } from "../../sesion";
 import { useTemaAlumno } from "../../tema-alumno";
 import { espacio } from "../../theme";
 import { ocultarCurp } from "../../utils/curp-privada";
+import { etiquetaAlumno } from "../../utils/etiquetas-alumno";
+import { fechaEscolar } from "../../utils/fecha-evento";
 import { Text } from "../Texto";
 import { useEstilosPerfil } from "./estilos";
 import type { Perfil } from "./tipos";
@@ -84,10 +86,10 @@ export function DatosPerfil({ perfil, actualizar }: { perfil: Perfil; actualizar
             {perfil.tutorNombre && (
               <Text style={base.secundario}>Tutor: {perfil.tutorNombre}</Text>
             )}
-            <Text style={base.secundario}>Estatus: {perfil.estatus}</Text>
+            <Text style={base.secundario}>Estatus: {etiquetaAlumno(perfil.estatus)}</Text>
             <Text style={base.secundario}>Correo personal: {perfil.usuario?.correoPersonal || "Sin registrar"}</Text>
             <Text style={base.secundario}>Teléfono: {perfil.usuario?.telefono || "Sin registrar"}</Text>
-            <Text style={base.secundario}>Nacimiento: {perfil.fechaNacimiento || "Sin registrar"}</Text>
+            <Text style={base.secundario}>Nacimiento: {perfil.fechaNacimiento ? fechaEscolar(perfil.fechaNacimiento) : "Sin registrar"}</Text>
             <Text style={base.secundario}>Teléfono del tutor: {perfil.tutorTelefono || "Sin registrar"}</Text>
             <Text style={base.secundario}>Dirección: {perfil.direccion || "Sin registrar"}</Text>
       </Tarjeta>

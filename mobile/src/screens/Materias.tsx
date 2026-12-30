@@ -18,6 +18,7 @@ import {
 } from "react-native";
 import { Text } from "../components/Texto";
 import { UltimaActualizacion } from "../components/UltimaActualizacion";
+import { etiquetaTamano } from "../utils/etiquetas-alumno";
 import { fechaHoraEscolar } from "../utils/fecha-evento";
 import { useFocusEffect } from "@react-navigation/native";
 import { api, archivosBase, mensajeDeError } from "../api/client";
@@ -245,15 +246,15 @@ export default function MateriasScreen({ abrirTareas }: { abrirTareas?: () => vo
               titulo="Mi aula"
               detalle="Materiales de clase, tareas y entregas."
             />
-            {abrirTareas && <TouchableOpacity accessibilityRole="button" accessibilityLabel="Tareas y entregas · Subir tarea" style={{ backgroundColor: marca.colorPrimario, borderRadius: 8, padding: 16, marginBottom: 24, minHeight: 52, alignSelf: 'flex-start' }} onPress={abrirTareas}>
-              <Text style={{ color: textoSobreFondo(marca.colorPrimario), fontWeight: "700" }}>Tareas y entregas · Subir tarea</Text>
+            {abrirTareas && <TouchableOpacity accessibilityRole="button" accessibilityLabel="Ver y entregar mis tareas" style={{ backgroundColor: marca.colorPrimario, borderRadius: 8, padding: 16, marginBottom: 24, minHeight: 52, alignSelf: 'flex-start' }} onPress={abrirTareas}>
+              <Text style={{ color: textoSobreFondo(marca.colorPrimario), fontWeight: "700" }}>Ver y entregar mis tareas</Text>
             </TouchableOpacity>}
             {error !== "" && <ErrorCarga mensaje={error} reintentar={cargar} />}
             <UltimaActualizacion fecha={ultimaActualizacion} />
             {offline && (
               <Text accessibilityRole="alert">
-                Sin conexión: copia de materias de esta sesión, hasta 5 minutos.
-                Los archivos requieren conexión.
+                Sin conexión. Puedes ver esta lista durante cinco minutos; para
+                abrir archivos necesitas internet.
               </Text>
             )}
             <Paginador
@@ -294,11 +295,11 @@ export default function MateriasScreen({ abrirTareas }: { abrirTareas?: () => vo
                 accessibilityState={{ expanded: desplegada }}
               >
                 <Text style={base.tituloTarjeta}>
-                  {item.materia.clave} — {item.materia.nombre}
+                  {item.materia.nombre}
                 </Text>
                 <Text style={base.secundario}>
                   {item.grupo.tipo === "ESPECIAL" ? "Programa especial · " : ""}
-                  Grupo {item.grupo.nombre} · Ciclo {item.grupo.ciclo.clave}
+                  {item.materia.clave} · Grupo {item.grupo.nombre} · Ciclo {item.grupo.ciclo.clave}
                 </Text>
                 {item.docente ? (
                   <Text style={base.secundario}>
@@ -309,7 +310,7 @@ export default function MateriasScreen({ abrirTareas }: { abrirTareas?: () => vo
                   <Sello texto="Sin docente asignado" tono="aviso" />
                 )}
                 <Text style={estilos.indicador}>
-                  {desplegada ? "Ocultar materiales" : "Ver materiales"}
+                  {desplegada ? "Ocultar temario y materiales" : "Ver temario y materiales"}
                 </Text>
               </TouchableOpacity>
 
@@ -360,8 +361,9 @@ export default function MateriasScreen({ abrirTareas }: { abrirTareas?: () => vo
                         {m.titulo}
                       </Text>
                       <Text style={base.secundario}>
-                        {m.archivoNombre} · {m.tamanoKb} KB
+                        {m.archivoNombre} · {etiquetaTamano(m.tamanoKb)}
                       </Text>
+                      <Text style={base.accion}>Abrir archivo</Text>
                     </TouchableOpacity>
                   ))}
                 </View>
