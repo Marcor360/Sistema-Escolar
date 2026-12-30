@@ -3,6 +3,7 @@ import { LogoInstitucional } from '../components/LogoInstitucional';
 import { CampoPassword } from '../components/CampoPassword';
 import { useDisenoAlumno } from "../use-diseno-alumno";
 import { useRef, useState } from "react";
+import type { TextInputInstance } from "react-native";
 import {
   Image, Linking,
   KeyboardAvoidingView,
@@ -32,7 +33,7 @@ export default function LoginScreen({ aviso = "" }: { aviso?: string } = {}) {
   const enCurso = useRef(false);
   const [activacionVisible, setActivacionVisible] = useState(false);
   const [recuperacionVisible, setRecuperacionVisible] = useState(false);
-  const passwordRef = useRef<TextInput>(null);
+  const passwordRef = useRef<TextInputInstance>(null);
 
   const entrar = async () => {
     if (enCurso.current || !email.trim() || !password) return;

@@ -280,7 +280,7 @@ export default function MateriasScreen({ abrirTareas }: { abrirTareas?: () => vo
             <Vacio mensaje="Aún no tienes materias: control escolar te inscribirá a un grupo." />
           ) : !cargaInicialCompleta && !error ? (
             <ActivityIndicator accessibilityLabel="Cargando materias" />
-          ) : null
+          ) : undefined
         }
         renderItem={({ item }) => {
           const desplegada = abierta === item.id;

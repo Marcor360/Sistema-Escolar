@@ -1,6 +1,7 @@
 import { useTemaAlumno, useEstilosAlumno, type ColoresAlumno } from "../tema-alumno";
 import { useEffect, useRef, useState } from 'react';
 import { Alert, Modal, Platform, ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
+import type { ViewInstance } from 'react-native';
 import type { BottomTabBarProps } from '@react-navigation/bottom-tabs';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Text } from './Texto';
@@ -18,7 +19,7 @@ export function CabeceraAlumno({ escritorio, menuAbierto, alternarMenu, abrirPer
   const { marca } = useMarca();
   const { sesion } = useSesion();
   const { estatus } = useIdentidadAlumno();
-  const botonMenu = useRef<View>(null);
+  const botonMenu = useRef<ViewInstance>(null);
   const anterior = useRef(menuAbierto);
   useEffect(() => {
     const timer = anterior.current && !menuAbierto ? setTimeout(() => botonMenu.current?.focus(), 50) : undefined;
@@ -148,7 +149,7 @@ export function NavegacionAlumno({ state, navigation, escritorio, menuAbierto, c
     </View>
     <Modal visible={menuAbierto} transparent animationType="none" onRequestClose={cerrarMenu}>
       <View style={s.fondoMenu} accessibilityViewIsModal onAccessibilityEscape={cerrarMenu}
-        {...(Platform.OS === 'web' ? { onKeyDown: (e: { key: string }) => { if (e.key === 'Escape') cerrarMenu(); } } : {})}>
+        {...(Platform.OS === 'web' ? { onKeyDown: (e: object & { key?: string }) => { if (e.key === 'Escape') cerrarMenu(); } } : {})}>
         <View style={[s.menuMovil, { paddingTop: insets.top }]}>
           <View style={s.tituloMenu}><Text style={s.nombre}>Tu campus digital</Text><TouchableOpacity accessibilityRole="button" accessibilityLabel="Cerrar menú de navegación" onPress={cerrarMenu} style={s.cerrarMenu}><IconoAlumno nombre="close" /></TouchableOpacity></View>
           {lateral(true)}

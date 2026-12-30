@@ -1,14 +1,14 @@
 import { useEstilosAlumno, type ColoresAlumno } from "../tema-alumno";
 import { forwardRef, useState } from 'react';
 import { StyleSheet, TextInput, TouchableOpacity, View } from 'react-native';
-import type { TextInputProps } from 'react-native';
+import type { TextInputInstance, TextInputProps } from 'react-native';
 import { Text } from './Texto';
 
 interface Props extends Omit<TextInputProps, 'secureTextEntry'> {
   etiquetaControl?: string;
 }
 
-export const CampoPassword = forwardRef<TextInput, Props>(function CampoPassword(
+export const CampoPassword = forwardRef<TextInputInstance, Props>(function CampoPassword(
   { etiquetaControl = 'contraseña', style, editable = true, ...props }, ref,
 ) {
   const styles = useEstilosAlumno(crearEstilos);
