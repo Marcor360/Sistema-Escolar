@@ -1,6 +1,6 @@
 # Sistema Escolar Multiplataforma · IUA
 
-**Versión candidata: `1.43.25`** · Consultas masivas y resumen calculado en la base CI, UAT y despliegue pendientes.
+**Versión candidata: `1.43.26`** · Versión de Node declarada y revisión semanal de dependencias CI, UAT y despliegue pendientes.
 
 Sistema escolar multiplataforma para operación académica, administrativa y financiera. Monorepo TypeScript con una API NestJS como única fuente de reglas de negocio; frontend web React/Vite y aplicación Expo **exclusiva para ALUMNO**. Las funciones de gestión, docentes, finanzas y superadministración solo están en web.
 
@@ -74,7 +74,7 @@ En la app móvil no deben existir rutas ni privilegios de gestión administrativ
 
 ## Preparación de desarrollo
 
-Requisitos: Node.js 24, npm, MySQL 8.4 o SQL Server 2022 de desarrollo. Todos los comandos desde la raíz salvo indicación. Cada workspace tiene **su propio lockfile**; no existe `package.json` raíz. No conectar desarrollo a la base real de staging.
+Requisitos: Node.js 24 (`.nvmrc`), npm, MySQL 8.4 o SQL Server 2022 de desarrollo. Todos los comandos desde la raíz salvo indicación. Cada workspace tiene **su propio lockfile**; no existe `package.json` raíz. No conectar desarrollo a la base real de staging.
 
 ```powershell
 cd backend
