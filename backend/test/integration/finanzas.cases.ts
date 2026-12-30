@@ -72,6 +72,30 @@ it('evita pago manual sobre una orden pendiente y deduplica webhooks concurrente
     expect((await ctx.dataSource.getRepository(OrdenPago).findOneByOrFail({ id: ctx.ordenId })).estatus).toBe('COMPLETADA');
     expect((await ctx.dataSource.getRepository(Cargo).findOneByOrFail({ id: ctx.cargoWebhookId })).estatus).toBe('PAGADO');
   });
+
+it('devuelve a conciliación una orden vencida cuando Openpay informa después el cobro', async () => {
+    const repo = ctx.dataSource.getRepository(OrdenPago);
+    const { alumnoId, plantelId } = await repo.findOneByOrFail({ id: ctx.ordenId });
+    const orden = await repo.save({ alumnoId, plantelId, cargoId: null, monto: 80, descripcion: 'Orden vencida', estatus: 'EXPIRADA' as const });
+    const admin = await ctx.dataSource.getRepository(Usuario).findOneByOrFail({ id: ctx.adminId });
+    const token = await ctx.emitirToken(admin.email);
+    const listar = async () => (await ctx.api('/finanzas/conciliacion/ordenes', { token })).data.datos.filter((o: { id: number }) => o.id === orden.id);
+    expect(await listar()).toEqual([]);
+
+    const evento = { type: 'charge.succeeded', transaction: {
+      id: `tarde${ctx.sufijo}`, order_id: `ORD-${orden.id}`, amount: 80, currency: 'MXN', transaction_type: 'charge', status: 'completed',
+    } };
+    for (let i = 0; i < 2; i++) {
+      expect((await ctx.api('/finanzas/webhook/openpay', { method: 'POST', body: evento })).data).toEqual({ ok: true, ignorado: true });
+    }
+
+    expect(await listar()).toEqual([expect.objectContaining({ motivo: 'Openpay informó un cobro aprobado que no se aplicó' })]);
+    const bitacora = await ctx.api('/finanzas/conciliacion/resoluciones', { token });
+    expect(bitacora.data.datos.filter((b: { accion: string; entidadId: number }) =>
+      b.accion === 'COBRO_SIN_CONCILIAR' && b.entidadId === orden.id)).toHaveLength(1);
+    expect(await ctx.dataSource.getRepository(Pago).countBy({ ordenPagoId: orden.id })).toBe(0);
+    await repo.update(orden.id, { estatus: 'CANCELADA' });
+  });
   },
   16: (ctx) => {
 it('acepta pagos parciales y rechaza exceder el saldo restante', async () => {

@@ -6,6 +6,8 @@ import { ScopeService } from '../planteles/scope.service';
 import { PaginacionDto } from '../common/paginacion.dto';
 import { JwtUser } from '../common/current-user.decorator';
 
+export const COBRO_SIN_CONCILIAR = 'COBRO_SIN_CONCILIAR';
+
 /** Única responsabilidad: registrar y consultar movimientos financieros. */
 @Injectable()
 export class BitacoraFinancieraService {
@@ -23,6 +25,19 @@ export class BitacoraFinancieraService {
     return repo.insert({ usuarioId, plantelId, accion, entidad, entidadId, detalle: detalle.slice(0, 500) });
   }
 
+  /** Openpay repite avisos: registra cada cobro una sola vez y devuelve si es nuevo. */
+  async registrarCobroSinConciliar(orden: { id: number; plantelId: number } | null, detalle: string) {
+    if (await this.repo.existsBy({ accion: COBRO_SIN_CONCILIAR, detalle })) return false;
+    await this.registrar(null, COBRO_SIN_CONCILIAR, 'orden_pago', orden?.id ?? null, detalle, orden?.plantelId ?? null);
+    return true;
+  }
+
+  async ordenesConCobroSinConciliar(ordenIds: number[]) {
+    if (!ordenIds.length) return new Set<number>();
+    const registros = await this.repo.findBy({ accion: COBRO_SIN_CONCILIAR, entidad: 'orden_pago', entidadId: In(ordenIds) });
+    return new Set(registros.map((r) => r.entidadId));
+  }
+
   async listar(user: JwtUser) {
     const planteles = await this.scope.resolverFiltro(user);
     return this.repo.find({
@@ -34,7 +49,7 @@ export class BitacoraFinancieraService {
     const planteles = await this.scope.resolverFiltro(user);
     const [datos, total] = await this.repo.findAndCount({
       where: {
-        accion: In(['CONCILIAR_ORDEN', 'CONCILIAR_PAGO']),
+        accion: In(['CONCILIAR_ORDEN', 'CONCILIAR_PAGO', COBRO_SIN_CONCILIAR]),
         ...(planteles === null ? {} : { plantelId: In(planteles) }),
       },
       order: { createdAt: 'DESC', id: 'DESC' },
