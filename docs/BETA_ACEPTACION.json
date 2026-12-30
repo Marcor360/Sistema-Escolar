@@ -1,6 +1,6 @@
 {
-  "version": "1.43.24",
-  "alcance": "Candidata 1.43.24. Límite de acceso por cuenta y avisos de recuperación",
+  "version": "1.43.25",
+  "alcance": "Candidata 1.43.25. Límite de acceso por cuenta y avisos de recuperación.",
   "puertas": [
     {
       "id": "ci_ultimo_sha",

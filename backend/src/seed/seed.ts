@@ -212,8 +212,8 @@ async function main() {
   if (!grupoB) grupoB = await gruposRepo.save(gruposRepo.create({ cicloId: ciclo.id, plantelId: losReyes.id, nombre: '1-B', grado: '1', turno: 'MATUTINO' }));
 
   const gmRepo = dataSource.getRepository(GrupoMateria);
-  let gm = await gmRepo.findOne({ where: { grupoId: grupo.id, materiaId: materia.id } });
-  if (!gm) gm = await gmRepo.save(gmRepo.create({ grupoId: grupo.id, materiaId: materia.id, docenteId: docente.id }));
+  const gm = await gmRepo.findOne({ where: { grupoId: grupo.id, materiaId: materia.id } });
+  if (!gm) await gmRepo.save(gmRepo.create({ grupoId: grupo.id, materiaId: materia.id, docenteId: docente.id }));
 
   const inscRepo = dataSource.getRepository(Inscripcion);
   const asegurarInscripcion = async (alumnoId: number, grupoId: number) => {

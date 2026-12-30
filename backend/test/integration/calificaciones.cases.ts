@@ -195,7 +195,7 @@ it('separa notas de ciclos, calcula P1-P3 sin Final y exporta inscritos sin nota
     expect(descarga.status).toBe(409);
     expect(descarga.headers.get('content-type')).toContain('application/json');
     expect(descarga.headers.get('cache-control')).toContain('no-store');
-    const pendiente = await descarga.json();
+    const pendiente = (await descarga.json()) as { message: string };
     expect(pendiente.message).toContain('evaluaciones requeridas');
     // Ni una boleta solicitada con ID explícito permite cambiar de expediente.
     expect((await ctx.api(`/reportes/boleta/${sinNota.data.id}`, { token: movil })).response.status).toBe(403);
