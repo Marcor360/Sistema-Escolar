@@ -1,6 +1,6 @@
 {
-  "version": "1.43.19",
-  "alcance": "Candidata 1.43.19. Actualización de dependencias con avisos de seguridad.",
+  "version": "1.43.20",
+  "alcance": "Candidata 1.43.20. Descarga segura de materiales y antivirus opcional en todas las cargas.",
   "puertas": [
     {
       "id": "ci_ultimo_sha",

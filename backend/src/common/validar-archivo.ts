@@ -2,6 +2,7 @@ import { BadRequestException } from '@nestjs/common';
 import { open } from 'fs/promises';
 import { TextDecoder } from 'util';
 import { extname } from 'path';
+import { escanearArchivo } from './antivirus';
 
 /** Inspección de firmas antes de guardar la referencia; no confía en MIME declarado por el navegador. */
 export async function validarContenidoArchivo(archivo: Express.Multer.File): Promise<void> {
@@ -59,4 +60,6 @@ export async function validarContenidoArchivo(archivo: Express.Multer.File): Pro
                               ? textoUtf8()
                               : false;
   if (!valido) throw new BadRequestException('El contenido del archivo no corresponde al formato permitido');
+  // Opcional: exige clamdscan operativo. Biblioteca lo exige siempre.
+  if (process.env.ANTIVIRUS_CARGAS === 'true') await escanearArchivo(archivo.path);
 }

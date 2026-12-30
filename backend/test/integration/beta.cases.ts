@@ -23,7 +23,7 @@ import {
   ImportacionPreview,
   HistorialCalificacion,
 } from '../../src/entities';
-import * as antivirus from '../../src/biblioteca/validar-archivo';
+import * as antivirus from '../../src/common/antivirus';
 import { ServiceUnavailableException } from '@nestjs/common';
 export function registrarBeta(ctx: ContextoIntegracion) {
   it('activación: reemisión, consumo concurrente, expiración y aislamiento del restablecimiento', async () => {
