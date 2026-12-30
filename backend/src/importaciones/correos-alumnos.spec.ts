@@ -1,3 +1,4 @@
+import { CargosService } from '../finanzas/cargos.service';
 import { BadRequestException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { plainToInstance } from 'class-transformer';
@@ -10,7 +11,7 @@ import { ImportacionesService } from './importaciones.service';
 const service = new ImportacionesService(
   {} as DataSource,
   {} as ScopeService,
-  { getOrThrow: () => 'token-de-prueba-cifrado-importaciones' } as unknown as ConfigService,
+  { getOrThrow: () => 'token-de-prueba-cifrado-importaciones' } as unknown as ConfigService, {} as CargosService
 );
 
 const preparar = (fila: Record<string, string>) => service['preparar']('ALUMNOS', fila);

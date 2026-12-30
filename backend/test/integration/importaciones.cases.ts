@@ -1,3 +1,4 @@
+import { CargosService } from '../../src/finanzas/cargos.service';
 import { curpFicticia } from './identidad-ficticia';
 import { ConfigService } from '@nestjs/config';
 import { ImportacionesService } from '../../src/importaciones/importaciones.service';
@@ -62,7 +63,7 @@ it('omite el duplicado nuevo entre preview y confirmar sin cancelar al alumno vÃ
     it('conserva previews entre instancias, cifra datos y consume concurrentemente una sola vez', async () => {
       const cuenta = await ctx.dataSource.getRepository(Usuario).findOneByOrFail({ id: ctx.finanzasId });
       const user = { sub: cuenta.id, email: cuenta.email!, nombre: cuenta.nombre, roles: ['FINANZAS'] };
-      const otra = new ImportacionesService(ctx.dataSource, ctx.app.get(ScopeService), ctx.app.get(ConfigService));
+      const otra = new ImportacionesService(ctx.dataSource, ctx.app.get(ScopeService), ctx.app.get(ConfigService), ctx.app.get(CargosService));
       const email = `persistente_${ctx.sufijo}@example.invalid`;
       const preview = await ctx.app.get(ImportacionesService).preview('ALUMNOS', Buffer.from(`email,correoProveedor,nombre,apellidoPaterno,apellidoMaterno,matricula,plantelId,curp\n${email},Microsoft 365,Persistente,Prueba,Escolar,PS${ctx.sufijo},${ctx.plantelId},${curpFicticia()}`), 'persistente.csv', user);
       expect(preview.previewId).not.toBeNull();

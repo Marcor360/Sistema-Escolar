@@ -209,7 +209,7 @@ Las rutas siguen omitiendo /api. El código/Swagger es el contrato detallado; es
 | GET | /health/live | Público; proceso y versión, sin certificar DB |
 | GET | /health/ready | Público; DB, historial de migraciones y permisos R/W de uploads; 503 si no está listo |
 | PATCH | /calendario/:id | MAESTRO/ADMINISTRATIVO, según autor/alcance; revision de 64 caracteres del registro completo; conflicto 409; valida origen/destino |
-| GET | /importaciones/plantilla?tipo= | ADMINISTRATIVO; XLSX ALUMNOS/DOCENTES/PERSONAL/INSCRIPCIONES, instrucciones y columnas de texto; PERSONAL se autoriza al procesar |
+| GET | /importaciones/plantilla?tipo= | Rol según el tipo ([tabla](CARGA_MASIVA_1.45.0.md)); XLSX con instrucciones, columnas de texto y listas de los catálogos vigentes dentro del alcance |
 | GET | /importaciones/calificaciones/plantilla?grupoMateriaId=&parcial= | MAESTRO/ADMINISTRATIVO; clase autorizada; 0=Final, 1–3=parciales |
 | GET | /reportes/grupo-materias/:id/plantilla-calificaciones.xlsx?parcial= | Alias de la misma plantilla/importador; rechaza clase sin inscritos o más de 500 |
 | POST | /importaciones/calificaciones/preview | Multipart archivo, grupoMateriaId, parcial y motivo; hasta 500 filas/5 MB; preview cifrado del actor, 15 minutos |

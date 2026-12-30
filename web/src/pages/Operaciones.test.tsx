@@ -37,12 +37,13 @@ it('cambiar de importación obliga a elegir nuevamente el archivo', async () => 
   expect((screen.getByRole('button', { name: 'Previsualizar archivo' }) as HTMLButtonElement).disabled).toBe(true);
 });
 
-it('explica dónde consultar los IDs del plantel y del grupo', () => {
+it('explica que la plantilla trae los catálogos y agrupa los tipos por área', () => {
   vi.spyOn(api, 'get').mockImplementation(async ruta => ({ data: ruta === '/academico/ciclos' ? [] : { datos: [], total: 0 } }));
   render(<OperacionesPage />);
-  expect(screen.getByText(/identificadores numéricos/)).toBeTruthy();
-  expect(screen.getByRole('link', { name: 'Planteles' }).getAttribute('href')).toBe('/planteles?vista=consulta');
-  expect(screen.getByRole('link', { name: 'Grupos' }).getAttribute('href')).toBe('/grupos?vista=consulta');
+  expect(screen.getByText(/ya incluye listas con tus planteles, ciclos, grupos/)).toBeTruthy();
+  expect(screen.getAllByRole('group').map((g) => (g as HTMLOptGroupElement).label).filter(Boolean)).toEqual(['Personas', 'Estructura académica', 'Finanzas']);
+  fireEvent.change(screen.getByLabelText('Tipo'), { target: { value: 'ASIGNACIONES' } });
+  expect(screen.getByText(/Nunca reemplaza a un docente ya asignado/)).toBeTruthy();
 });
 
 it('presenta por separado los válidos, existentes e inválidos de la importación parcial', async () => {
@@ -103,7 +104,7 @@ it('bloquea archivo y tipo mientras se confirma y permite cancelar sin importar'
   expect(post).toHaveBeenCalledWith('/importaciones/preview', expect.any(FormData));
 });
 
-it.each(['MATERIAS','GRUPOS'])('previsualiza %s con duplicados sin tratarlo como alumnos', async tipo => {
+it.each(['MATERIAS','GRUPOS','ASIGNACIONES','PAGOS'])('previsualiza %s con duplicados sin tratarlo como alumnos', async tipo => {
   vi.spyOn(api,'get').mockImplementation(async ruta => ({ data: ruta === '/academico/ciclos' ? [] : { datos: [], total: 0 } }));
   const post=vi.spyOn(api,'post').mockResolvedValue({data:{previewId:'academica',registros:3,validos:1,duplicados:[{fila:3,mensaje:'Ya registrado'}],errores:[{fila:4,mensaje:'Campo inválido'}],regla:'Corregir errores antes de confirmar',identificadores:[{fila:2,identificador:'MAT01'}]}});
   render(<OperacionesPage/>);
@@ -117,16 +118,15 @@ it.each(['MATERIAS','GRUPOS'])('previsualiza %s con duplicados sin tratarlo como
 });
 
 it.each([
-  { roles: ['FINANZAS'], alumnos: true, academico: false },
-  { roles: ['ADMINISTRATIVO'], alumnos: false, academico: true },
-  { roles: ['ADMINISTRATIVO', 'FINANZAS'], alumnos: true, academico: true },
-])('muestra la combinación autorizada de tipos para $roles', ({ roles, alumnos, academico })=>{
+  { roles: ['FINANZAS'], finanzas: true, academico: false },
+  { roles: ['ADMINISTRATIVO'], finanzas: false, academico: true },
+  { roles: ['ADMINISTRATIVO', 'FINANZAS'], finanzas: true, academico: true },
+])('muestra la combinación autorizada de tipos para $roles', ({ roles, finanzas, academico })=>{
   permisos.roles=roles;
   vi.spyOn(api,'get').mockImplementation(async ruta => ({ data: ruta === '/academico/ciclos' ? [] : { datos: [], total: 0 } }));
   render(<OperacionesPage/>);
   const tipos=Array.from((screen.getByLabelText('Tipo') as HTMLSelectElement).options).map(o=>o.value);
-  expect(tipos.includes('ALUMNOS')).toBe(alumnos);
-  expect(tipos.includes('MATERIAS')).toBe(academico);
-  expect(tipos.includes('GRUPOS')).toBe(academico);
+  for (const tipo of ['ALUMNOS','CONCEPTOS','CARGOS','PAGOS']) expect({ tipo, visible: tipos.includes(tipo) }).toEqual({ tipo, visible: finanzas });
+  for (const tipo of ['NIVELES','CARRERAS','PERIODOS','MATERIAS','GRUPOS','ASIGNACIONES','INSCRIPCIONES']) expect({ tipo, visible: tipos.includes(tipo) }).toEqual({ tipo, visible: academico });
   expect(tipos.includes('PERSONAL')).toBe(false);
 });
