@@ -2,6 +2,7 @@
   "compilerOptions": {
     "module": "commonjs",
     "target": "ES2021",
+    "lib": ["ES2022"],
     "declaration": false,
     "removeComments": true,
     "emitDecoratorMetadata": true,
@@ -10,6 +11,7 @@
     "esModuleInterop": true,
     "resolveJsonModule": true,
     "sourceMap": true,
+    "types": ["node", "jest", "multer"],
     "outDir": "./dist",
     "rootDir": "./src",
     "incremental": false,

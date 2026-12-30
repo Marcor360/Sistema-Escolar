@@ -8,7 +8,7 @@ import { ActivacionService } from '../../src/auth/activacion.service';
 import { AuthService } from '../../src/auth/auth.service';
 import { AuthCorreoEventosService } from '../../src/auth/auth-correo-eventos.service';
 import { NotificacionesService } from '../../src/notificaciones/notificaciones.service';
-import { ActivacionToken, AuthCorreoEvento, AuthCorreoOutbox, DispositivoAcceso, PasswordResetToken, Sesion, Usuario, UsuarioPlantel } from '../../src/entities';
+import { ActivacionToken, AuthCorreoEvento, AuthCorreoOutbox, BitacoraActividad, DispositivoAcceso, PasswordResetToken, Sesion, Usuario, UsuarioPlantel } from '../../src/entities';
 import { ContextoIntegracion } from './contexto';
 
 export function registrarOutbox(ctx: ContextoIntegracion) {
@@ -102,12 +102,24 @@ export function registrarOutbox(ctx: ContextoIntegracion) {
       const asuntos = correo.mock.calls.map(([, asunto]) => asunto);
       return { codigos: asuntos.filter((a) => a.startsWith('Recuperación')).length, avisos: asuntos.filter((a) => a.startsWith('Apoyo de acceso')).length };
     };
+    const permitirOtra = () => repo().update({ usuarioId: usuario.id }, { proximoIntento: new Date(Date.now() - 65_000) });
+    const entregar = async (_destino: string, asunto: string) => {
+      if (asunto.startsWith('Apoyo de acceso')) throw new Error('SMTP no disponible');
+      return { simulado: false };
+    };
     try {
-      const primera = await recuperar();
-      expect(primera.codigos).toBe(1);
-      expect(primera.avisos).toBeGreaterThan(0);
-      await repo().update({ usuarioId: usuario.id }, { proximoIntento: new Date(Date.now() - 65_000) });
+      correo.mockImplementation(entregar);
+      expect((await recuperar()).avisos).toBeGreaterThan(0); // Aviso intentado, no entregado.
+      correo.mockImplementation(async () => ({ simulado: false }));
+      await permitirOtra();
+      const entregada = await recuperar();
+      expect(entregada.codigos).toBe(1);
+      expect(entregada.avisos).toBeGreaterThan(0);
+      await permitirOtra();
       expect(await recuperar()).toEqual({ codigos: 1, avisos: 0 });
+      await ctx.dataSource.getRepository(BitacoraActividad).update({ usuarioId: usuario.id, ruta: 'auth/aviso-plantel' }, { createdAt: new Date(Date.now() - 25 * 3_600_000) });
+      await permitirOtra();
+      expect((await recuperar()).avisos).toBeGreaterThan(0);
     } finally { correo.mockRestore(); }
   });
 
