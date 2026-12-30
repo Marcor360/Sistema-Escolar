@@ -28,7 +28,7 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with:
-          node-version: 24
+          node-version-file: .nvmrc
       - name: Verificar estructura y pruebas de skills
         run: |
           node scripts/check-agent-skills.cjs
@@ -42,6 +42,26 @@ jobs:
           echo '### Auditoría estructural IUA' >> "$GITHUB_STEP_SUMMARY"
           echo 'Se validó la estructura de skills y de matrices UAT. No se ejecutó aceptación institucional ni auditoría autónoma por IA.' >> "$GITHUB_STEP_SUMMARY"
 
+  dependencias:
+    name: Avisos de seguridad en dependencias
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    strategy:
+      fail-fast: false
+      matrix:
+        paquete: [backend, web, mobile]
+    defaults:
+      run:
+        working-directory: ${{ matrix.paquete }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+      - name: Consultar avisos sin instalar paquetes
+        run: npm audit --package-lock-only
+
   smoke-ux-semanal:
     name: Recorrido responsive con datos simulados
     if: github.event_name != 'pull_request'
@@ -54,7 +74,7 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with:
-          node-version: 24
+          node-version-file: .nvmrc
           cache: npm
           cache-dependency-path: web/package-lock.json
       - name: Instalar dependencias bloqueadas

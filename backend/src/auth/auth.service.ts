@@ -1,5 +1,5 @@
 import { dispositivoSesion } from './dispositivo-sesion';
-import { compararPassword, hashPasswordNueva } from '../common/password-bcrypt';
+import { compararPassword, HASH_SIN_CUENTA, hashPasswordNueva } from '../common/password-bcrypt';
 import { BadRequestException, ForbiddenException, Injectable, Logger, Optional, UnauthorizedException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
@@ -38,7 +38,8 @@ export class AuthService {
       where: { email, activo: true },
       select: { id: true, email: true, passwordHash: true, nombre: true, segundoNombre: true, apellidoPaterno: true, apellidoMaterno: true, sessionVersion: true, passwordChangeRequired: true, activacionPendiente: true },
     });
-    if (!usuario || !(await compararPassword(password, usuario.passwordHash))) {
+    const coincide = await compararPassword(password, usuario?.passwordHash ?? HASH_SIN_CUENTA);
+    if (!usuario || !coincide) {
       await this.registrarLoginFallido(usuario?.id ?? null, 'FALLIDO', ip);
       throw new UnauthorizedException('Credenciales inválidas');
     }

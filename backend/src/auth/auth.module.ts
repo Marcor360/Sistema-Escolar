@@ -28,13 +28,9 @@ import { ConfiguracionModule } from '../configuracion/configuracion.module';
     ConfiguracionModule,
     JwtModule.registerAsync({
       inject: [ConfigService],
-      useFactory: (config: ConfigService) => {
-        const secret = config.get<string>('JWT_SECRET') || 'cambiar-en-produccion';
-        if (process.env.NODE_ENV === 'production' && secret === 'cambiar-en-produccion') {
-          throw new Error('Seguridad: define un JWT_SECRET real en producción');
-        }
-        return { secret, signOptions: { expiresIn: '15m' } };
-      },
+      useFactory: (config: ConfigService) => ({
+        secret: config.getOrThrow<string>('JWT_SECRET'), signOptions: { expiresIn: '15m' },
+      }),
     }),
   ],
   providers: [ConsentimientoInstitucionalService, CorreoAccesoOutboxService, AuthCorreoEventosService, AuthService, ActivacionService, JwtStrategy, SesionesLimpiezaService],

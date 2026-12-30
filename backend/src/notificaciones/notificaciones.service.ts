@@ -5,6 +5,7 @@ import { ServiceUnavailableException } from '@nestjs/common';
 import { PushService } from './push.service';
 import { ForbiddenException, Injectable, Logger, Optional } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { enLotes } from '../common/lotes';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import * as nodemailer from 'nodemailer';
@@ -103,6 +104,11 @@ export class NotificacionesService {
     return notificacion;
   }
 
+  private async encolarPush(notificaciones: Notificacion[]) {
+    try { for (const notificacion of notificaciones) await this.push?.encolar(notificacion); }
+    catch { this.logger.warn('Push pendiente; las notificaciones permanecen disponibles en la app'); }
+  }
+
   /** Difusión a usuarios específicos o a todos los que tengan un rol. */
   async difundir(titulo: string, mensaje: string, opts: { usuarioIds?: number[]; rol?: string }, user: JwtUser) {
     let ids = opts.usuarioIds ?? [];
@@ -119,21 +125,26 @@ export class NotificacionesService {
     if (!user.roles.includes('SUPERADMIN')) {
       const permitidos = await this.scope.plantelesDe(user);
       if (permitidos === null) throw new ForbiddenException('No se pudo determinar el alcance del usuario');
-      const [asignaciones, alumnos] = await Promise.all([
-        this.usuarioPlanteles.find({ where: { usuarioId: In(ids), plantelId: In(permitidos), activo: true } }),
-        this.alumnos.find({ where: { usuarioId: In(ids), plantelId: In(permitidos) } }),
-      ]);
-      const visibles = new Set([
-        ...asignaciones.map((a) => a.usuarioId),
-        ...alumnos.map((a) => a.usuarioId),
-      ]);
+      const visibles = new Set<number>();
+      for (const lote of enLotes(ids)) {
+        const [asignaciones, alumnos] = await Promise.all([
+          this.usuarioPlanteles.find({ where: { usuarioId: In(lote), plantelId: In(permitidos), activo: true } }),
+          this.alumnos.find({ where: { usuarioId: In(lote), plantelId: In(permitidos) } }),
+        ]);
+        for (const { usuarioId } of [...asignaciones, ...alumnos]) visibles.add(usuarioId);
+      }
       if (opts.usuarioIds?.some((id) => !visibles.has(id))) {
         throw new ForbiddenException('Uno o más destinatarios quedan fuera del alcance de tus planteles');
       }
       ids = ids.filter((id) => visibles.has(id));
     }
     if (ids.length === 0) return { enviadas: 0 };
-    for (const usuarioId of ids) await this.crear(usuarioId, titulo, mensaje);
+    const notificaciones = await this.repo.save(
+      ids.map((usuarioId) => this.repo.create({ usuarioId, titulo, mensaje, tipo: 'GENERAL', pushPendiente: true })),
+      { chunk: 100 },
+    );
+    // El push sigue después de responder; lo que no se encole queda pendiente y se recupera solo.
+    void this.encolarPush(notificaciones);
     return { enviadas: ids.length };
   }
 
