@@ -10,7 +10,7 @@ claseActiva: GrupoMateria;
 subirMaterial: (e: FormEvent) => Promise<void>;
 tituloMaterial: string;
 setTituloMaterial: React.Dispatch<React.SetStateAction<string>>;
-archivoMaterial: React.RefObject<HTMLInputElement>;
+archivoMaterial: React.RefObject<HTMLInputElement | null>;
 enviando: boolean;
 materiales: Material[];
 dialogoMotivo: ReturnType<typeof useDialogoMotivo>;
