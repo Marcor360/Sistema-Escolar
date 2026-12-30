@@ -41,6 +41,7 @@ web-build/
 # Native mobile build output
 mobile/android/
 mobile/apk/
+mobile/google-services.json
 android/.gradle/
 android/app/build/
 ios/build/

@@ -41,8 +41,17 @@ module.exports = ({ config }) => {
       "EXPO_PUBLIC_API_URL debe terminar en /api sin credenciales, parámetros ni fragmentos",
     );
   }
+  const proyectoExpo = process.env.EXPO_PUBLIC_EAS_PROJECT_ID?.trim();
+  const firebase = process.env.GOOGLE_SERVICES_JSON?.trim();
   return {
     ...config,
-    extra: { ...config.extra, appEnv, apiUrl },
+    android: { ...config.android, ...(firebase && { googleServicesFile: firebase }) },
+    extra: {
+      ...config.extra,
+      appEnv,
+      apiUrl,
+      firebaseAndroid: !!firebase,
+      ...(proyectoExpo && { eas: { ...config.extra?.eas, projectId: proyectoExpo } }),
+    },
   };
 };

@@ -37,6 +37,7 @@ import {
   establecerTokensSesion,
   eliminarTokensSesion,
 } from "./src/api/client";
+import { ErrorVisible } from "./src/api/errores";
 import { Sesion, SesionContext } from "./src/sesion";
 import { crearAdjuntoEnMemoria } from "./src/utils/adjunto-en-memoria";
 import { colores as coloresIniciales, textoSobreFondo } from "./src/theme";
@@ -412,10 +413,10 @@ function AppInterna({ marca, setMarca }: { marca: Marca; setMarca: (marca: Marca
     const revision = ++revisionSesion.current;
     await revocacion.current;
     const dispositivoId = await obtenerDispositivoId();
-    if (revision !== revisionSesion.current) throw new Error("La sesión cambió. Vuelve a iniciar sesión.");
+    if (revision !== revisionSesion.current) throw new ErrorVisible("La sesión cambió. Vuelve a iniciar sesión.");
     const { data } = await api.post(Platform.OS === "web" ? "/auth/login-alumno-web" : "/auth/login", { email, password, dispositivoId });
-    if (revision !== revisionSesion.current) throw new Error("La sesión cambió. Vuelve a iniciar sesión.");
-    if (!data.usuario.roles.includes("ALUMNO")) throw new Error("Esta aplicación es exclusiva para alumnos. Usa el portal administrativo.");
+    if (revision !== revisionSesion.current) throw new ErrorVisible("La sesión cambió. Vuelve a iniciar sesión.");
+    if (!data.usuario.roles.includes("ALUMNO")) throw new ErrorVisible("Esta aplicación es exclusiva para alumnos. Usa el portal administrativo.");
     await establecerTokensSesion(data.accessToken, data.refreshToken);
     if (revision !== revisionSesion.current) return;
     const ahora = Date.now();
@@ -627,7 +628,7 @@ function AppInterna({ marca, setMarca }: { marca: Marca; setMarca: (marca: Marca
   if (bloqueoBiometrico) return (
     <MarcaContext.Provider value={{ marca }}>
       <View style={{ flex: 1, justifyContent: "center", padding: 28, gap: 20, backgroundColor: colores.papel }}>
-        <Text accessibilityRole="header" style={{ fontSize: 28, fontWeight: "700", color: colores.tinta }}>🔒 Tu espacio escolar</Text>
+        <Text accessibilityRole="header" style={{ fontSize: 28, fontWeight: "700", color: colores.tinta }}>Tu espacio escolar</Text>
         <Text style={{ fontSize: 16, color: colores.gris }}>Verifica tu huella o rostro para volver a consultar tu información. No guardamos datos biométricos.</Text>
         <TouchableOpacity accessibilityRole="button" onPress={() => void restaurarSesion()}
           style={{ backgroundColor: marca.colorPrimario, padding: 16, borderRadius: 12, minHeight: 52, justifyContent: "center" }}>
@@ -766,7 +767,7 @@ function AppInterna({ marca, setMarca }: { marca: Marca; setMarca: (marca: Marca
                     <Tab.Screen name="Calificaciones" options={{ tabBarLabel: "Notas" }}>
                        {() => <CalificacionesScreen abrirCarrera={() => navegacion.navigate("Perfil", { screen: "MiCarrera" })} />}
                      </Tab.Screen>
-                    <Tab.Screen name="Pagos" component={EstadoCuentaScreen} options={{ title: "Estado de cuenta", tabBarLabel: "Cuenta" }} />
+                    <Tab.Screen name="Pagos" component={EstadoCuentaScreen} options={{ title: "Mis finanzas", tabBarLabel: "Finanzas" }} />
                     <Tab.Screen name="Calendario" component={CalendarioAlumnoScreen} />
                     <Tab.Screen name="Tramites" component={TramitesAlumnoScreen} />
                     <Tab.Screen name="Perfil" component={PerfilConDocumentos} />

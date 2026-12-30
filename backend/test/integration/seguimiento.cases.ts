@@ -162,6 +162,25 @@ export function registrarSeguimiento(ctx: ContextoIntegracion) {
       body: { clave: randomUUID(), tipo: 'CONSTANCIA', detalle: 'Solicito constancia de estudios' },
     });
     expect(tramite.response.status).toBe(201);
+    const solicitarEliminacion = () =>
+      ctx.api('/seguimiento/tramites', {
+        method: 'POST',
+        token: propio,
+        body: { clave: randomUUID(), tipo: 'ELIMINACION_CUENTA', detalle: 'Solicito eliminar mi cuenta' },
+      });
+    const eliminaciones = await Promise.all([solicitarEliminacion(), solicitarEliminacion()]);
+    expect(eliminaciones.map((e) => e.response.status).sort()).toEqual([201, 409]);
+    const eliminacion = eliminaciones.find((e) => e.response.status === 201)!;
+    expect(
+      (
+        await ctx.api('/seguimiento/tramites/' + eliminacion.data.id, {
+          method: 'PATCH',
+          token: propio,
+          body: { revision: 1, estado: 'CANCELADO', mensaje: 'Ya no quiero eliminarla' },
+        })
+      ).response.status,
+    ).toBe(200);
+    expect((await solicitarEliminacion()).response.status).toBe(201);
     expect(
       (
         await ctx.api('/seguimiento/tramites/' + tramite.data.id + '/historial', {

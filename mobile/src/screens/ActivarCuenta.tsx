@@ -271,7 +271,7 @@ export default function ActivarCuentaScreen({
                 accessibilityState={{ disabled: enviando || restante > 0 }}
               >
                 <Text
-                  style={{ color: restante > 0 ? colores.gris : colores.tinta }}
+                  style={{ color: restante > 0 ? colores.gris : colores.enlace, fontWeight: "600" }}
                 >
                   {restante > 0
                     ? `Solicitar uno nuevo en 00:${String(restante).padStart(2, "0")}`
@@ -321,7 +321,7 @@ export default function ActivarCuentaScreen({
               accessibilityRole="button"
               accessibilityLabel="Ya tengo un código"
             >
-              <Text>Ya tengo un código</Text>
+              <Text style={styles.enlaceTexto}>Ya tengo un código</Text>
             </TouchableOpacity>
           )}
           {!terminado && paso === "codigo" && (
@@ -377,7 +377,7 @@ export default function ActivarCuentaScreen({
               accessibilityRole="button"
               disabled={enviando}
             >
-              <Text>Volver al código</Text>
+              <Text style={styles.enlaceTexto}>Volver al código</Text>
             </TouchableOpacity>
           )}
           <TouchableOpacity
@@ -389,7 +389,7 @@ export default function ActivarCuentaScreen({
             accessibilityRole="button"
             accessibilityLabel="Volver a iniciar sesión"
           >
-            <Text style={terminado ? { color: textoSobreFondo(marca.colorPrimario), fontWeight: '700' } : undefined}>
+            <Text style={terminado ? { color: textoSobreFondo(marca.colorPrimario), fontWeight: '700' } : styles.enlaceTexto}>
               Volver a iniciar sesión
             </Text>
           </TouchableOpacity>
@@ -439,6 +439,7 @@ const crearEstilos = (colores: ColoresAlumno) => StyleSheet.create({
     borderRadius: radio.sm,
   },
   botonTexto: { color: colores.papel, fontWeight: "700" },
+  enlaceTexto: { color: colores.enlace, fontWeight: "600" },
   enlace: {
     minHeight: 44,
     alignItems: "center",

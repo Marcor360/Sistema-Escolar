@@ -11,6 +11,7 @@ import {
 import { Alumno } from './alumno.entity';
 import { Plantel } from './plantel.entity';
 import { Usuario } from './usuario.entity';
+import type { TipoTramite } from '../seguimiento/tipos-tramite';
 @Entity('tramites')
 @Index('idx_tramite_plantel_estado', ['plantelId', 'estado'])
 export class Tramite {
@@ -20,7 +21,7 @@ export class Tramite {
   @Column() plantelId!: number;
   @ManyToOne(() => Plantel) @JoinColumn({ name: 'plantel_id' }) plantel!: Plantel;
   @Column({ length: 36, unique: true }) clave!: string;
-  @Column({ length: 25 }) tipo!: 'CONSTANCIA' | 'CORRECCION' | 'DOCUMENTO';
+  @Column({ length: 25 }) tipo!: TipoTramite;
   @Column({ length: 600 }) detalle!: string;
   @Column({ length: 20, default: 'SOLICITADO' }) estado!:
     'SOLICITADO' | 'EN_REVISION' | 'RESUELTO' | 'RECHAZADO' | 'CANCELADO';

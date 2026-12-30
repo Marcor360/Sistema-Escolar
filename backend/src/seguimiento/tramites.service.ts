@@ -5,7 +5,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { DataSource } from 'typeorm';
+import { DataSource, EntityManager, In } from 'typeorm';
 import { Alumno, Usuario, UsuarioPlantel } from '../entities';
 import { Tramite } from '../entities/tramite.entity';
 import { TramiteHistorial } from '../entities/tramite-historial.entity';
@@ -46,6 +46,7 @@ export class TramitesService {
       return anterior;
     }
     return this.ds.transaction(async (m) => {
+      if (d.tipo === 'ELIMINACION_CUENTA') await this.validarEliminacionUnica(alumno.id, m);
       const t = await m
         .getRepository(Tramite)
         .save({
@@ -62,6 +63,14 @@ export class TramitesService {
         .save({ tramiteId: t.id, usuarioId: u.sub, estado: t.estado, mensaje: 'Solicitud registrada' });
       return t;
     });
+  }
+  /** El bloqueo del alumno evita dos solicitudes simultáneas. */
+  private async validarEliminacionUnica(alumnoId: number, m: EntityManager) {
+    await m.getRepository(Alumno).findOne({ where: { id: alumnoId }, lock: { mode: 'pessimistic_write' } });
+    const abierta = await m
+      .getRepository(Tramite)
+      .findOneBy({ alumnoId, tipo: 'ELIMINACION_CUENTA', estado: In(['SOLICITADO', 'EN_REVISION']) });
+    if (abierta) throw new ConflictException(`Ya solicitaste eliminar tu cuenta. Folio #${abierta.id}`);
   }
   async historial(id: number, u: JwtUser) {
     const t = await this.ds.getRepository(Tramite).findOneBy({ id });

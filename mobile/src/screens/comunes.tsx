@@ -7,12 +7,12 @@ import { IconoAlumno, type NombreIconoAlumno } from '../components/IconoAlumno';
 
 export function BannerAlumno({ titulo, detalle, icono }: { titulo: string; detalle: string; icono: NombreIconoAlumno }) {
   const { colores } = useTemaAlumno();
-  return <View style={{ backgroundColor: colores.pizarraOscuro, borderRadius: 16, padding: 24, marginBottom: 26, flexDirection: 'row', alignItems: 'center', gap: 18, borderLeftWidth: 4, borderLeftColor: colores.dorado }}>
+  return <View style={{ backgroundColor: colores.pizarraOscuro, borderRadius: 16, paddingVertical: 16, paddingHorizontal: 20, marginBottom: 20, flexDirection: 'row', alignItems: 'center', gap: 18, borderLeftWidth: 4, borderLeftColor: colores.dorado }}>
     <View style={{ flex: 1, minWidth: 0 }}>
-      <Text accessibilityRole="header" style={{ fontSize: 30, fontWeight: '700', color: colores.sobrePrimarioOscuro, marginBottom: 8 }}>{titulo}</Text>
-      <Text style={{ fontSize: 15, lineHeight: 23, color: colores.sobrePrimarioOscuro }}>{detalle}</Text>
+      <Text accessibilityRole="header" style={{ fontSize: 24, fontWeight: '700', color: colores.sobrePrimarioOscuro, marginBottom: 4 }}>{titulo}</Text>
+      <Text style={{ fontSize: 14, lineHeight: 20, color: colores.sobrePrimarioOscuro }}>{detalle}</Text>
     </View>
-    <IconoAlumno nombre={icono} color={colores.sobrePrimarioOscuro} tamano={34} />
+    <IconoAlumno nombre={icono} color={colores.sobrePrimarioOscuro} tamano={28} />
   </View>;
 }
 
@@ -108,10 +108,10 @@ export function ErrorCarga({
 }
 
 const crearBase = (colores: ColoresAlumno) => StyleSheet.create({
-  pantalla: { flex: 1, backgroundColor: colores.papel, padding: espacio.lg, paddingTop: espacio.xxl },
+  pantalla: { flex: 1, backgroundColor: colores.papel, padding: espacio.lg, paddingTop: espacio.xl },
   contenidoLista: { paddingBottom: 32 },
   tituloPantalla: {
-    fontSize: 30,
+    fontSize: 26,
     fontWeight: "700",
     color: colores.tinta,
     marginBottom: 8,
