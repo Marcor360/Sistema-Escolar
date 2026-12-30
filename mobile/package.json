@@ -2,6 +2,9 @@
   "name": "escolar-mobile",
   "version": "1.44.0",
   "private": true,
+  "engines": {
+    "node": ">=24"
+  },
   "main": "index.ts",
   "scripts": {
     "start": "expo start",
