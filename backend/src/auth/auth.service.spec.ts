@@ -11,6 +11,7 @@ import { stub } from '../test-utils/stub';
 import * as bcrypt from 'bcryptjs';
 import { createHash } from 'crypto';
 import { UnauthorizedException } from '@nestjs/common';
+import * as password from '../common/password-bcrypt';
 import { AuthService } from './auth.service';
 
 const usuario = async (roles: string[]) => ({
@@ -67,6 +68,15 @@ describe('AuthService.login', () => {
     await expect(service.login('demo@escuela.mx', 'Correcta123', 'MOVIL')).rejects.toThrow(
       'Esta app es solo para alumnos. El personal ingresa por el portal web.',
     );
+  });
+
+  it('verifica una contraseña aunque el correo no exista, para no revelarlo por el tiempo de respuesta', async () => {
+    const { service, repo } = await crear(['ADMINISTRATIVO']);
+    repo.findOne.mockResolvedValue(null as never);
+    const comparar = jest.spyOn(password, 'compararPassword');
+    await expect(service.login('nadie@escuela.mx', 'Correcta123', 'WEB')).rejects.toThrow('Credenciales inválidas');
+    expect(comparar).toHaveBeenCalledWith('Correcta123', password.HASH_SIN_CUENTA);
+    comparar.mockRestore();
   });
 
   it('rechaza cuenta pendiente aunque la contraseña sea correcta', async () => {
