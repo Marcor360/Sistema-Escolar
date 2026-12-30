@@ -7,7 +7,7 @@ import { SelectorBuscable } from './SelectorBuscable';
 
 interface Incidencia { id: number; alumnoId: number; matricula: string; monto: number; fecha: string; referencia: string; motivo: string; estatus: string }
 interface Cargo { id: number; descripcion: string; estatus: string }
-interface Auditoria { id: number; usuarioId: number; accion: string; entidadId: number; detalle: string; createdAt: string }
+interface Auditoria { id: number; usuarioId: number | null; accion: string; entidadId: number | null; detalle: string; createdAt: string }
 
 export function Conciliacion() {
   const confirmacion = useConfirmacion();
@@ -46,7 +46,7 @@ export function Conciliacion() {
       <label htmlFor="motivo-conciliacion">Motivo de resolución</label><input id="motivo-conciliacion" required minLength={3} maxLength={400} value={motivo} onChange={(e) => setMotivo(e.target.value)} />
       <button disabled={enviando}>{enviando ? 'Verificando…' : tipo === 'ordenes' ? 'Verificar con Openpay' : 'Aplicar pago'}</button><button type="button" onClick={() => setSeleccion(null)}>Cancelar</button>
     </form>}
-    <h3>Resoluciones auditadas</h3>{auditoria.datos.map((a) => <p key={a.id}>{new Date(a.createdAt).toLocaleString('es-MX')} · Actor {a.usuarioId} · {a.accion} #{a.entidadId} · {a.detalle}</p>)}
+    <h3>Resoluciones y cobros sin conciliar</h3>{auditoria.datos.map((a) => <p key={a.id}>{new Date(a.createdAt).toLocaleString('es-MX')} · {a.usuarioId ? `Actor ${a.usuarioId}` : 'Openpay'} · {a.accion === 'COBRO_SIN_CONCILIAR' ? 'Cobro sin conciliar' : a.accion}{a.entidadId ? ` #${a.entidadId}` : ''} · {a.detalle}</p>)}
     <Paginador total={auditoria.total} pagina={paginaAuditoria} porPagina={10} onCambio={setPaginaAuditoria} />
   </section></>;
 }
