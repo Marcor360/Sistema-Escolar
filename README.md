@@ -1,6 +1,6 @@
 # Sistema Escolar Multiplataforma · IUA
 
-**Versión candidata: `1.43.22`** · Registro de cobros de Openpay sin conciliar CI, UAT y despliegue pendientes.
+**Versión candidata: `1.43.23`** · Límite de acceso por cuenta y avisos de recuperación CI, UAT y despliegue pendientes.
 
 Sistema escolar multiplataforma para operación académica, administrativa y financiera. Monorepo TypeScript con una API NestJS como única fuente de reglas de negocio; frontend web React/Vite y aplicación Expo **exclusiva para ALUMNO**. Las funciones de gestión, docentes, finanzas y superadministración solo están en web.
 

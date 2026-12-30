@@ -1,7 +1,7 @@
 import { Injectable, Logger, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { createHash, randomUUID } from 'crypto';
-import { DataSource, In, LessThan, MoreThan } from 'typeorm';
+import { DataSource, In, IsNull, LessThan, MoreThan, Not } from 'typeorm';
 import { AuthCorreoOutbox, TipoCorreoAcceso } from '../entities/auth-correo-outbox.entity';
 import { ActivacionToken } from '../entities/activacion-token.entity';
 import { PasswordResetToken } from '../entities/password-reset-token.entity';
@@ -16,6 +16,7 @@ import { ClavesCorreoAcceso } from './correo-acceso-claves';
 const VIGENCIA_MS = 3600000;
 const LEASE_MS = 120000; // Mayor que el socketTimeout SMTP (30 s); se renueva mientras se envía.
 const MAX_INTENTOS = 6;
+const DIA_MS = 86400000;
 const ABIERTOS = ['PENDIENTE', 'PROCESANDO'] as const;
 
 @Injectable()
@@ -160,7 +161,7 @@ export class CorreoAccesoOutboxService implements OnModuleInit, OnModuleDestroy 
       });
       this.logger.log(`OUTBOX id=${id} estado=ACEPTADO_PROVEEDOR`);
       if (actualizado.affected === 1 && trabajo.tipo === 'RECUPERACION') {
-        await this.notificarAyudaPlantel(usuario).catch(() => this.logger.warn(`OUTBOX id=${id} aviso_plantel_fallido`));
+        await this.notificarAyudaPlantel(usuario, id).catch(() => this.logger.warn(`OUTBOX id=${id} aviso_plantel_fallido`));
       }
     } catch {
       const trabajo = await repo.findOneBy({ id, claim, estado: 'PROCESANDO' });
@@ -173,8 +174,16 @@ export class CorreoAccesoOutboxService implements OnModuleInit, OnModuleDestroy 
     } finally { clearInterval(heartbeat); await renovando; }
   }
 
-  private async notificarAyudaPlantel(usuario: Usuario) {
+  /** Un aviso por cuenta al día: repetir la recuperación no debe llenar el correo del personal. */
+  private async notificarAyudaPlantel(usuario: Usuario, trabajoId: string) {
     if (!usuario.email) return;
+    const avisado = await this.ds.getRepository(AuthCorreoOutbox).existsBy({
+      id: Not(trabajoId), usuarioId: usuario.id, tipo: 'RECUPERACION',
+      // Una solicitud nueva cancela la anterior, aunque su correo ya se haya entregado.
+      estado: In(['ACEPTADO', 'CANCELADO']), intentos: MoreThan(0), errorCodigo: IsNull(),
+      expiraEn: MoreThan(new Date(Date.now() + VIGENCIA_MS - DIA_MS)),
+    });
+    if (avisado) return;
     const alumno = await this.ds.getRepository(Alumno).findOne({ where: { usuarioId: usuario.id } });
     const asignaciones = alumno ? [] : await this.ds.getRepository(UsuarioPlantel).find({ where: { usuarioId: usuario.id, activo: true } });
     const ids = alumno ? [alumno.plantelId] : asignaciones.map(a => a.plantelId);

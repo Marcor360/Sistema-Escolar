@@ -1,6 +1,6 @@
 {
-  "version": "1.43.22",
-  "alcance": "Candidata 1.43.22. Registro de cobros de Openpay sin conciliar",
+  "version": "1.43.23",
+  "alcance": "Candidata 1.43.23. Límite de acceso por cuenta y avisos de recuperación",
   "puertas": [
     {
       "id": "ci_ultimo_sha",

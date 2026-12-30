@@ -17,6 +17,7 @@ import { typeOrmConfig } from './config/typeorm.config';
 import { BitacoraInterceptor } from './common/bitacora.interceptor';
 import { BitacoraActividad } from './entities/bitacora-actividad.entity';
 import { AuthModule } from './auth/auth.module';
+import { LIMITE_POR_CUENTA } from './auth/limite-acceso';
 import { UsuariosModule } from './usuarios/usuarios.module';
 import { AlumnosModule } from './alumnos/alumnos.module';
 import { DocentesModule } from './docentes/docentes.module';
@@ -35,7 +36,7 @@ import { HealthModule } from './health/health.module';
 @Module({
   imports: [
     ConfigModule.forRoot({ isGlobal: true, validate: validarEntorno, ignoreEnvFile: process.env.RUN_DB_INTEGRATION === '1' }),
-    ThrottlerModule.forRoot([{ ttl: 60_000, limit: 120 }]),
+    ThrottlerModule.forRoot([{ ttl: 60_000, limit: 120 }, LIMITE_POR_CUENTA]),
     TypeOrmModule.forRootAsync({ inject: [ConfigService], useFactory: typeOrmConfig }),
     TypeOrmModule.forFeature([BitacoraActividad]),
     AuthModule, EliminacionModule, SeguimientoModule, TitulacionModule,
