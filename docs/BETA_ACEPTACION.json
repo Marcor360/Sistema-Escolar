@@ -1,6 +1,6 @@
 {
-  "version": "1.43.19",
-  "alcance": "Candidata 1.43.19. Actualización de dependencias con avisos de seguridad.",
+  "version": "1.43.21",
+  "alcance": "Candidata 1.43.21. Actualización de librerías: React 19, Vite 8, Vitest 5, ESLint 10 y TypeScript 6 en web; librerías menores del backend y de la app.",
   "puertas": [
     {
       "id": "ci_ultimo_sha",

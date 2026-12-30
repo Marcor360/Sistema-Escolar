@@ -52,6 +52,9 @@ export function typeOrmConfig(config: ConfigService): TypeOrmModuleOptions {
   const caPath = config.get<string>('DB_SSL_CA_PATH');
   return {
     ...base,
-    ...(ssl ? { ssl: { rejectUnauthorized: true, ...(caPath ? { ca: readFileSync(caPath) } : {}) } } : {}),
+    // Sin TLS (solo fuera de producción), mysql2 exige autorizar la clave pública de caching_sha2_password.
+    ...(ssl
+      ? { ssl: { rejectUnauthorized: true, ...(caPath ? { ca: readFileSync(caPath) } : {}) } }
+      : { extra: { allowPublicKeyRetrieval: true } }),
   } as TypeOrmModuleOptions;
 }

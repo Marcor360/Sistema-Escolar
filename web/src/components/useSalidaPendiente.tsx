@@ -1,7 +1,7 @@
-import { MutableRefObject, useCallback, useEffect, useRef } from 'react';
+import { RefObject, useCallback, useEffect, useRef } from 'react';
 import { useBeforeUnload, useBlocker } from 'react-router-dom';
 import { useConfirmacion } from './useConfirmacion';
-export function useSalidaPendiente(sucio: boolean, ocupado: MutableRefObject<boolean>, guardado: MutableRefObject<boolean>, permitirFiltros = false) {
+export function useSalidaPendiente(sucio: boolean, ocupado: RefObject<boolean>, guardado: RefObject<boolean>, permitirFiltros = false) {
   const confirmacion = useConfirmacion(), solicitar = useRef(confirmacion.solicitar); solicitar.current = confirmacion.solicitar;
   const bloqueo = useBlocker(({currentLocation, nextLocation}) => {
     const actual = new URLSearchParams(currentLocation.search), siguiente = new URLSearchParams(nextLocation.search);
