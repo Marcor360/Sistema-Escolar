@@ -165,7 +165,7 @@ export class CobranzaService implements OnModuleInit, OnModuleDestroy {
     return this.ds.transaction(async (manager) => {
       const repo = manager.getRepository(CobranzaEnvio); const envio = await repo.findOne({ where: { id }, lock: { mode: 'pessimistic_write' } });
       if (!envio) throw new BadRequestException('Envío no encontrado');
-      await this.scope.validarGestion(user, envio.plantelId);
+      await this.scope.validarGestion(user, envio.plantelId, manager);
       if (!['ERROR', 'INCIERTO'].includes(envio.estado)) throw new ConflictException('Solo se reintenta un error o resultado incierto');
       await repo.update(id, { estado: 'PENDIENTE', intentos: 0, proximoIntento: new Date(), error: null });
       await this.bitacora.registrar(user.sub, 'REINTENTAR_COBRANZA', 'cobranza_envio', id, `estado_previo=${envio.estado}; ${motivo.trim()}`, envio.plantelId, manager);

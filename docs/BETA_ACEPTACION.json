@@ -1,6 +1,6 @@
 {
-  "version": "1.43.28",
-  "alcance": "Candidata 1.43.28. Actualización del backend a NestJS 12 y TypeORM 1.",
+  "version": "1.44.1",
+  "alcance": "Candidata 1.44.1. Actualización del backend a NestJS 12 y TypeORM 1",
   "puertas": [
     {
       "id": "ci_ultimo_sha",

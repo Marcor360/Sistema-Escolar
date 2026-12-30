@@ -136,7 +136,7 @@ export class CargosService {
         if (clave) {
           const previo = await cargos.findOne({ where: { claveGeneracion: clave }, lock: { mode: 'pessimistic_write' } });
           if (previo) {
-            await this.scope.validarGestion(user, previo.plantelId);
+            await this.scope.validarGestion(user, previo.plantelId, manager);
             const propio = await manager.getRepository(BitacoraFinanciera).existsBy({
               usuarioId: user.sub, plantelId: previo.plantelId, entidad: 'cargo', entidadId: previo.id, accion: 'CREAR_CARGO',
             });
@@ -181,7 +181,7 @@ export class CargosService {
       const cargos = manager.getRepository(Cargo);
       const cargo = await cargos.findOne({ where: { id }, lock: { mode: 'pessimistic_write' } });
       if (!cargo) throw new NotFoundException('Cargo no encontrado');
-      await this.scope.validarGestion(user, cargo.plantelId);
+      await this.scope.validarGestion(user, cargo.plantelId, manager);
       if (cargo.estatus === 'CANCELADO') throw new ConflictException('El cargo ya está cancelado');
       const pagos = await manager.getRepository(Pago).count({ where: { cargoId: id, estatus: 'CONFIRMADO' } });
       const ordenes = await manager.getRepository(OrdenPago).count({ where: { cargoId: id, estatus: In(['CREADA', 'PENDIENTE']) } });

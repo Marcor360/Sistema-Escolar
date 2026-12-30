@@ -40,7 +40,7 @@ export class BoletasService {
     if (u.roles.includes('ALUMNO')) {
       if (i.alumno.usuarioId !== u.sub) throw new ForbiddenException('Solo puedes consultar tu boleta');
     } else if (u.roles.some((r) => ['SUPERADMIN', 'ADMINISTRATIVO', 'DIRECTOR'].includes(r)))
-      await this.scope.validarGestion(u, i.grupo.plantelId);
+      await this.scope.validarGestion(u, i.grupo.plantelId, m);
     else if (u.roles.includes('MAESTRO')) {
       if (
         !(await m

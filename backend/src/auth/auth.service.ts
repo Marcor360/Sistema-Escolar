@@ -94,9 +94,9 @@ export class AuthService {
     return { accessToken: this.jwt.sign(payload, { expiresIn: '15m' }), refreshToken, usuario: payload };
   }
 
-  private async validarExpediente(usuarioId: number, roles: string[]) {
+  private async validarExpediente(usuarioId: number, roles: string[], manager = this.dataSource.manager) {
     for (const [rol, entidad] of [['ALUMNO', Alumno], ['MAESTRO', Docente]] as const) {
-      if (roles.includes(rol) && !await this.dataSource.getRepository(entidad).findOne({ where: { usuarioId, estatus: 'ACTIVO' } })) {
+      if (roles.includes(rol) && !await manager.getRepository(entidad).findOne({ where: { usuarioId, estatus: 'ACTIVO' } })) {
         throw new UnauthorizedException('El expediente ya no está activo');
       }
     }
@@ -123,7 +123,7 @@ export class AuthService {
       if (!usuario || usuario.activacionPendiente || sesion.version !== usuario.sessionVersion) return null;
       const roles = usuario.roles.map((r) => r.clave);
       if (!(portal === 'WEB' && roles.includes('ALUMNO')) && !roles.some((r) => (ROLES_POR_PORTAL[portal] as string[]).includes(r))) return null;
-      await this.validarExpediente(usuario.id, rolesDeSesion(roles, portal));
+      await this.validarExpediente(usuario.id, rolesDeSesion(roles, portal), manager);
       const tokens = this.emitir(usuario, sesion);
       await sesiones.save(sesion);
       return tokens;

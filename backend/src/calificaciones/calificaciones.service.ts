@@ -34,20 +34,21 @@ export class CalificacionesService {
     private readonly dataSource: DataSource,
   ) {}
 
-  private async validarGrupoMateria(grupoMateriaId: number, user: JwtUser) {
+  private async validarGrupoMateria(grupoMateriaId: number, user: JwtUser, manager?: EntityManager) {
     exigirConsultaAcademica(user);
-    const gm = await this.grupoMaterias.findOne({ where: { id: grupoMateriaId } });
+    const grupoMaterias = manager?.getRepository(GrupoMateria) ?? this.grupoMaterias;
+    const gm = await grupoMaterias.findOne({ where: { id: grupoMateriaId } });
     if (!gm) throw new NotFoundException('Grupo-materia no encontrado');
     if (user.roles.includes('SUPERADMIN')) return gm;
     if (
       esMaestroRestringido(user)
     ) {
-      const docente = await this.docentes.obtenerPorUsuario(user.sub);
+      const docente = await this.docentes.obtenerPorUsuario(user.sub, manager);
       if (gm.docenteId !== docente.id) throw new ForbiddenException('La materia no está asignada a este docente');
       if (!gm.grupo.activo) throw new ForbiddenException('El grupo no está activo');
       return gm;
     }
-    await this.scope.validarGestion(user, gm.grupo.plantelId);
+    await this.scope.validarGestion(user, gm.grupo.plantelId, manager);
     return gm;
   }
 
@@ -59,7 +60,7 @@ export class CalificacionesService {
 
   /** Comparte validación, bloqueos y auditoría con la importación; el llamador controla la transacción. */
   async capturarEnTransaccion(dto: CapturaCalificacionesDto, user: JwtUser, manager: EntityManager, soloValidar = false, esperadas?: Map<number, string>, detalles?: Map<number, string>, aprobacion?: string) {
-    const gm = await this.validarGrupoMateria(dto.grupoMateriaId, user);
+    const gm = await this.validarGrupoMateria(dto.grupoMateriaId, user, manager);
     const ids = [...new Set(dto.items.map((item) => item.alumnoId))];
     {
       const cicloActual = await manager.getRepository(CicloEscolar).findOne({ where: { id: gm.grupo.cicloId }, lock: { mode: 'pessimistic_write' } });
@@ -217,7 +218,7 @@ export class CalificacionesService {
         where: { id: grupoMateriaId }, lock: { mode: 'pessimistic_write' },
       });
       if (!gm) throw new NotFoundException('Grupo-materia no encontrado');
-      await this.scope.validarGestion(user, gm.grupo.plantelId);
+      await this.scope.validarGestion(user, gm.grupo.plantelId, manager);
       gm.grupo.ciclo = cicloActual;
       exigirGrupoVigente(gm.grupo);
       if (parcial === 4 && !esRegimenNuevo(gm)) throw new BadRequestException('La clase histórica tiene tres parciales');

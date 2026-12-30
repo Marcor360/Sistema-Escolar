@@ -106,7 +106,7 @@ export class BibliotecaService {
           .getRepository(Plantel)
           .findOne({ where: { id: carpeta.plantelId }, lock: { mode: 'pessimistic_write' } });
         if (!plantel?.activo) throw new ConflictException('Plantel inactivo');
-        await this.scope.validarGestion(user, carpeta.plantelId);
+        await this.scope.validarGestion(user, carpeta.plantelId, manager);
         const vigente = await manager
           .getRepository(BibliotecaCarpeta)
           .findOneBy({ id: carpeta.id, plantelId: carpeta.plantelId });
@@ -148,7 +148,7 @@ export class BibliotecaService {
       const repo = manager.getRepository(BibliotecaArchivo),
         archivo = await repo.findOne({ where: { id }, lock: { mode: 'pessimistic_write' } });
       if (!archivo) throw new NotFoundException('Archivo no encontrado');
-      await this.scope.validarGestion(user, archivo.plantelId);
+      await this.scope.validarGestion(user, archivo.plantelId, manager);
       await programarLimpieza(manager, archivo.archivoRuta);
       await repo.delete(id);
       return { ok: true };

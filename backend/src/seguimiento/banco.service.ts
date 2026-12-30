@@ -74,7 +74,7 @@ export class BancoService {
       const repo = m.getRepository(MovimientoBancario),
         mov = await repo.findOne({ where: { id }, lock: { mode: 'pessimistic_write' } });
       if (!mov) throw new NotFoundException();
-      await this.scope.validarGestion(user, mov.plantelId);
+      await this.scope.validarGestion(user, mov.plantelId, m);
       if (mov.cargoId && mov.cargoId !== cargoId)
         throw new ConflictException('El movimiento ya está vinculado a otro cargo');
       const cargo = await m.getRepository(Cargo).findOneBy({ id: cargoId, plantelId: mov.plantelId });
