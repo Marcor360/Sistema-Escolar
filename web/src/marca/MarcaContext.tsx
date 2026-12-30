@@ -134,7 +134,6 @@ function aplicarMarca(marca: Marca) {
     } else if (enlace.dataset.escolarFaviconOriginal === undefined) {
       enlace.dataset.escolarFaviconOriginal = enlace.getAttribute('href') ?? '';
     }
-    enlace.type = 'image/png';
     enlace.href = archivosBase + marca.faviconAdministrativoUrl;
   } else if (enlaceActual?.dataset.escolarFaviconAgregado === 'true') {
     enlaceActual.remove();

@@ -200,7 +200,6 @@ function AppInterna({ marca, setMarca }: { marca: Marca; setMarca: (marca: Marca
       } else if (icono.dataset.escolarFaviconOriginal === undefined) {
         icono.dataset.escolarFaviconOriginal = icono.getAttribute('href') ?? '';
       }
-      icono.type = 'image/png';
       icono.href = archivosBase + marca.faviconAlumnoUrl;
     } else if (enlaceActual?.dataset.escolarFaviconAgregado === 'true') {
       enlaceActual.remove();
