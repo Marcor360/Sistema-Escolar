@@ -7,7 +7,7 @@ if (process.env.RUN_DB_INTEGRATION !== '1' || process.env.DB_SYNC !== 'false' ||
   throw new Error('Exige RUN_DB_INTEGRATION=1, DB_SYNC=false y DB_NAME escolar_integration_* nueva; se rechaza producción.');
 }
 const backend = resolve(__dirname, '../../backend');
-const result = spawnSync(process.execPath, [resolve(backend, 'node_modules/jest/bin/jest.js'), '--config', 'jest.integration.config.cjs', '--runInBand'], {
+const result = spawnSync(process.execPath, ['--experimental-vm-modules', resolve(backend, 'node_modules/jest/bin/jest.js'), '--config', 'jest.integration.config.cjs', '--runInBand'], {
   cwd: backend, stdio: 'inherit', env: process.env,
 });
 if (result.error) throw result.error;

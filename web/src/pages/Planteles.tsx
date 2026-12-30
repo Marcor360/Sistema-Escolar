@@ -122,7 +122,6 @@ export default function PlantelesPage() {
     api.get<Plantel>(`/planteles/${trabajo.id}`).then(({data:p})=>{if(vigente)setEdicion({id:p.id,nombre:p.nombre,direccion:p.direccion || '',municipio:p.municipio || '',telefono:p.telefono || '',activo:p.activo});}).catch(err=>{if(vigente)setError(mensajeDeError(err));});
     return()=>{vigente=false;};
     // seleccionar limpia el detalle antes de cada consulta y descarta respuestas antiguas.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [trabajo.id,trabajo.modo,legado,esSuperadmin]);
   useEffect(()=>{setTermino(buscar);},[buscar]);
   const operar = async (accion: () => Promise<unknown>, texto: string) => {

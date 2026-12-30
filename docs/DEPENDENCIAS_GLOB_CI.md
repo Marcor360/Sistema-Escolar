@@ -1,14 +1,15 @@
-# Dependencias de patrones y redirecciones · revisión 1/nov/2026
+# Dependencias de patrones y redirecciones · revisión 30/dic/2026
 
 `follow-redirects` se fija en 1.16.2 (GHSA-mrwp-f3q8-3g9p). Los consumidores
-modernos de `minimatch` (9+) y `glob` (9+) resuelven 11.0.10 y 14.0.7,
+modernos de `minimatch` (9+) y `glob` (9+) resuelven 11.0.31 y 14.0.9,
 respectivamente, con las correcciones oficiales de amplificación de patrones
 y cancelación de recorridos. No se reducen los controles de npm audit.
 
 Los avisos GHSA-g3hv-75wg-m249 y GHSA-3g3m-2fjr-6pw4 incluyen rangos de
 versiones anteriores a la introducción del código descrito. Las APIs antiguas
 de minimatch 3/5 son funciones invocables; glob 7 conserva callbacks y eventos.
-Sustituirlas por sus mayores actuales rompe ESLint, rimraf y ExcelJS.
+Sustituirlas por sus mayores actuales rompe ExcelJS y las herramientas que aún las usan. Web ya no las necesita
+desde ESLint 10.
 
 Se conservan copias locales revisadas de minimatch 3.1.5/5.1.9 y glob 7.2.3.
 **No son parches de seguridad ni publicaciones oficiales**: únicamente cambia

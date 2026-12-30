@@ -1,8 +1,9 @@
 import { Injectable, Logger, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { createHash, randomUUID } from 'crypto';
-import { DataSource, In, IsNull, LessThan, MoreThan, Not } from 'typeorm';
+import { DataSource, In, LessThan, MoreThan } from 'typeorm';
 import { AuthCorreoOutbox, TipoCorreoAcceso } from '../entities/auth-correo-outbox.entity';
+import { BitacoraActividad } from '../entities/bitacora-actividad.entity';
 import { ActivacionToken } from '../entities/activacion-token.entity';
 import { PasswordResetToken } from '../entities/password-reset-token.entity';
 import { Usuario } from '../entities/usuario.entity';
@@ -161,7 +162,7 @@ export class CorreoAccesoOutboxService implements OnModuleInit, OnModuleDestroy 
       });
       this.logger.log(`OUTBOX id=${id} estado=ACEPTADO_PROVEEDOR`);
       if (actualizado.affected === 1 && trabajo.tipo === 'RECUPERACION') {
-        await this.notificarAyudaPlantel(usuario, id).catch(() => this.logger.warn(`OUTBOX id=${id} aviso_plantel_fallido`));
+        await this.notificarAyudaPlantel(usuario).catch(() => this.logger.warn(`OUTBOX id=${id} aviso_plantel_fallido`));
       }
     } catch {
       const trabajo = await repo.findOneBy({ id, claim, estado: 'PROCESANDO' });
@@ -175,14 +176,11 @@ export class CorreoAccesoOutboxService implements OnModuleInit, OnModuleDestroy 
   }
 
   /** Un aviso por cuenta al día: repetir la recuperación no debe llenar el correo del personal. */
-  private async notificarAyudaPlantel(usuario: Usuario, trabajoId: string) {
+  private async notificarAyudaPlantel(usuario: Usuario) {
     if (!usuario.email) return;
-    const avisado = await this.ds.getRepository(AuthCorreoOutbox).existsBy({
-      id: Not(trabajoId), usuarioId: usuario.id, tipo: 'RECUPERACION',
-      // Una solicitud nueva cancela la anterior, aunque su correo ya se haya entregado.
-      estado: In(['ACEPTADO', 'CANCELADO']), intentos: MoreThan(0), errorCodigo: IsNull(),
-      expiraEn: MoreThan(new Date(Date.now() + VIGENCIA_MS - DIA_MS)),
-    });
+    const bitacora = this.ds.getRepository(BitacoraActividad);
+    const aviso = { usuarioId: usuario.id, metodo: 'CORREO', ruta: 'auth/aviso-plantel' };
+    const avisado = await bitacora.existsBy({ ...aviso, createdAt: MoreThan(new Date(Date.now() - DIA_MS)) });
     if (avisado) return;
     const alumno = await this.ds.getRepository(Alumno).findOne({ where: { usuarioId: usuario.id } });
     const asignaciones = alumno ? [] : await this.ds.getRepository(UsuarioPlantel).find({ where: { usuarioId: usuario.id, activo: true } });
@@ -191,7 +189,14 @@ export class CorreoAccesoOutboxService implements OnModuleInit, OnModuleDestroy 
     const responsables = await this.ds.getRepository(UsuarioPlantel).find({ where: { plantelId: In(ids), activo: true }, relations: { usuario: true } });
     const correos = [...new Set(responsables.filter(a => a.usuario.activo && a.usuario.roles.some(r => r.clave === 'ADMINISTRATIVO')).map(a => a.usuario.email))];
     const marca = await this.marca.obtener();
-    for (const email of correos) if (email) await this.correo.enviarEmail(email, 'Apoyo de acceso · Cuenta escolar', plantillaApoyoAcceso(usuario.email, marca));
-
+    let entregado = false;
+    for (const email of correos) if (email) {
+      try {
+        const { simulado } = await this.correo.enviarEmail(email, 'Apoyo de acceso · Cuenta escolar', plantillaApoyoAcceso(usuario.email, marca));
+        entregado ||= !simulado;
+      } catch { this.logger.warn('OUTBOX aviso_plantel_fallido para un responsable'); }
+    }
+    // Solo cuenta el aviso entregado: si falla el envío, la siguiente solicitud lo vuelve a intentar.
+    if (entregado) await bitacora.insert({ ...aviso, createdAt: new Date() });
   }
 }
