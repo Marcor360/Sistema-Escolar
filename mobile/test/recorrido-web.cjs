@@ -342,6 +342,7 @@ const server = http.createServer((req, res) => {
       if (width >= 1000) await page.getByRole('button', { name: 'Cerrar menú principal', exact: true }).click();
       await page.getByRole('tab', { name: 'Inicio del alumno', exact: true }).click();
       await page.getByRole('button', { name: 'Abrir mi perfil', exact: true }).click();
+      await page.getByRole("button", { name: "Preferencias", exact: true }).click();
       const oscuro = page.getByRole("radio", { name: "Oscuro", exact: true });
       await oscuro.click();
       await expect(oscuro).toHaveAttribute("aria-checked", "true");
@@ -351,7 +352,7 @@ const server = http.createServer((req, res) => {
       await expect(page.getByTestId("cabecera-alumno")).toHaveCSS("background-color", "rgb(27, 38, 45)");
       await page.emulateMedia({ colorScheme: "light" });
       await expect(page.getByTestId("cabecera-alumno")).toHaveCSS("background-color", "rgb(255, 255, 255)");
-      await page.getByRole('button', { name: 'Ver recorrido especializado del alumno', exact: true }).click();
+      await page.getByRole('button', { name: 'Ver recorrido de la app', exact: true }).click();
       await page.getByRole('button', { name: 'Ver todos los pasos', exact: true }).click();
       await page.getByRole('button', { name: 'Ir al paso 4: Entregar una actividad', exact: true }).click();
       await page.getByRole('button', { name: 'Ver esta pantalla', exact: true }).click();
@@ -600,6 +601,7 @@ const server = http.createServer((req, res) => {
       await page.getByLabel("Correo institucional", { exact: true }).fill("qa@example.invalid");
       await page.getByLabel("Contraseña", { exact: true }).fill("Qa-password12");
       await page.getByRole("button", { name: "Entrar", exact: true }).click();
+      await page.getByRole("button", { name: "Preferencias", exact: true }).click();
       await expect(page.getByRole("heading", { name: "Apariencia", exact: true })).toBeVisible();
       await page.getByRole("button", {name:"Cerrar sesión",exact:true}).click();
       await expect(page.getByRole("dialog")).toBeVisible();

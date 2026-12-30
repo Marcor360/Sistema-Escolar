@@ -13,6 +13,7 @@ vi.mock("../api/client", () => ({
 vi.mock("./Texto", () => ({ Text: "Text" }));
 vi.mock("../screens/comunes", () => ({ useBase: () => ({ botonAccesible: {}, tarjeta: {} }) }));
 vi.mock("react-native", () => ({
+  ScrollView: "ScrollView",
   View: "View",
   Text: "Text",
   TextInput: "TextInput",

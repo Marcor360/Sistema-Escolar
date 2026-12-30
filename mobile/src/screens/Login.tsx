@@ -1,10 +1,12 @@
 import { useEstilosAlumno, type ColoresAlumno } from "../tema-alumno";
 import { LogoInstitucional } from '../components/LogoInstitucional';
+import { BotonEnlace } from '../components/BotonEnlace';
+import { EnlacesInstitucionales } from '../components/EnlacesInstitucionales';
 import { CampoPassword } from '../components/CampoPassword';
 import { useDisenoAlumno } from "../use-diseno-alumno";
 import { useRef, useState } from "react";
 import {
-  Image, Linking,
+  Image,
   KeyboardAvoidingView,
   Platform,
   ScrollView,
@@ -128,14 +130,11 @@ export default function LoginScreen({ aviso = "" }: { aviso?: string } = {}) {
               {enviando ? "Verificando…" : "Entrar"}
             </Text>
           </TouchableOpacity>
-          <TouchableOpacity style={estilos.controlPassword} disabled={enviando} onPress={() => { setPassword(""); setActivacionVisible(true); }} accessibilityRole="button" accessibilityLabel="Activar mi cuenta por primera vez">
-            <Text>Activar mi cuenta por primera vez</Text>
-          </TouchableOpacity>
-          <TouchableOpacity style={estilos.controlPassword} disabled={enviando} onPress={() => { setPassword(""); setError(""); setRecuperacionVisible(true); }} accessibilityRole="button" accessibilityLabel="¿Olvidaste tu contraseña?"><Text>¿Olvidaste tu contraseña?</Text></TouchableOpacity>
+          <BotonEnlace titulo="Activar mi cuenta por primera vez" centrado deshabilitado={enviando} onPress={() => { setPassword(""); setActivacionVisible(true); }} />
+          <BotonEnlace titulo="¿Olvidaste tu contraseña?" centrado deshabilitado={enviando} onPress={() => { setPassword(""); setError(""); setRecuperacionVisible(true); }} />
           <Text style={estilos.ayuda}>Si no puedes acceder a tu correo institucional, contacta a Control escolar. El personal utiliza el portal web.</Text>
           {!!marca.contactoAlumno && <Text style={estilos.descripcion}>{marca.contactoAlumno}</Text>}
-          {([["Aviso de privacidad", marca.privacidadAlumno], ["Reglamento", marca.reglamentoAlumno], ["Sitio oficial", marca.sitioAlumno]] as const).map(([label,url]) =>
-            url && /^https:\/\//i.test(url) ? <TouchableOpacity key={label} accessibilityRole="link" style={estilos.controlPassword} onPress={() => void Linking.openURL(url).catch(() => setError("No se pudo abrir el enlace institucional."))}><Text>{label}</Text></TouchableOpacity> : null)}
+          <EnlacesInstitucionales alFallar={setError} />
         </View>
       </ScrollView>
     </KeyboardAvoidingView>
@@ -149,11 +148,6 @@ const crearEstilos = (colores: ColoresAlumno) => StyleSheet.create({
     justifyContent: "center",
     padding: espacio.lg,
     paddingVertical: espacio.xxl,
-  },
-  controlPassword: {
-    minHeight: 44,
-    justifyContent: "center",
-    marginBottom: espacio.sm,
   },
   ayuda: {
     color: colores.gris,

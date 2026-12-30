@@ -21,7 +21,7 @@ export function useDisenoAlumno() {
       paddingHorizontal: 0,
       paddingTop: 0,
     },
-    contenidoScroll: { paddingHorizontal: diseno.lateral, paddingTop: 32, paddingBottom: 32 },
+    contenidoScroll: { paddingHorizontal: diseno.lateral, paddingTop: 24, paddingBottom: 32 },
     pantalla: {
       width: "100%" as const,
       maxWidth: ANCHO_MAXIMO_PORTAL,
