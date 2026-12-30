@@ -68,6 +68,14 @@ body {
   object-fit: contain;
   margin: 0 auto;
 }
+/* Fondo oscuro de marca para logos claros sobre superficies claras, también al imprimir. */
+.placa-logo {
+  box-sizing: border-box;
+  padding: 8px;
+  border-radius: 10px;
+  background: var(--pizarra-2);
+  print-color-adjust: exact;
+}
 .lateral-titulo {
   text-align: center;
   font-family: var(--serif);

@@ -1,6 +1,6 @@
 {
-  "version": "1.44.8",
-  "alcance": "Candidata 1.44.8. App móvil: eliminación de cuenta, privacidad, avisos push configurables e interfaz del alumno.",
+  "version": "1.48.1",
+  "alcance": "Candidata 1.48.1. Logos visibles, iconos completos y portales fuera de buscadores.",
   "puertas": [
     {
       "id": "ci_ultimo_sha",

@@ -72,7 +72,7 @@ export function RecursosMarcaPortales() {
     <p className="detalle">El favicon se muestra en la pestaña del navegador. El logo del alumno se muestra en la app y su portal; el institucional funciona como respaldo.</p>
     {recursos.map(({ campo, nombre, ruta, favicon }) => <form key={campo} className="campo" onSubmit={(evento) => void guardar(evento, campo, ruta, favicon)} aria-busy={ocupado === campo}>
       <label htmlFor={'recurso-' + campo}>{nombre}</label>
-      {marca[campo] && <img src={archivosBase + marca[campo]} alt={'Vista previa de ' + nombre} style={{ maxWidth: 110, maxHeight: 80, objectFit: 'contain' }}/>}
+      {marca[campo] && <img className={campo === 'logoAlumnoUrl' ? 'placa-logo' : undefined} src={archivosBase + marca[campo]} alt={'Vista previa de ' + nombre} style={{ maxWidth: 110, maxHeight: 80, objectFit: 'contain' }}/>}
       <input id={'recurso-' + campo} type="file" accept={favicon ? '.png,image/png' : '.png,.jpg,.jpeg,.webp'} disabled={ocupado !== null} onChange={(evento) => seleccionar(campo, evento)} />
       <div className="fila">
         <button className="boton" disabled={ocupado !== null || !archivos[campo]} type="submit">{ocupado === campo ? 'Guardando…' : 'Subir recurso'}</button>

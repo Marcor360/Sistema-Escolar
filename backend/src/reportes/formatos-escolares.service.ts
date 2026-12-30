@@ -18,7 +18,7 @@ import { PeriodoCalificacion } from '../entities/periodo-calificacion.entity';
 import { ReportesService } from './reportes.service';
 import { AlumnosService } from '../alumnos/alumnos.service';
 import { ScopeService } from '../planteles/scope.service';
-import { ConfiguracionService } from '../configuracion/configuracion.service';
+import { ConfiguracionService, nombreLogoPdf } from '../configuracion/configuracion.service';
 import { JwtUser } from '../common/current-user.decorator';
 import { escalaDe, esRegimenNuevo, notaEnEscala, resultadoEvaluacion } from '../common/regimen-evaluacion';
 import { crearActaExcel, crearBoletaExcel } from './formatos-escolares.xlsx';
@@ -31,8 +31,10 @@ export class FormatosEscolaresService {
 
   private async logo():Promise<LogoDocumento|undefined> {
     const marca=await this.marca.obtener();
-    if(!marca.logoUrl || !/^\/uploads\/[A-Za-z0-9._-]+\.(png|jpe?g)$/i.test(marca.logoUrl))return undefined;
-    try {return {buffer:await readFile(join(uploadsPath(),basename(marca.logoUrl))),extension:/\.png$/i.test(marca.logoUrl)?'png':'jpeg'};}
+    if(!marca.logoUrl || !/^\/uploads\/marca-logo-[0-9a-f-]+\.(png|jpe?g|webp)$/i.test(marca.logoUrl))return undefined;
+    // PDFKit y ExcelJS no admiten WebP: se usa la copia PNG que se guarda con el logo.
+    const archivo=/\.webp$/i.test(marca.logoUrl)?nombreLogoPdf(marca.logoUrl):basename(marca.logoUrl);
+    try {return {buffer:await readFile(join(uploadsPath(),archivo)),extension:/\.png$/i.test(archivo)?'png':'jpeg'};}
     catch(error){if((error as NodeJS.ErrnoException).code==='ENOENT')return undefined;throw error;}
   }
 

@@ -1,8 +1,9 @@
 import { CampoPassword } from '../components/CampoPassword';
-import { FormEvent, useEffect, useRef, useState } from 'react';
+import { FormEvent, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext';
-import { api, archivosBase, mensajeDeError } from '../api/client';
+import { api, mensajeDeError } from '../api/client';
+import { LogoMarca } from '../marca/LogoMarca';
 import { useMarca } from '../marca/MarcaContext';
 import { CLAVE_CIERRE } from '../auth/inactividad';
 
@@ -26,8 +27,6 @@ export default function LoginPage() {
     return typeof mensaje === 'string' ? mensaje : '';
   });
   const [enviando, setEnviando] = useState(false);
-  const [logoFallo, setLogoFallo] = useState(false);
-  useEffect(() => setLogoFallo(false), [marca.logoUrl]);
 
   const limpiar = () => { setError(''); setAviso(''); };
 
@@ -116,9 +115,7 @@ export default function LoginPage() {
   return (
     <div className="login-fondo">
       <div className={`login-caja${marca.tamanoLogo === 'GRANDE' ? ' logo-amplio' : ''}`}>
-        {marca.logoUrl && !logoFallo
-          ? <img className="logo-marca" src={archivosBase + marca.logoUrl} alt={marca.nombreInstitucion} onError={() => setLogoFallo(true)} />
-          : <div className="monograma" aria-hidden>{marca.nombreCorto}</div>}
+        <LogoMarca placa />
         <h1>{marca.nombreAdministrativo || 'Sistema Escolar Administrativo'}</h1><p>{marca.nombreInstitucion}</p>
         {marca.mensajeBienvenida && <p className="texto-ayuda" role="note">{marca.mensajeBienvenida}</p>}
         {localStorage.getItem(CLAVE_CIERRE) === 'inactividad' && (

@@ -1,5 +1,8 @@
 import { BoletaRespuesta } from '../entities/boleta-respuesta.entity';
 import { DataSource } from 'typeorm';
+import { mkdtemp, rm, writeFile } from 'fs/promises';
+import { tmpdir } from 'os';
+import { join } from 'path';
 import * as ExcelJS from 'exceljs';
 import { FormatosEscolaresService } from './formatos-escolares.service';
 import { ReportesService } from './reportes.service';
@@ -14,7 +17,7 @@ import { Calificacion } from '../entities/calificacion.entity';
 import { PeriodoCalificacion } from '../entities/periodo-calificacion.entity';
 const estudiante:JwtUser={sub:7,email:'qa@example.invalid',nombre:'QA',roles:['ALUMNO']};
 const administrativo:JwtUser={...estudiante,roles:['ADMINISTRATIVO']};
-function preparar(cerrado=true,completo=true){
+function preparar(cerrado=true,completo=true,logoUrl:string|null=null){
  const usuario={nombre:'QA',apellidoPaterno:'Prueba',apellidoMaterno:'Escolar',nombreCompleto:'QA Prueba Escolar'};
  const alumno={id:1,matricula:'QA001',usuario};
  const grupo={id:5,plantelId:2,nombre:'QA',ciclo:{clave:'2026-01'},plantel:{nombre:'Plantel QA'},carrera:{nombre:'Derecho'},periodoAcademico:{nombre:'Primero'}};
@@ -33,7 +36,7 @@ function preparar(cerrado=true,completo=true){
  const reportes={validarAccesoAClase:jest.fn().mockResolvedValue(gm)},scope={validarGestion:jest.fn().mockResolvedValue(undefined)};
  const service=new FormatosEscolaresService(ds as unknown as DataSource,reportes as unknown as ReportesService,
  {obtenerPorUsuario:jest.fn().mockResolvedValue(alumno)} as unknown as AlumnosService,scope as unknown as ScopeService,
- {obtener:jest.fn().mockResolvedValue({nombreInstitucion:'Institución QA'})} as unknown as ConfiguracionService);
+ {obtener:jest.fn().mockResolvedValue({nombreInstitucion:'Institución QA',logoUrl})} as unknown as ConfiguracionService);
  return {service,ds,scope,reportes,inscripciones,periodos};
 }
 describe('Formatos escolares privados',()=>{
@@ -55,6 +58,17 @@ describe('Formatos escolares privados',()=>{
   const {service}=preparar();const wb=new ExcelJS.Workbook();await wb.xlsx.load(await service.boletaExcel(1,estudiante,8) as never);
   const ws=wb.getWorksheet('Boleta')!;expect(ws.getCell('B8').value).toBe('0311');expect(ws.getCell('D8').value).toBe(7);expect(ws.getCell('G8').value).toBe(60);expect(ws.getCell('E8').value).toBe('');
   expect((await service.boletaPdf(1,estudiante,8)).subarray(0,4).toString()).toBe('%PDF');
+ });
+ it('incluye en Excel y PDF la copia PNG cuando el logo configurado es WebP',async()=>{
+  const directorio=await mkdtemp(join(tmpdir(),'logo-formatos-')),previo=process.env.UPLOADS_DIR;process.env.UPLOADS_DIR=directorio;
+  try{
+   const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==','base64');
+   await writeFile(join(directorio,'marca-logo-1234abcd.png'),png);
+   const {service}=preparar(true,true,'/uploads/marca-logo-1234abcd.webp');
+   const wb=new ExcelJS.Workbook();await wb.xlsx.load(await service.boletaExcel(1,estudiante,8) as never);
+   expect(wb.getWorksheet('Boleta')!.getImages()).toHaveLength(1);
+   expect((await service.boletaPdf(1,estudiante,8)).includes('/Subtype /Image')).toBe(true);
+  }finally{if(previo===undefined)delete process.env.UPLOADS_DIR;else process.env.UPLOADS_DIR=previo;await rm(directorio,{recursive:true,force:true});}
  });
  it('conserva cero en el acta llena y deja las evaluaciones vacías en la plantilla',async()=>{
   const {service,reportes}=preparar();const lleno=new ExcelJS.Workbook(),vacio=new ExcelJS.Workbook();

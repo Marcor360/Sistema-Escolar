@@ -80,7 +80,7 @@ export function LaminaCalendario({
       aria-label="Calendario institucional para imprimir"
     >
       <header className="calendario-cabecera">
-        {marca.logoUrl && <img src={archivosBase + marca.logoUrl} alt={'Logo de ' + marca.nombreInstitucion} />}
+        {marca.logoUrl && <img className="placa-logo" src={archivosBase + marca.logoUrl} alt={'Logo de ' + marca.nombreInstitucion} />}
         <div>
           <p className="calendario-institucion">{marca.nombreInstitucion}</p>
           <h2>Calendario escolar {ciclo.nombre}</h2>

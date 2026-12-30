@@ -1,6 +1,19 @@
 export const MAX_LOGO_PDF_BYTES = 3 * 1024 * 1024;
 
-export async function crearLogoPdfPng(archivo: File): Promise<File> {
+/** Indica si la parte visible del logo es tan clara que se perdería sobre papel blanco. */
+export function esLogoClaro(pixeles: Uint8ClampedArray): boolean {
+  let luz = 0;
+  let opacidad = 0;
+  for (let i = 0; i < pixeles.length; i += 4) {
+    const alfa = pixeles[i + 3];
+    luz += alfa * (0.2126 * pixeles[i] + 0.7152 * pixeles[i + 1] + 0.0722 * pixeles[i + 2]);
+    opacidad += alfa;
+  }
+  return opacidad > 0 && luz / opacidad > 200;
+}
+
+/** PNG para documentos impresos; los logos claros se guardan sobre `fondo`. */
+export async function crearLogoPdfPng(archivo: File, fondo: string): Promise<File> {
   if (archivo.size <= 0 || archivo.size > 20 * 1024 * 1024) {
     throw new Error('El logo original no puede superar los 20 MB.');
   }
@@ -23,6 +36,15 @@ export async function crearLogoPdfPng(archivo: File): Promise<File> {
     const contexto = canvas.getContext('2d');
     if (!contexto) throw new Error('Tu navegador no permite procesar el logo para PDF.');
     contexto.drawImage(imagen, 0, 0, canvas.width, canvas.height);
+    if (esLogoClaro(contexto.getImageData(0, 0, canvas.width, canvas.height).data)) {
+      const { width: ancho, height: alto } = canvas;
+      const margen = Math.round(Math.max(ancho, alto) * 0.06);
+      canvas.width = ancho + margen * 2; // Cambiar el tamaño vacía el lienzo.
+      canvas.height = alto + margen * 2;
+      contexto.fillStyle = fondo;
+      contexto.fillRect(0, 0, canvas.width, canvas.height);
+      contexto.drawImage(imagen, margen, margen, ancho, alto);
+    }
     const png = await new Promise<Blob>((resolve, reject) => {
       canvas.toBlob(resultado => resultado?.type === 'image/png'
         ? resolve(resultado)

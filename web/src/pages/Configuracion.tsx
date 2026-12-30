@@ -84,7 +84,7 @@ export default function ConfiguracionPage() {
     try {
       if (archivo) setMensaje('Optimizando el logotipo a WebP…');
       const webp = archivo ? await optimizarLogo(archivo) : null;
-      const logoPdfPng = archivo ? await crearLogoPdfPng(archivo) : null;
+      const logoPdfPng = archivo ? await crearLogoPdfPng(archivo, colorPrimario) : null;
       setMensaje('');
       await api.put('/configuracion/marca', { nombreInstitucion, nombreAdministrativo, nombrePortalAlumno, nombreCorto, colorPrimario, colorAcento });
       datosInstitucionalesGuardados = true;
@@ -159,7 +159,7 @@ export default function ConfiguracionPage() {
       setArchivo(null); setVistaPrevia(null);
       if (selectorLogo.current) selectorLogo.current.value = '';
       setArchivoRechazado(false); setLogoNoDisponible(false);
-      setMensaje('Logo eliminado; se mostrará el monograma.');
+      setMensaje('Logo eliminado; se mostrará el logo de IUA.');
     } catch (err) {
       setError(mensajeDeError(err));
     } finally {
@@ -188,7 +188,7 @@ export default function ConfiguracionPage() {
       <div className="campo configuracion-logo">
         <label htmlFor="logo">Logo (PNG, JPG o WebP; máximo 20 MB; se optimiza a WebP)</label>
         <input ref={selectorLogo} disabled={guardando} id="logo" type="file" accept=".png,.jpg,.jpeg,.webp" onChange={seleccionarLogo} />
-        {logoVisible && !logoNoDisponible && <img className="logo-marca vista-logo" src={logoVisible} alt="Vista previa del logo" onError={() => setLogoNoDisponible(true)} />}
+        {logoVisible && !logoNoDisponible && <img className="logo-marca vista-logo placa-logo" src={logoVisible} alt="Vista previa del logo" onError={() => setLogoNoDisponible(true)} />}
         {logoNoDisponible && <p role="alert" className="mensaje-error">{vistaPrevia
           ? 'La imagen seleccionada no se puede mostrar. Revisa que sea un archivo de imagen válido.'
           : 'El logotipo guardado no se puede mostrar. Contacta al administrador para verificar el archivo en el servidor.'}</p>}
@@ -231,7 +231,7 @@ export default function ConfiguracionPage() {
       <button type="button" onClick={() => setMovil(!movil)}>Vista previa {movil ? 'de escritorio' : 'móvil'}</button>
       <section aria-label="Vista previa del acceso" style={{maxWidth: movil ? 360 : '100%', padding: 20, backgroundColor: marca.colorPrimario, backgroundImage: marca.fondoAlumnoUrl ? `url(${archivosBase + marca.fondoAlumnoUrl})` : undefined, backgroundSize:'cover'}}>
         <div style={{background:'white',color:'#20313d',padding:18,maxWidth:480,margin:'auto'}}>
-          {(marca.logoAlumnoUrl || marca.logoUrl) && <img alt={marca.nombreInstitucion}
+          {(marca.logoAlumnoUrl || marca.logoUrl) && <img className="placa-logo" alt={marca.nombreInstitucion}
             src={archivosBase + (marca.logoAlumnoUrl || marca.logoUrl)} style={{maxWidth:'100%',height:56,objectFit:'contain'}} />}
           <h3>{valor('bienvenidaAlumno') || marca.nombrePortalAlumno}</h3>
           <p>{valor('descripcionAlumno') || 'Consulta materias, entrega tareas y revisa tus calificaciones y pagos. Ingresa con tu correo institucional.'}</p>

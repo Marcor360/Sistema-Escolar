@@ -31,6 +31,11 @@ async function bootstrap() {
 
   // Encabezados de seguridad
   app.use(helmet({ contentSecurityPolicy: false }));
+  // Ninguna respuesta de la API ni archivo servido debe aparecer en buscadores.
+  app.use((_req: Request, res: Response, next: NextFunction) => {
+    res.setHeader('X-Robots-Tag', 'noindex');
+    next();
+  });
   // Los controladores públicos pueden definir una política explícita; los datos
   // autenticados no se conservan en caché HTTP por defecto.
   app.use((req: Request, res: Response, next: NextFunction) => {
