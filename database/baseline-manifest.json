@@ -79,7 +79,8 @@
         "migracion_revision_resoluciones.sql",
         "migracion_historial_distribucion.sql",
         "migracion_revision_curricular_alumno.sql",
-        "migracion_segundo_factor.sql"
+        "migracion_segundo_factor.sql",
+        "migracion_horarios_clase.sql"
       ]
     },
     "sqlserver": {
@@ -159,7 +160,8 @@
         "migracion_revision_resoluciones.sql",
         "migracion_historial_distribucion.sql",
         "migracion_revision_curricular_alumno.sql",
-        "migracion_segundo_factor.sql"
+        "migracion_segundo_factor.sql",
+        "migracion_horarios_clase.sql"
       ]
     }
   }

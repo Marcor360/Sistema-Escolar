@@ -1,5 +1,6 @@
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { DataSource, EntityManager, In } from 'typeorm';
+import { bloquearHorariosDelCiclo, exigirDocenteDisponible } from '../horarios/choques-horario';
 import { Alumno, BitacoraAcademica, CicloEscolar, Docente, Grupo, GrupoMateria, Inscripcion, Materia, Plantel, ProgramaEspecial, UsuarioPlantel } from '../entities';
 import { JwtUser } from '../common/current-user.decorator';
 import { PaginacionDto } from '../common/paginacion.dto';
@@ -101,6 +102,7 @@ export class ProgramasEspecialesService {
       const actual = await repo.findOneBy({ id: claseId, grupoId });
       if (!actual) throw new NotFoundException('Asignatura especial no encontrada');
       if (actual.materiaId !== dto.materiaId) throw new ConflictException('La asignatura es inmutable; selecciona la clase correcta');
+      await exigirDocenteDisponible(m, { id: claseId, grupoId, cicloId: p.cicloId }, dto.docenteId);
       await repo.update(claseId, { docenteId: dto.docenteId });
       return { id: claseId, grupoId, materiaId: actual.materiaId, docenteId: dto.docenteId };
     }
@@ -138,6 +140,7 @@ export class ProgramasEspecialesService {
   async agregarAsignatura(id: number, dto: AsignaturaEspecialDto, u: JwtUser, claseId?: number) {
     const anterior = await this.contextoGrupo(id, u);
     return this.transaccion(async (m) => {
+      if (claseId) await bloquearHorariosDelCiclo(m, anterior.cicloId);
       const p = await this.bloquear(m, anterior.programaEspecialId!, u);
       const g = await m.getRepository(Grupo).findOneOrFail({ where: { id }, lock: { mode: 'pessimistic_write' } });
       exigirGrupoConfigurable(g);
