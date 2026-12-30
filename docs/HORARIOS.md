@@ -23,7 +23,7 @@ Las capturas de un mismo ciclo se procesan una por una: la fila del ciclo se blo
 | Consultar horario de un grupo | Sus planteles | Todos | No | No |
 | Consultar horario propio | No | No | Sus clases | Sus grupos y recursamientos activos |
 
-DIRECTOR y FINANZAS no tienen acceso. El horario propio solo incluye el ciclo vigente.
+DIRECTOR consulta los horarios y salones de sus planteles sin modificarlos. FINANZAS no tiene acceso. El horario propio solo incluye el ciclo vigente.
 
 ## Dónde se usa
 

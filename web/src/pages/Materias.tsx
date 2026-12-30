@@ -1,3 +1,4 @@
+import { SoloEdicion, usePuedeVer } from '../auth/SoloConsulta';
 import { useModuloTrabajo } from '../components/ModuloTrabajo';
 import { ContextosMateria } from '../components/ContextosMateria';
 import { Link, useSearchParams } from 'react-router-dom';
@@ -23,7 +24,7 @@ export default function MateriasPage() {
   const trabajo = useModuloTrabajo(enviando), modo = trabajo.modo, legado = modo === 'legado';
   const consultaMaterias = legado || modo === 'consulta', consultaCiclos = legado || modo === 'ciclos';
   const [contextosId, setContextosId] = useState<number | null>(null);
-  const [resumen, setResumen] = useState<ResumenCierre | null>(null); const { tieneRol } = useAuth();
+  const [resumen, setResumen] = useState<ResumenCierre | null>(null); const { tieneRol } = useAuth(), puedeVer = usePuedeVer();
   const [cargandoCatalogos, setCargandoCatalogos] = useState(true);
   const [params, setParams] = useSearchParams();
   const pagina = Math.max(1, Number(params.get('pagina')) || 1);
@@ -109,9 +110,9 @@ export default function MateriasPage() {
     <button type="button" disabled={cargandoCatalogos} onClick={() => void cargar()}>Actualizar catálogo</button>
     {cargandoCatalogos && <p role="status">Cargando catálogo…</p>}
     </>}
-    {consultaMaterias && <><p><Link className="boton secundario" to="/operaciones?vista=importar&tipo=MATERIAS">Importar materias desde CSV o Excel</Link></p><div className="tabla-contenedor" role="region" aria-label="Catálogo de materias" tabIndex={0}><table className="tabla tabla-adaptable" aria-busy={cargandoCatalogos}><caption className="solo-lector">Claves, nombres, créditos y acciones del catálogo académico</caption><thead><tr><th scope="col">Clave</th><th scope="col">Materia</th><th scope="col">Créditos</th><th scope="col">Tipo</th><th scope="col">Acciones</th></tr></thead><tbody>{materias.map((m) => <tr key={m.id}><td data-etiqueta="Clave">{m.clave}</td><td data-etiqueta="Materia">{m.nombre}</td><td data-etiqueta="Créditos">{m.creditos}</td><td data-etiqueta="Tipo">{m.tipo ?? 'Sin clasificar'}</td><td data-etiqueta="Acciones">
+    {consultaMaterias && <><SoloEdicion><p><Link className="boton secundario" to="/operaciones?vista=importar&tipo=MATERIAS">Importar materias desde CSV o Excel</Link></p></SoloEdicion><div className="tabla-contenedor" role="region" aria-label="Catálogo de materias" tabIndex={0}><table className="tabla tabla-adaptable" aria-busy={cargandoCatalogos}><caption className="solo-lector">Claves, nombres, créditos y acciones del catálogo académico</caption><thead><tr><th scope="col">Clave</th><th scope="col">Materia</th><th scope="col">Créditos</th><th scope="col">Tipo</th><th scope="col">Acciones</th></tr></thead><tbody>{materias.map((m) => <tr key={m.id}><td data-etiqueta="Clave">{m.clave}</td><td data-etiqueta="Materia">{m.nombre}</td><td data-etiqueta="Créditos">{m.creditos}</td><td data-etiqueta="Tipo">{m.tipo ?? 'Sin clasificar'}</td><td data-etiqueta="Acciones">
       {tieneRol('ADMINISTRATIVO') && <button disabled={enviando} onClick={async () => { if (!legado) trabajo.ir('editar',m.id); setEditarMateria(m.id); setFormMateria({ clave: m.clave, nombre: m.nombre, creditos: String(m.creditos), tipo: m.tipo ?? '' }); }}>Editar</button>}
-      {tieneRol('ADMINISTRATIVO', 'FINANZAS') && <button onClick={() => { if (legado) setContextosId(m.id); else trabajo.ir('contextos',m.id); }}>Planes y periodos</button>}
+      {puedeVer('ADMINISTRATIVO', 'FINANZAS') && <button onClick={() => { if (legado) setContextosId(m.id); else trabajo.ir('contextos',m.id); }}>Planes y periodos</button>}
       {tieneRol('SUPERADMIN') && <button disabled={enviando} onClick={async () => { if (await confirmacion.solicitar(`¿Desactivar ${m.nombre}? El historial se conserva.`)) void operar(async () => { await api.delete(`/academico/materias/${m.id}`); }); }}>Desactivar</button>}
     </td></tr>)}{!cargandoCatalogos && !error && !materias.length && <tr><td colSpan={5} className="vacio">No hay materias para esta búsqueda. Ajusta el texto o registra una materia.</td></tr>}</tbody></table></div>
     </>}

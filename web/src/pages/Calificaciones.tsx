@@ -1,3 +1,4 @@
+import { SoloEdicion } from '../auth/SoloConsulta';
 import { PropuestasFinal, type PropuestaFinal } from '../components/PropuestasFinal';
 import { DetallePonderacion } from '../components/DetallePonderacion';
 import { PonderacionCalificaciones } from '../components/PonderacionCalificaciones';
@@ -112,7 +113,7 @@ export default function CalificacionesPage() {
       <div><dt>Nivel académico</dt><dd>{clase.grupo.nivel?.nombre ?? 'Sin nivel registrado'}</dd></div><div><dt>Carrera</dt><dd>{clase.grupo.carrera?.nombre ?? 'Sin carrera registrada'}</dd></div><div><dt>Plan de estudios</dt><dd>{clase.grupo.carrera?.versionPlan ?? 'Sin plan registrado'}</dd></div>
       <div><dt>Periodo académico</dt><dd>{clase.grupo.periodoAcademico?.nombre ?? 'Sin periodo registrado'}</dd></div><div><dt>Turno</dt><dd>{clase.grupo.turno ?? 'Sin turno registrado'}</dd></div>
     </dl><p>Evaluación seleccionada: {parcial === '0' ? (nuevo ? 'Final propuesta y aprobación' : 'Final independiente') : `Parcial ${parcial}`}. {nuevo ? 'Escala 0 a 10; mínima aprobatoria 6. Cuatro parciales mensuales. Sin redondeo automático.' : 'Se conserva la escala actual de 0 a 100.'}</p></section>}
-    {!legado && clase && <div className="fila">{trabajo.modo!=='nuevo' && <button type="button" disabled={ocupado} onClick={()=>trabajo.ir('nuevo')}>Capturar esta evaluación</button>}{trabajo.modo!=='importar' && <button type="button" disabled={ocupado} onClick={()=>trabajo.ir('importar')}>Importar esta evaluación</button>}</div>}
+    <SoloEdicion>{!legado && clase && <div className="fila">{trabajo.modo!=='nuevo' && <button type="button" disabled={ocupado} onClick={()=>trabajo.ir('nuevo')}>Capturar esta evaluación</button>}{trabajo.modo!=='importar' && <button type="button" disabled={ocupado} onClick={()=>trabajo.ir('importar')}>Importar esta evaluación</button>}</div>}</SoloEdicion>
     {claseId && <ActaEscolar key={`${claseId}-${parcial}`} claseId={claseId} parcial={parcial} />}
     {claseId && (legado || importando) && <div onChangeCapture={()=>setBorradorImportacion(true)}><ImportarCalificaciones claseId={claseId} parcial={parcial} deshabilitado={ocupado || periodo?.estatus === 'CERRADO'} alConfirmar={() => { setBorradorImportacion(false);trabajo.guardado(); void cargarAlumnos(); }} /></div>}
     {periodo && <section className="panel"><p role="status">Periodo {periodo.estatus.toLowerCase()} · Inscritos: {periodo.inscritos} · Capturados: {periodo.capturados} · Faltantes: {periodo.faltantes}</p>

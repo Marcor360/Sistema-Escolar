@@ -78,3 +78,14 @@ it('registra y desactiva salones del plantel del grupo', async () => {
   fireEvent.click(screen.getByLabelText('Desactivar Aula 1'));
   await waitFor(() => expect(patch).toHaveBeenCalledWith('/horarios/salones/5', { activo: false }));
 });
+
+it.each([[['DIRECTOR']], [['DIRECTOR', 'MAESTRO']]])('%s consulta los grupos sin controles de captura', async (roles) => {
+  auth.roles = roles;
+  abrir();
+  await screen.findByText('Centro · 2026 · 1A');
+  fireEvent.change(screen.getByLabelText('Grupo'), { target: { value: '2' } });
+  await screen.findByText('Semana del grupo 1A');
+  expect(screen.queryByText('Agregar al horario')).toBeNull();
+  expect(screen.queryByText('Agregar salón')).toBeNull();
+  expect(screen.queryByText('Editar')).toBeNull();
+});

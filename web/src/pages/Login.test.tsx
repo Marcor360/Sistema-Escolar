@@ -3,7 +3,8 @@ import { MemoryRouter } from 'react-router-dom';
 import { afterEach, expect, it, vi } from 'vitest';
 import Login from './Login';
 import { api } from '../api/client';
-vi.mock('../auth/AuthContext', () => ({ useAuth: () => ({ login: vi.fn() }) }));
+const acceso = vi.hoisted(() => ({ login: vi.fn(), verificarSegundoFactor: vi.fn() }));
+vi.mock('../auth/AuthContext', () => ({ useAuth: () => acceso }));
 vi.mock('../marca/MarcaContext', () => ({ useMarca: () => ({ marca: { nombreInstitucion: 'Escuela', logoUrl: null } }) }));
 afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 it('solicita activación sin acreditar entrega, conserva errores y vuelve al login tras activar', async () => {
@@ -56,4 +57,22 @@ it('guía la recuperación, normaliza el código y borra los secretos al termina
   await screen.findByRole('button',{name:'Entrar'});
   expect(post).toHaveBeenLastCalledWith('/auth/reset-password',{token:'a'.repeat(32),password:'Nueva_Segura_42!'});
   expect(screen.getByLabelText('Contraseña').getAttribute('value')).toBe('');
+});
+
+it('pide el segundo paso, conserva el desafío si el código falla y descarta la contraseña', async () => {
+  acceso.login.mockResolvedValue('desafio-1');
+  acceso.verificarSegundoFactor.mockRejectedValueOnce(new Error('Código inválido')).mockResolvedValueOnce(undefined);
+  render(<MemoryRouter><Login /></MemoryRouter>);
+  fireEvent.change(screen.getByLabelText('Correo institucional'), { target: { value: 'direccion@example.test' } });
+  fireEvent.change(screen.getByLabelText('Contraseña'), { target: { value: 'Clave_Segura_42!' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Entrar' }));
+  fireEvent.change(await screen.findByLabelText('Código de verificación'), { target: { value: '000000' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Verificar y entrar' }));
+  await screen.findByRole('alert');
+  fireEvent.change(screen.getByLabelText('Código de verificación'), { target: { value: 'ABCDE-FGHIJ' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Verificar y entrar' }));
+  await waitFor(() => expect(acceso.verificarSegundoFactor.mock.calls).toEqual([['desafio-1', '000000'], ['desafio-1', 'ABCDE-FGHIJ']]));
+  await waitFor(() => expect((screen.getByRole('button', { name: 'Verificar y entrar' }) as HTMLButtonElement).disabled).toBe(false));
+  fireEvent.click(screen.getByRole('button', { name: 'Volver a iniciar sesión' }));
+  expect((screen.getByLabelText('Contraseña') as HTMLInputElement).value).toBe('');
 });

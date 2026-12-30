@@ -1,5 +1,6 @@
 import { FormEvent, useState } from 'react';
 import { api, mensajeDeError } from '../api/client';
+import { SoloEdicion } from '../auth/SoloConsulta';
 
 export interface Salon { id: number; nombre: string; capacidad: number | null; activo: boolean }
 
@@ -41,7 +42,7 @@ export function SalonesPlantel({ plantelId, salones, alCambiar }: { plantelId: n
   return (
     <details className="panel">
       <summary>Salones del plantel ({salones.length})</summary>
-      <form className="fila" onSubmit={guardar}>
+      <SoloEdicion><form className="fila" onSubmit={guardar}>
         <div className="campo">
           <label htmlFor="salon-nombre">Nombre del salón</label>
           <input id="salon-nombre" required maxLength={60} value={form.nombre} onChange={(e) => setForm({ ...form, nombre: e.target.value })} />
@@ -52,25 +53,25 @@ export function SalonesPlantel({ plantelId, salones, alCambiar }: { plantelId: n
         </div>
         <button className="boton" disabled={enviando}>{editando ? 'Guardar salón' : 'Agregar salón'}</button>
         {editando && <button type="button" className="boton secundario" disabled={enviando} onClick={() => abrir(null)}>Cancelar edición</button>}
-      </form>
+      </form></SoloEdicion>
       {error && <p className="mensaje-error" role="alert">{error}</p>}
       {salones.length > 0 && (
         <div className="tabla-contenedor">
           <table className="tabla">
-            <thead><tr><th>Salón</th><th>Capacidad</th><th>Estado</th><th>Acciones</th></tr></thead>
+            <thead><tr><th>Salón</th><th>Capacidad</th><th>Estado</th><SoloEdicion><th>Acciones</th></SoloEdicion></tr></thead>
             <tbody>
               {salones.map((salon) => (
                 <tr key={salon.id}>
                   <td>{salon.nombre}</td>
                   <td>{salon.capacidad ?? 'Sin definir'}</td>
                   <td>{salon.activo ? 'Activo' : 'Inactivo'}</td>
-                  <td className="acciones">
+                  <SoloEdicion><td className="acciones">
                     <button type="button" className="boton secundario" aria-label={`Editar ${salon.nombre}`} disabled={enviando} onClick={() => abrir(salon)}>Editar</button>
                     <button type="button" className="boton secundario" aria-label={`${salon.activo ? 'Desactivar' : 'Activar'} ${salon.nombre}`} disabled={enviando}
                       onClick={() => void ejecutar(() => api.patch(`/horarios/salones/${salon.id}`, { activo: !salon.activo }))}>
                       {salon.activo ? 'Desactivar' : 'Activar'}
                     </button>
-                  </td>
+                  </td></SoloEdicion>
                 </tr>
               ))}
             </tbody>

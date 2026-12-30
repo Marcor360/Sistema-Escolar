@@ -1,3 +1,4 @@
+import { SoloEdicion } from '../../auth/SoloConsulta';
 import { SeguimientoCobranza } from '../../components/SeguimientoCobranza';
 import { pesos, selloDeCargo } from '../../utils/formato';
 import { Paginador } from '../../components/Paginador';
@@ -16,7 +17,7 @@ cargarAdeudos: (pagina?: number) => Promise<void>;
 }
 export function PanelAdeudos({ enviando, enviarAvisos, descargarExcel, descargarEstadoCuenta, descargarBajas, adeudos, corregir, totalAdeudos, paginaAdeudos, cargarAdeudos }: Props) { return (<div id="panel-adeudos" role="tabpanel" aria-labelledby="tab-adeudos" tabIndex={0}>
           <div className="acciones" style={{ marginBottom: 14 }}>
-            <button disabled={enviando} className="boton" onClick={enviarAvisos}>Programar avisos de cobranza</button>
+            <SoloEdicion><button disabled={enviando} className="boton" onClick={enviarAvisos}>Programar avisos de cobranza</button></SoloEdicion>
             <button className="boton secundario" onClick={descargarExcel}>Descargar Excel de adeudos</button>
             <button className="boton secundario" onClick={descargarBajas}>Descargar bajas actuales (Excel)</button>
           </div>
@@ -31,7 +32,7 @@ export function PanelAdeudos({ enviando, enviarAvisos, descargarExcel, descargar
                   <td className="derecha monto">{pesos(c.total)}</td>
                   <td className="derecha monto">{pesos(c.pagado)}</td>
                   <td className="derecha monto"><b>{pesos(c.saldo)}</b></td>
-                  <td><span className={`sello ${selloDeCargo(c.estatus)}`}>{c.estatus}</span></td><td><button onClick={() => void descargarEstadoCuenta(c.alumno.id)}>Descargar PDF</button></td><td>{c.estatus !== 'CANCELADO' && <button disabled={enviando} onClick={() => corregir('cargos', c.id)}>Cancelar cargo</button>}</td>
+                  <td><span className={`sello ${selloDeCargo(c.estatus)}`}>{c.estatus}</span></td><td><button onClick={() => void descargarEstadoCuenta(c.alumno.id)}>Descargar PDF</button></td><td><SoloEdicion>{c.estatus !== 'CANCELADO' && <button disabled={enviando} onClick={() => corregir('cargos', c.id)}>Cancelar cargo</button>}</SoloEdicion></td>
                 </tr>
               ))}
               {adeudos.length === 0 && <tr><td className="vacio" colSpan={9}>Sin adeudos: todos los cargos están cubiertos.</td></tr>}

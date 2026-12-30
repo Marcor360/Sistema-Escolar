@@ -1,3 +1,4 @@
+import { SoloEdicion } from '../../auth/SoloConsulta';
 import { FormEvent, useEffect, useRef, useState } from 'react';
 import { api, mensajeDeError } from '../../api/client';
 import { useConfirmacion } from '../../components/useConfirmacion';
@@ -109,7 +110,7 @@ export function ConservacionAlumno({ alumnoId, egresoLegado, ciclos, alConciliar
           {!revision.ciclos.length && <p>Sin adjuntos referenciados en entregas.</p>}
         </div>
       )}
-      {egresoLegado && (
+      <SoloEdicion>{egresoLegado && (
         <form onSubmit={conciliar}>
           <fieldset disabled={ocupado}>
             <legend>Conciliar egreso anterior</legend>
@@ -161,7 +162,7 @@ export function ConservacionAlumno({ alumnoId, egresoLegado, ciclos, alConciliar
             </button>
           </fieldset>
         </form>
-      )}
+      )}</SoloEdicion>
     </section>
   );
 }

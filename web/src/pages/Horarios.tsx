@@ -1,6 +1,7 @@
 import { FormEvent, useState } from 'react';
 import { api, mensajeDeError } from '../api/client';
 import { useAuth } from '../auth/AuthContext';
+import { SoloConsulta, SoloEdicion, usePuedeVer, useSoloConsulta } from '../auth/SoloConsulta';
 import { Encabezado } from '../components/Encabezado';
 import { DIAS_SEMANA, HorarioSemanal, SesionHorario } from '../components/HorarioSemanal';
 import { Salon, SalonesPlantel } from '../components/SalonesPlantel';
@@ -18,6 +19,7 @@ const SIN_DATOS: DatosGrupo = { clases: [], sesiones: [], salones: [] };
 export default function HorariosPage() {
   const { sesion } = useAuth();
   const roles = sesion?.roles ?? [];
+  const puedeVer = usePuedeVer();
   // Superadmin administra horarios, pero solo docentes y alumnos tienen uno propio.
   const tienePropio = roles.includes('MAESTRO') || roles.includes('ALUMNO');
   const administra = roles.includes('ADMINISTRATIVO') || roles.includes('SUPERADMIN');
@@ -25,7 +27,7 @@ export default function HorariosPage() {
     <>
       <Encabezado titulo="Horarios" detalle="Clases de la semana por día, hora y salón" />
       {tienePropio && <MiHorario esDocente={roles.includes('MAESTRO')} />}
-      {administra && <HorariosPorGrupo />}
+      {puedeVer('ADMINISTRATIVO') && <SoloConsulta activa={!administra}><HorariosPorGrupo /></SoloConsulta>}
     </>
   );
 }
@@ -75,6 +77,7 @@ function EditorGrupo({ grupo }: { grupo: Grupo }) {
   const [errorOperacion, setErrorOperacion] = useState('');
   const [mensaje, setMensaje] = useState('');
   const confirmacion = useConfirmacion();
+  const soloConsulta = useSoloConsulta();
   const cambiar = (campo: keyof typeof VACIO) => (e: { target: { value: string } }) => setForm({ ...form, [campo]: e.target.value });
 
   const ejecutar = async (operacion: () => Promise<unknown>, exito: string) => {
@@ -123,7 +126,7 @@ function EditorGrupo({ grupo }: { grupo: Grupo }) {
   return (
     <>
       {confirmacion.elemento}
-      <section className="panel">
+      <SoloEdicion><section className="panel">
         <h2>{editando ? 'Editar clase del horario' : 'Agregar clase al horario'}</h2>
         {datos.clases.length === 0 ? <p>Este grupo no tiene materias asignadas. Asígnalas en Grupos para programar su horario.</p> : (
           <form onSubmit={guardar} aria-busy={enviando}>
@@ -169,13 +172,13 @@ function EditorGrupo({ grupo }: { grupo: Grupo }) {
         )}
         {errorOperacion && <p className="mensaje-error" role="alert">{errorOperacion}</p>}
         {mensaje && <p className="mensaje-ok" role="status">{mensaje}</p>}
-      </section>
+      </section></SoloEdicion>
       <section className="panel">
         <h2>Semana del grupo {grupo.nombre}</h2>
         <HorarioSemanal
           sesiones={datos.sesiones}
           detalle={(s) => [s.docente ?? 'Sin docente', s.salon]}
-          acciones={(s) => (
+          acciones={soloConsulta ? undefined : (s) => (
             <span className="acciones">
               <button type="button" className="boton secundario" disabled={enviando} aria-label={`Editar ${s.materia}, ${DIAS_SEMANA[s.diaSemana - 1]} ${s.inicio}`} onClick={() => editar(s)}>Editar</button>
               <button type="button" className="boton secundario" disabled={enviando} aria-label={`Quitar ${s.materia}, ${DIAS_SEMANA[s.diaSemana - 1]} ${s.inicio}`} onClick={() => void quitar(s)}>Quitar</button>

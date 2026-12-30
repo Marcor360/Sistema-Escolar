@@ -13,12 +13,14 @@ export function registrarHorarios(ctx: ContextoIntegracion) {
       clave: 'HR' + ctx.sufijo, nombre: 'Ciclo horarios', fechaInicio: `${anio}-01-01`, fechaFin: `${anio}-12-31`, activo: true, estado: 'ACTIVO',
     });
     const passwordHash = await bcrypt.hash('Integracion_Segura_42!', 4);
+    const roles = ds.getRepository(Rol);
+    if (!await roles.findOneBy({ clave: 'DIRECTOR' })) await roles.save({ clave: 'DIRECTOR', nombre: 'Director' });
     const cuenta = async (clave: string, rol: string, plantelId: number) => {
       const email = `hr_${clave}_${ctx.sufijo}@example.invalid`;
       ctx.passwords.set(email, 'Integracion_Segura_42!');
       const usuario = await ds.getRepository(Usuario).save({
         email, nombre: 'Horario', apellidoPaterno: clave, passwordHash, activo: true,
-        roles: await ds.getRepository(Rol).findBy({ clave: In([rol]) }),
+        roles: await roles.findBy({ clave: In([rol]) }),
       });
       if (rol !== 'ALUMNO') await ds.getRepository(UsuarioPlantel).save({ usuarioId: usuario.id, plantelId, activo: true });
       return usuario;
@@ -95,6 +97,12 @@ export function registrarHorarios(ctx: ContextoIntegracion) {
     expect((await ctx.api(`/horarios?grupoId=${g1.id}`, { token: admin })).data).toHaveLength(2);
     expect((await ctx.api(`/horarios?grupoId=${g1.id}`, { token: adminB })).response.status).toBe(403);
 
+    // Dirección consulta su plantel sin modificarlo.
+    const director = await ctx.emitirToken((await cuenta('director', 'DIRECTOR', ctx.plantelId)).email);
+    const directorB = await ctx.emitirToken((await cuenta('directorB', 'DIRECTOR', ctx.otroPlantelId)).email);
+    expect((await ctx.api(`/horarios?grupoId=${g1.id}`, { token: director })).data).toHaveLength(2);
+    expect((await ctx.api(`/horarios?grupoId=${g1.id}`, { token: directorB })).response.status).toBe(403);
+    expect((await enviar('/horarios', { ...base, diaSemana: 3 }, director)).response.status).toBe(403);
     expect((await enviar(`/horarios/${libre.data.id}`, undefined, adminB, 'DELETE')).response.status).toBe(403);
     expect((await enviar(`/horarios/${libre.data.id}`, undefined, admin, 'DELETE')).response.status).toBe(200);
     // Un ciclo cerrado conserva su horario sin cambios.
