@@ -1,3 +1,4 @@
+import { SoloEdicion } from '../../auth/SoloConsulta';
 import type * as React from 'react';
 import { FormEvent } from 'react';
 import { pesos } from '../../utils/formato';
@@ -47,7 +48,7 @@ export function PanelPagos({ vista = 'legado', registrarPago, formPago, setFormP
                   <td className="derecha monto">{pesos(p.monto)}</td>
                   <td>{p.metodo}</td>
                   <td>{p.referencia ?? '—'}</td>
-                  <td><span className={`sello ${p.estatus === 'CONFIRMADO' ? 'ok' : 'aviso'}`}>{p.estatus}</span></td><td>{p.estatus === 'CONFIRMADO' && p.metodo !== 'PASARELA' && <button disabled={enviando} onClick={() => corregir('pagos', p.id)}>Anular pago</button>}</td>
+                  <td><span className={`sello ${p.estatus === 'CONFIRMADO' ? 'ok' : 'aviso'}`}>{p.estatus}</span></td><td><SoloEdicion>{p.estatus === 'CONFIRMADO' && p.metodo !== 'PASARELA' && <button disabled={enviando} onClick={() => corregir('pagos', p.id)}>Anular pago</button>}</SoloEdicion></td>
                 </tr>
               ))}
               {resultadoPagos.datos.length === 0 && <tr><td className="vacio" colSpan={6}>Sin pagos registrados.</td></tr>}

@@ -1,3 +1,4 @@
+import { SoloEdicion } from '../auth/SoloConsulta';
 import { useConfirmacion } from './useConfirmacion';
 import { FormEvent, useCallback, useEffect, useState } from 'react';
 import { api, mensajeDeError } from '../api/client';
@@ -37,7 +38,7 @@ export function Conciliacion() {
     {error && <p role="alert" className="mensaje-error">{error}</p>}{mensaje && <p role="status" className="mensaje-ok">{mensaje}</p>}
     <div className="tabla-contenedor" role="region" aria-label="Incidencias de conciliación" tabIndex={0}><table className="tabla"><thead><tr><th>Referencia</th><th>Alumno</th><th>Monto</th><th>Fecha</th><th>Estado / motivo</th><th>Resolución</th></tr></thead><tbody>
       {resultado.datos.map((i) => <tr key={i.id}><td>{i.referencia}</td><td>{i.matricula}</td><td>{pesos(i.monto)}</td><td>{new Date(i.fecha).toLocaleString('es-MX')}</td><td>{i.estatus} · {i.motivo}</td>
-        <td><button disabled={enviando} onClick={() => { setSeleccion(i); setMotivo(''); setCargoId(''); }}>Revisar</button></td></tr>)}
+        <td><SoloEdicion><button disabled={enviando} onClick={() => { setSeleccion(i); setMotivo(''); setCargoId(''); }}>Revisar</button></SoloEdicion></td></tr>)}
       {!resultado.datos.length && <tr><td colSpan={6}>Sin incidencias pendientes.</td></tr>}
     </tbody></table></div><Paginador total={resultado.total} pagina={pagina} porPagina={10} onCambio={setPagina} />
     {seleccion && <form onSubmit={resolver}><h3>Resolver {seleccion.referencia}</h3>

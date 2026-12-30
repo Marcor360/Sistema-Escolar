@@ -10,6 +10,8 @@ export interface JwtUser {
   sid?: string;
   kind?: 'ACCESS';
   passwordChangeRequired?: boolean;
+  /** Su rol exige verificación en dos pasos y todavía no la activa. */
+  segundoFactorPendiente?: boolean;
 }
 
 export const CurrentUser = createParamDecorator(

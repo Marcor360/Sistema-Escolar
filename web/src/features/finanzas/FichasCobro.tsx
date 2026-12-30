@@ -1,3 +1,4 @@
+import { SoloEdicion } from '../../auth/SoloConsulta';
 import { FormEvent, useRef, useState } from 'react';
 import { api, mensajeDeError } from '../../api/client';
 import { pesos } from '../../utils/formato';
@@ -45,7 +46,7 @@ export function FichasCobro() {
       <p><strong>Saldo: {pesos(ficha.saldo)}</strong></p>
       {ficha.banco?<p>BBVA · {ficha.banco.titular} · Cuenta: {ficha.banco.cuenta}</p>:<p role="status">Sin cuenta BBVA habilitada. SUPERADMIN debe configurarla.</p>}
       <button type="button" className="boton" disabled={ocupado||!ficha.banco||ficha.estatus==='CANCELADO'} onClick={()=>void pdf()}>Descargar ficha PDF</button>
-      {ficha.saldo>0&&ficha.estatus!=='CANCELADO'&&<form onSubmit={registrar} className="panel">
+      <SoloEdicion>{ficha.saldo>0&&ficha.estatus!=='CANCELADO'&&<form onSubmit={registrar} className="panel">
         <h3>Aplicar un pago verificado</h3>
         <div className="fila">
           <div className="campo"><label htmlFor="ficha-monto">Monto verificado (MXN)</label><input id="ficha-monto" required type="number" min="0.01" max={ficha.saldo} step="0.01" value={monto} onChange={e=>{setMonto(e.target.value);setConfirmado(false);}}/></div>
@@ -54,7 +55,7 @@ export function FichasCobro() {
         </div>
         <label><input required type="checkbox" checked={confirmado} onChange={e=>setConfirmado(e.target.checked)}/>Confirmo que cotejé el depósito y sus fondos de manera independiente.</label>
         <button className="boton" disabled={ocupado||!confirmado}>Registrar pago confirmado</button>
-      </form>}
+      </form>}</SoloEdicion>
     </div>}
     {error&&<p role="alert" className="mensaje-error">{error}</p>}
     {exito&&<p role="status" className="mensaje-ok">{exito}</p>}

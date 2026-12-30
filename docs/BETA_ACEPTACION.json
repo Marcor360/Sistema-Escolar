@@ -1,6 +1,6 @@
 {
-  "version": "1.45.0",
-  "alcance": "Candidata 1.45.0. Cargas masivas de estructura académica, asignaciones, conceptos, cargos y pagos, con plantillas que incluyen los catálogos reales.",
+  "version": "1.46.0",
+  "alcance": "Candidata 1.46.0. Verificación en dos pasos y dirección en modo consulta",
   "puertas": [
     {
       "id": "ci_ultimo_sha",

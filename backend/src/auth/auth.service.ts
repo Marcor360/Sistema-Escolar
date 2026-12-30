@@ -17,6 +17,7 @@ import { BitacoraActividad } from '../entities/bitacora-actividad.entity';
 import { CorreoAccesoOutboxService } from './correo-acceso-outbox.service';
 import { AuthCorreoEventosService } from './auth-correo-eventos.service';
 import { JwtUser } from '../common/current-user.decorator';
+import { SegundoFactorService } from './segundo-factor.service';
 import { MENSAJES_PORTAL, Portal, ROLES_POR_PORTAL, rolesDeSesion } from '../common/portales';
 
 @Injectable()
@@ -30,6 +31,7 @@ export class AuthService {
     private readonly outbox: CorreoAccesoOutboxService,
     private readonly config: ConfigService,
     private readonly dataSource: DataSource,
+    private readonly segundoFactor: SegundoFactorService,
     @Optional() private readonly avisos?: AuthCorreoEventosService,
   ) {}
 
@@ -49,12 +51,39 @@ export class AuthService {
       await this.registrarLoginFallido(usuario.id, 'PORTAL_RECHAZADO', ip);
       throw new ForbiddenException(alumnoWeb ? MENSAJES_PORTAL.MOVIL : MENSAJES_PORTAL[portal]);
     }
-    await this.validarExpediente(usuario.id, rolesDeSesion(roles, portal));
+    const rolesSesion = rolesDeSesion(roles, portal);
+    await this.validarExpediente(usuario.id, rolesSesion);
+    if (await this.segundoFactor.activo(usuario.id, rolesSesion)) {
+      const desafio = this.jwt.sign({ sub: usuario.id, kind: 'SEGUNDO_FACTOR', portal, ver: usuario.sessionVersion ?? 0 }, { expiresIn: '5m' });
+      return { segundoFactorRequerido: true as const, desafio };
+    }
+    return this.abrirSesion(usuario, portal, agente, dispositivoId);
+  }
+
+  /** Segundo paso: el desafío prueba la contraseña y el código prueba el teléfono. */
+  async verificarSegundoFactor(desafio: string, codigo: string, portal: Portal, ip?: string, agente?: string, dispositivoId?: string) {
+    const vencido = () => new UnauthorizedException('La verificación venció. Escribe de nuevo tu contraseña.');
+    let payload: { sub: number; kind: string; portal: Portal; ver: number };
+    try { payload = this.jwt.verify(desafio); } catch { throw vencido(); }
+    if (payload.kind !== 'SEGUNDO_FACTOR' || payload.portal !== portal) throw vencido();
+    try {
+      await this.segundoFactor.verificarAcceso(payload.sub, codigo);
+    } catch (error) {
+      await this.registrarLoginFallido(payload.sub, 'SEGUNDO_FACTOR', ip);
+      throw error;
+    }
+    const usuario = await this.usuarios.findOne({ where: { id: payload.sub, activo: true } });
+    if (!usuario || (usuario.sessionVersion ?? 0) !== payload.ver) throw vencido();
+    await this.validarExpediente(usuario.id, rolesDeSesion(usuario.roles.map((r) => r.clave), portal));
+    return this.abrirSesion(usuario, portal, agente, dispositivoId);
+  }
+
+  private async abrirSesion(usuario: Usuario, portal: Portal, agente?: string, dispositivoId?: string) {
     const sesiones = this.dataSource.getRepository(Sesion);
     const sesion = sesiones.create({ id: randomUUID(), usuarioId: usuario.id, portal, dispositivo:dispositivoSesion(agente,portal),
       version: usuario.sessionVersion ?? 0, expiraEn: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
       ultimaActividadEn: instanteActividad(), revocada: false });
-    const resultado = this.emitir(usuario, sesion);
+    const resultado = await this.emitir(usuario, sesion);
     const avisos = this.avisos;
     if (dispositivoId && avisos) {
       const huella = createHash('sha256')
@@ -84,10 +113,12 @@ export class AuthService {
     return resultado;
   }
 
-  private emitir(usuario: Usuario, sesion: Sesion) {
+  private async emitir(usuario: Usuario, sesion: Sesion, manager = this.dataSource.manager) {
     if (!usuario.email || usuario.activacionPendiente) throw new UnauthorizedException('La cuenta requiere correo institucional y activación');
+    const roles = rolesDeSesion(usuario.roles.map((r) => r.clave), sesion.portal);
     const payload: JwtUser = { sub: usuario.id, email: usuario.email, nombre: usuario.nombreCompleto,
-      roles: rolesDeSesion(usuario.roles.map((r) => r.clave), sesion.portal), ver: usuario.sessionVersion ?? 0, sid: sesion.id, kind: 'ACCESS', passwordChangeRequired: usuario.passwordChangeRequired };
+      roles, ver: usuario.sessionVersion ?? 0, sid: sesion.id, kind: 'ACCESS', passwordChangeRequired: usuario.passwordChangeRequired,
+      segundoFactorPendiente: await this.segundoFactor.pendiente(usuario.id, roles, manager) };
     const refreshToken = this.jwt.sign({ sub: usuario.id, sid: sesion.id, portal: sesion.portal,
       ver: sesion.version, kind: 'REFRESH', jti: randomUUID() }, { expiresIn: Math.max(1, Math.floor((sesion.expiraEn.getTime() - Date.now()) / 1000)) });
     sesion.refreshHash = this.hashToken(refreshToken);
@@ -124,7 +155,7 @@ export class AuthService {
       const roles = usuario.roles.map((r) => r.clave);
       if (!(portal === 'WEB' && roles.includes('ALUMNO')) && !roles.some((r) => (ROLES_POR_PORTAL[portal] as string[]).includes(r))) return null;
       await this.validarExpediente(usuario.id, rolesDeSesion(roles, portal), manager);
-      const tokens = this.emitir(usuario, sesion);
+      const tokens = await this.emitir(usuario, sesion, manager);
       await sesiones.save(sesion);
       return tokens;
     });
@@ -171,6 +202,7 @@ export class AuthService {
       telefono: usuario.telefono,
       activo: usuario.activo,
       passwordChangeRequired: usuario.passwordChangeRequired,
+      segundoFactorPendiente: user.segundoFactorPendiente ?? false,
       roles: usuario.roles.filter((rol) => user.portal !== 'MOVIL' || rol.clave === 'ALUMNO').map((rol) => ({ id: rol.id, clave: rol.clave, nombre: rol.nombre })),
     };
   }
@@ -262,7 +294,7 @@ export class AuthService {
   /** La bitácora nunca debe tumbar el login (mismo criterio que BitacoraInterceptor). */
   private async registrarLoginFallido(
     usuarioId: number | null,
-    motivo: 'FALLIDO' | 'PORTAL_RECHAZADO',
+    motivo: 'FALLIDO' | 'PORTAL_RECHAZADO' | 'SEGUNDO_FACTOR',
     ip?: string,
   ) {
     await this.bitacora

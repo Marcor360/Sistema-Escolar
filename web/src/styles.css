@@ -1208,3 +1208,10 @@ dialog :is(.boton, button):focus-visible { outline: 3px solid var(--dorado); out
 .busqueda-modulos input:focus-visible { outline: 2px solid var(--texto-sobre-pizarra); outline-offset: 3px; }
 .busqueda-modulos p { margin: 0; font-size: .875rem; overflow-wrap: anywhere; }
 .busqueda-modulos .boton { min-height: 44px; white-space: normal; }
+
+/* Verificación en dos pasos. */
+.pantalla-verificacion { width: min(560px, calc(100% - 32px)); margin: 32px auto; }
+.codigo-qr { display: block; width: min(100%, 220px); margin: 12px 0; border-radius: 8px; }
+.clave-manual { overflow-wrap: anywhere; font-size: 1rem; }
+.codigos-recuperacion { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px; margin: 12px 0; padding: 0; list-style: none; }
+.codigos-recuperacion code { font-size: 1rem; }

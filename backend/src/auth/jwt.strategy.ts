@@ -8,6 +8,7 @@ import { JwtUser } from '../common/current-user.decorator';
 import { rolesDeSesion } from '../common/portales';
 import { Sesion } from '../entities/sesion.entity';
 import { LIMITE_INACTIVIDAD_MS, exigeCierreServidorPorInactividad, sesionInactiva } from './sesion-inactividad';
+import { SegundoFactorService } from './segundo-factor.service';
 import { Usuario } from '../entities/usuario.entity';
 import { Alumno } from '../entities/alumno.entity';
 import { Docente } from '../entities/docente.entity';
@@ -19,6 +20,7 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
     @InjectRepository(Usuario) private readonly usuarios: Repository<Usuario>,
     @InjectRepository(Alumno) private readonly alumnos: Repository<Alumno>,
     @InjectRepository(Docente) private readonly docentes: Repository<Docente>,
+    private readonly segundoFactor: SegundoFactorService,
   ) {
     super({
       jwtFromRequest: ExtractJwt.fromAuthHeaderAsBearerToken(),
@@ -68,6 +70,7 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
       portal: sesion.portal,
       ver: usuario.sessionVersion ?? 0,
       sid: payload.sid, kind: 'ACCESS', passwordChangeRequired: usuario.passwordChangeRequired,
+      segundoFactorPendiente: await this.segundoFactor.pendiente(usuario.id, roles),
     };
   }
 }
