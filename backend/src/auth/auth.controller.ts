@@ -7,6 +7,7 @@ import { ConsentimientoInstitucionalService } from './consentimiento-institucion
 import { AceptarConsentimientoDto } from './dto/consentimiento.dto';
 import { ActivacionService } from './activacion.service';
 import { ActivarCuentaDto, CambiarPasswordDto, ForgotPasswordDto, LoginDto, ResetPasswordDto, RefreshDto } from './dto/auth.dto';
+import { VerificarAccesoDto } from './dto/segundo-factor.dto';
 import { JwtAuthGuard } from '../common/jwt-auth.guard';
 import { CurrentUser, JwtUser } from '../common/current-user.decorator';
 import { Portal, PortalActual } from '../common/portales';
@@ -38,7 +39,16 @@ export class AuthController {
     return this.responder(await this.auth.login(dto.email,dto.password,'WEB',ip,agente,true,dto.dispositivoId),'WEB',res);
   }
 
-  private responder(tokens: Awaited<ReturnType<AuthService['login']>>, portal: Portal, res: Response) {
+  @Post('login/verificacion')
+  @Throttle({ default: { limit: 60, ttl: 60_000 } })
+  @ApiOperation({ summary: 'Completar el inicio de sesión con el código de la aplicación o uno de recuperación' })
+  async verificarAcceso(@Body() dto: VerificarAccesoDto, @PortalActual() portal: Portal, @Ip() ip: string, @Res({ passthrough: true }) res: Response, @Headers('user-agent') agente?: string) {
+    return this.responder(await this.auth.verificarSegundoFactor(dto.desafio, dto.codigo, portal, ip, agente, dto.dispositivoId), portal, res);
+  }
+
+  private responder(resultado: Awaited<ReturnType<AuthService['login']>>, portal: Portal, res: Response) {
+    if ('segundoFactorRequerido' in resultado) return resultado;
+    const tokens = resultado;
     if (portal === 'MOVIL') return tokens;
     res.cookie('escolar_refresh', tokens.refreshToken, { httpOnly: true, secure: process.env.NODE_ENV === 'production',
       sameSite: 'strict', path: '/api/auth', maxAge: 30 * 24 * 60 * 60 * 1000 });

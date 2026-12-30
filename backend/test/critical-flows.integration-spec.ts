@@ -2,6 +2,7 @@ import { registrarConcurrencia, registrarConexionesAnidadas, vigilarConexiones }
 import { registrarDistribucionPlan } from './integration/distribucion-plan.cases';
 import { registrarAperturaFlexible } from './integration/apertura-flexible.cases';
 import { registrarCargaAcademica } from './integration/carga-academica.cases';
+import { registrarCargasEscolares } from './integration/cargas-escolares.cases';
 import { registrarBoletasFirmas } from './integration/boletas-firmas.cases';
 import { registrarPendientesInscripcion } from './integration/pendientes-inscripcion.cases';
 import { registrarCarteraIntegral } from './integration/cartera-integral.cases';
@@ -19,6 +20,8 @@ import { registrarMateriasContexto } from './integration/materias-contexto.cases
 import { ClavesCorreoAcceso } from '../src/auth/correo-acceso-claves';
 import { ConfigService } from '@nestjs/config';
 import { AuthCorreoOutbox } from '../src/entities/auth-correo-outbox.entity';
+import { registrarDirector } from './integration/director.cases';
+import { registrarSegundoFactor } from './integration/segundo-factor.cases';
 import { registrarOutbox } from './integration/outbox.cases';
 import { CorreoAccesoOutboxService } from '../src/auth/correo-acceso-outbox.service';
 import { registrarMateriasPaginadas } from './integration/materias-paginadas.cases';
@@ -35,7 +38,7 @@ import { registrarRebarrido } from './integration/rebarrido.cases';
 import { registrarBarrido } from './integration/barrido.cases';
 import { registrarCicloOperativo } from './integration/recorrido-academico';
 import { registrarRecorridoInstitucional } from './integration/recorrido-institucional.cases';
-import { ContextoIntegracion } from './integration/contexto';
+import { ContextoIntegracion, conSesion } from './integration/contexto';
 import { casos_baseline } from './integration/baseline.cases';
 import { casos_identidad, registrarAltasInstitucionales } from './integration/identidad.cases';
 import { casos_academico } from './integration/academico.cases';
@@ -318,8 +321,8 @@ describe('Integración de flujos críticos (base aislada)', () => {
       await app.get(AuthService).cambiarPassword(usuario.id, passwordInicial, 'Integracion_Renovada_42!');
       passwords.set(email, 'Integracion_Renovada_42!');
     }
-    return (await app.get(AuthService).login(email, passwords.get(email) ?? passwordInicial,
-      usuario.roles.some((r) => r.clave === 'ALUMNO') ? 'MOVIL' : 'WEB', undefined, undefined, false, dispositivoId)).accessToken;
+    return (await conSesion(app.get(AuthService).login(email, passwords.get(email) ?? passwordInicial,
+      usuario.roles.some((r) => r.clave === 'ALUMNO') ? 'MOVIL' : 'WEB', undefined, undefined, false, dispositivoId))).accessToken;
   };
 
   const emitirFinanzasB = async () => {
@@ -347,6 +350,7 @@ describe('Integración de flujos críticos (base aislada)', () => {
     process.env.NODE_ENV = 'test';
     process.env.AUTH_OUTBOX_KEYS = JSON.stringify({ prueba: '42'.repeat(32) });
     process.env.AUTH_OUTBOX_ACTIVE_KEY = 'prueba';
+    process.env.MFA_CLAVE = '24'.repeat(32); process.env.MFA_ROLES_OBLIGATORIOS = '';
     process.env.SMTP_FROM = 'Integración <no-reply@example.invalid>';
     process.env.AUTH_OUTBOX_WORKER = 'false';
     process.env.PUSH_ENABLED = 'false'; process.env.SMTP_HOST = '';
@@ -487,6 +491,7 @@ get emitirToken() { return emitirToken; },
 get emitirFinanzasB() { return emitirFinanzasB; },
 };
 registrarCargaAcademica(contexto);
+registrarCargasEscolares(contexto);
 const casos = { ...casos_baseline, ...casos_identidad, ...casos_academico, ...casos_calificaciones, ...casos_finanzas, ...casos_archivos, ...casos_calendario, ...casos_conducta, ...casos_analitica, ...casos_importaciones, ...casos_roles };
 Object.keys(casos).map(Number).sort((a,b) => a-b).forEach((id) => casos[id](contexto));
 
@@ -516,6 +521,8 @@ Object.keys(casos).map(Number).sort((a,b) => a-b).forEach((id) => casos[id](cont
   registrarEntregasConservacion(contexto);
   registrarBeta(contexto);
   registrarOutbox(contexto);
+  registrarSegundoFactor(contexto);
+  registrarDirector(contexto);
   registrarMateriasPaginadas(contexto);
   registrarAlumnoPaginado(contexto);
   registrarCapturaSinCambios(contexto);

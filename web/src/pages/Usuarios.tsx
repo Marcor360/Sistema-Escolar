@@ -1,3 +1,4 @@
+import { useConfirmacion } from '../components/useConfirmacion';
 import { CampoPassword } from '../components/CampoPassword';
 import { validarIdentidadPersonal } from '../utils/identidad-personal';
 import { useModuloTrabajo } from '../components/ModuloTrabajo';
@@ -21,10 +22,11 @@ const FORM_INICIAL = { email: '', nombre: '', segundoNombre: '', apellidoPaterno
 
 export default function UsuariosPage() {
   const { sesion } = useAuth();
+  const confirmacion = useConfirmacion();
   const esSuperadmin = sesion?.roles.includes('SUPERADMIN') ?? false;
   const puedeRestablecer = esSuperadmin || (sesion?.roles.includes('ADMINISTRATIVO') ?? false);
   const maestroPuro = sesion?.roles.includes('MAESTRO') &&
-    !sesion.roles.some((r) => ['SUPERADMIN', 'ADMINISTRATIVO'].includes(r));
+    !sesion.roles.some((r) => ['SUPERADMIN', 'ADMINISTRATIVO', 'DIRECTOR'].includes(r));
   const tituloFormRef = useRef<HTMLHeadingElement>(null);
   const [editarId, setEditarId] = useState<number | null>(null); const [activo, setActivo] = useState(true);
   useEffect(() => { if (editarId !== null) tituloFormRef.current?.focus(); }, [editarId]);
@@ -75,6 +77,16 @@ export default function UsuariosPage() {
     api.get(`/usuarios/${trabajo.id}/personal`).then(({data})=>{ if(!vigente) return; setEditarId(data.id); setActivo(data.activo); setPlantelIds(data.plantelIds); setRolesElegidos(data.roles.map((r:{clave:string})=>r.clave)); setForm({email:data.email,nombre:data.nombre,segundoNombre:data.segundoNombre ?? '',apellidoPaterno:data.apellidoPaterno,apellidoMaterno:data.apellidoMaterno ?? '',telefono:data.telefono ?? '',correoProveedor:data.correoProveedor ?? 'GODADDY'}); }).catch(err=>{if(vigente)setError(mensajeDeError(err));}); return()=>{vigente=false;};
   }, [legado,trabajo.modo,trabajo.id,esSuperadmin]);
 
+  const retirarVerificacion = async (fila: Fila) => {
+    if (enviando || !await confirmacion.solicitar(`¿Restablecer la verificación en dos pasos de ${fila.nombre}? Hazlo solo tras comprobar su identidad: se cerrarán sus sesiones y podrá vincular otro teléfono.`)) return;
+    setEnviando(true); setError(''); setMensaje('');
+    try {
+      await api.delete(`/usuarios/${fila.usuarioId ?? fila.id}/segundo-factor`);
+      setMensaje(`Verificación en dos pasos restablecida para ${fila.nombre}.`);
+    } catch (err) { setError(mensajeDeError(err)); }
+    finally { setEnviando(false); }
+  };
+
   const restablecer = async (e: FormEvent) => {
     e.preventDefault();
     if (!cuentaRestablecer || enviando) return;
@@ -113,7 +125,7 @@ export default function UsuariosPage() {
     } catch (err) { setError(mensajeDeError(err)); } finally { setEnviando(false); }
   };
 
-  return <>
+  return <>{confirmacion.elemento}
     <Encabezado titulo="Usuarios" detalle="Consulta de alumnos, docentes y personal según tu alcance" />
     {esSuperadmin && (legado || trabajo.modo === 'nuevo' || (trabajo.modo === 'editar' && editarId === trabajo.id)) && <section className="panel"><h2 ref={tituloFormRef} tabIndex={-1}>{editarId ? 'Corregir cuenta de personal' : 'Crear cuenta de personal'}</h2>
       <form onSubmit={crear} aria-busy={enviando}><fieldset disabled={enviando} className="grupo-formulario"><legend>Datos del personal</legend>
@@ -149,7 +161,7 @@ export default function UsuariosPage() {
 
     {cargando && <p role="status">Cargando usuarios…</p>}
     <div className="tabla-contenedor" role="region" aria-label="Listado de usuarios" tabIndex={0}><table className="tabla tabla-adaptable" aria-busy={cargando}><caption className="solo-lector">Identificador, nombre, correo, planteles y estatus de las cuentas visibles</caption><thead><tr><th scope="col">Identificador</th><th scope="col">Nombre</th><th scope="col">Correo</th><th scope="col">Plantel(es)</th><th scope="col">Roles/Estatus</th></tr></thead><tbody>
-      {resultado.datos.map((fila) => <tr key={fila.id}><td data-etiqueta="Identificador">{fila.matricula ?? fila.numEmpleado ?? fila.id}</td><td data-etiqueta="Nombre">{fila.nombre}</td><td data-etiqueta="Correo">{fila.correo === null?'Sin correo institucional':fila.correo ?? 'Restringido'}</td><td data-etiqueta="Plantel(es)">{fila.plantel ?? fila.planteles?.join(', ') ?? '—'}</td><td data-etiqueta="Roles/Estatus"><div className="usuarios-celda-acciones"><span className="usuarios-rol">{fila.activacionPendiente && fila.correo ? 'Activación pendiente' : fila.roles?.join(', ') ?? fila.estatus ?? (fila.activo ? 'ACTIVO' : 'INACTIVO')}</span><div className="usuarios-botones">{tipo==='ALUMNO'&&puedeRestablecer&&fila.correo===null&&fila.estatus==='ACTIVO'&&<button type="button" disabled={enviando} onClick={e=>{origenCorreo.current=e.currentTarget;setAsignarCorreo(fila);setNuevoCorreo('');setProveedorAlumno('MICROSOFT365');}}>Asignar correo institucional</button>}{tipo === 'ADMINISTRATIVO' && fila.id !== sesion?.sub && <EliminarRegistro ruta={`/usuarios/${fila.id}`} nombre={`usuario ${fila.nombre}`} deshabilitado={enviando} alEliminar={async () => { setEditarId(null); setForm(FORM_INICIAL); setCuentaRestablecer(null); setPasswordTemporal(''); setMensaje('Cuenta eliminada definitivamente'); await cargar(1, tipo, plantelId, buscar); }} />}{fila.activacionPendiente && fila.correo && <span className="texto-ayuda">El alumno puede solicitar un código desde Activar cuenta con su correo institucional.</span>}{fila.correo!==null && (!fila.activacionPendiente || esSuperadmin) && puedeRestablecer && (esSuperadmin || tipo !== 'ADMINISTRATIVO') && fila.id !== sesion?.sub && <button type="button" className="boton secundario chico" disabled={enviando} onClick={() => { setCuentaRestablecer(fila); setPasswordTemporal(''); setError(''); }}>Restablecer contraseña</button>}{esSuperadmin && tipo === 'ADMINISTRATIVO' && <button disabled={enviando} onClick={async () => { if (!legado) { trabajo.ir('editar',fila.id); return; } try { const { data } = await api.get(`/usuarios/${fila.id}/personal`); setEditarId(data.id); setActivo(data.activo); setPlantelIds(data.plantelIds); setRolesElegidos(data.roles.map((r: { clave: string }) => r.clave)); setForm({ email: data.email, nombre: data.nombre, segundoNombre: data.segundoNombre ?? '', apellidoPaterno: data.apellidoPaterno, apellidoMaterno: data.apellidoMaterno ?? '', telefono: data.telefono ?? '', correoProveedor: data.correoProveedor ?? 'GODADDY' }); } catch (err) { setError(mensajeDeError(err)); } }}>Corregir cuenta</button>}</div></div></td></tr>)}
+      {resultado.datos.map((fila) => <tr key={fila.id}><td data-etiqueta="Identificador">{fila.matricula ?? fila.numEmpleado ?? fila.id}</td><td data-etiqueta="Nombre">{fila.nombre}</td><td data-etiqueta="Correo">{fila.correo === null?'Sin correo institucional':fila.correo ?? 'Restringido'}</td><td data-etiqueta="Plantel(es)">{fila.plantel ?? fila.planteles?.join(', ') ?? '—'}</td><td data-etiqueta="Roles/Estatus"><div className="usuarios-celda-acciones"><span className="usuarios-rol">{fila.activacionPendiente && fila.correo ? 'Activación pendiente' : fila.roles?.join(', ') ?? fila.estatus ?? (fila.activo ? 'ACTIVO' : 'INACTIVO')}</span><div className="usuarios-botones">{tipo==='ALUMNO'&&puedeRestablecer&&fila.correo===null&&fila.estatus==='ACTIVO'&&<button type="button" disabled={enviando} onClick={e=>{origenCorreo.current=e.currentTarget;setAsignarCorreo(fila);setNuevoCorreo('');setProveedorAlumno('MICROSOFT365');}}>Asignar correo institucional</button>}{tipo === 'ADMINISTRATIVO' && fila.id !== sesion?.sub && <EliminarRegistro ruta={`/usuarios/${fila.id}`} nombre={`usuario ${fila.nombre}`} deshabilitado={enviando} alEliminar={async () => { setEditarId(null); setForm(FORM_INICIAL); setCuentaRestablecer(null); setPasswordTemporal(''); setMensaje('Cuenta eliminada definitivamente'); await cargar(1, tipo, plantelId, buscar); }} />}{fila.activacionPendiente && fila.correo && <span className="texto-ayuda">El alumno puede solicitar un código desde Activar cuenta con su correo institucional.</span>}{fila.correo!==null && (!fila.activacionPendiente || esSuperadmin) && puedeRestablecer && (esSuperadmin || tipo !== 'ADMINISTRATIVO') && fila.id !== sesion?.sub && <button type="button" className="boton secundario chico" disabled={enviando} onClick={() => { setCuentaRestablecer(fila); setPasswordTemporal(''); setError(''); }}>Restablecer contraseña</button>}{esSuperadmin && tipo !== 'ALUMNO' && fila.id !== sesion?.sub && <button type="button" className="boton secundario chico" disabled={enviando} onClick={() => void retirarVerificacion(fila)}>Restablecer verificación</button>}{esSuperadmin && tipo === 'ADMINISTRATIVO' && <button disabled={enviando} onClick={async () => { if (!legado) { trabajo.ir('editar',fila.id); return; } try { const { data } = await api.get(`/usuarios/${fila.id}/personal`); setEditarId(data.id); setActivo(data.activo); setPlantelIds(data.plantelIds); setRolesElegidos(data.roles.map((r: { clave: string }) => r.clave)); setForm({ email: data.email, nombre: data.nombre, segundoNombre: data.segundoNombre ?? '', apellidoPaterno: data.apellidoPaterno, apellidoMaterno: data.apellidoMaterno ?? '', telefono: data.telefono ?? '', correoProveedor: data.correoProveedor ?? 'GODADDY' }); } catch (err) { setError(mensajeDeError(err)); } }}>Corregir cuenta</button>}</div></div></td></tr>)}
       {!cargando && !resultado.datos.length && <tr><td className="vacio" colSpan={5}>Sin resultados.</td></tr>}
     </tbody></table></div>
     <Paginador total={resultado.total} pagina={resultado.pagina} porPagina={resultado.porPagina} deshabilitado={cargando} onCambio={(pagina) => cargar(pagina, tipo, plantelId, buscar)} />

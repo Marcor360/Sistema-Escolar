@@ -1,3 +1,4 @@
+import { SoloEdicion, useSoloConsulta } from '../auth/SoloConsulta';
 import { VinculacionCurricular } from './VinculacionCurricular';
 import { ListadoResolucionesPlan } from './ListadoResolucionesPlan';
 import { FormEvent, useEffect, useState } from 'react';
@@ -15,6 +16,7 @@ export function ControlDocumentalPlan({
   plantelId: number;
   materias: Materia[];
 }) {
+  const soloConsulta = useSoloConsulta();
   const ruta = '/academico/control-curricular/planes/' + id;
   const [recargaResoluciones,setRecargaResoluciones]=useState(0);
   const [vista, setVista] = useState(''),
@@ -141,9 +143,9 @@ export function ControlDocumentalPlan({
       {mensaje && <p role="status">{mensaje}</p>}
       {vista==='resoluciones' && <ListadoResolucionesPlan key={id} ruta={ruta} recarga={recargaResoluciones} materias={materias}/>}
       {vista === 'revisionAlumno' && <VinculacionCurricular key={id} ruta={ruta} plantelId={plantelId} />}
-      {vista && vista !== 'revisionAlumno' && listo && (
+      {vista && vista !== 'revisionAlumno' && !(soloConsulta && vista === 'resoluciones') && listo && (
         <form key={vista} onSubmit={guardar}>
-          <fieldset disabled={ocupado}>
+          <fieldset disabled={ocupado || soloConsulta}>
             {vista === 'rvoe' && (
               <>
                 <legend>Vigencia del reconocimiento</legend>
@@ -254,9 +256,9 @@ export function ControlDocumentalPlan({
                 </p>
               </>
             )}
-            <button className="boton" disabled={vista === 'resoluciones' && !alumno}>
+            <SoloEdicion><button className="boton" disabled={vista === 'resoluciones' && !alumno}>
               Guardar registro
-            </button>
+            </button></SoloEdicion>
           </fieldset>
         </form>
       )}

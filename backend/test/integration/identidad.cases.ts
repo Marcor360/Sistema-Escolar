@@ -1,6 +1,6 @@
 import { curpFicticia } from './identidad-ficticia';
 import { crearInscripcionFixture } from './fixtures-inscripcion';
-import { ContextoIntegracion } from './contexto';
+import { ContextoIntegracion, conSesion } from './contexto';
 import { PushService } from '../../src/notificaciones/push.service';
 import { NotificacionesService } from '../../src/notificaciones/notificaciones.service';
 import { expect, it, jest } from '@jest/globals';
@@ -260,8 +260,8 @@ it('bloquea PATCH de estado/plantel, impide egreso sin cierre y completa transfe
 it('rota refresh, detecta reutilización y revoca solamente la sesión afectada', async () => {
     const email = (await ctx.dataSource.getRepository(Usuario).findOneByOrFail({ id: ctx.alumnoUsuarioId })).email!;
     const auth = ctx.app.get(AuthService);
-    const primera = await auth.login(email, 'Integracion_Segura_42!', 'MOVIL');
-    const segunda = await auth.login(email, 'Integracion_Segura_42!', 'MOVIL');
+    const primera = await conSesion(auth.login(email, 'Integracion_Segura_42!', 'MOVIL'));
+    const segunda = await conSesion(auth.login(email, 'Integracion_Segura_42!', 'MOVIL'));
     const rotada = await auth.refresh(primera.refreshToken, 'MOVIL');
     expect(rotada.refreshToken).not.toBe(primera.refreshToken);
     await expect(auth.refresh(primera.refreshToken, 'MOVIL')).rejects.toThrow('ya no está activa');
@@ -310,7 +310,7 @@ it('exige activación del personal y evita cuentas sin plantel o expediente', as
     expect((await ctx.api('/auth/cambiar-password', { method: 'POST', token: activado,
       body: { actual: 'Integracion_Renovada_42!', nueva: 'Nueva_Institucional_42!' } })).response.status).toBe(201);
     expect((await ctx.api('/auth/me', { token: activado })).response.status).toBe(401);
-    const definitiva = await auth.login(datos.email, 'Nueva_Institucional_42!', 'WEB');
+    const definitiva = await conSesion(auth.login(datos.email, 'Nueva_Institucional_42!', 'WEB'));
     expect((await ctx.api('/alumnos', { token: definitiva.accessToken })).response.status).toBe(200);
   });
   },
@@ -424,7 +424,7 @@ export function registrarAltasInstitucionales(ctx: ContextoIntegracion) {
         expect(token).toBeTruthy();
         continue;
       }
-      const inicial = await ctx.app.get(AuthService).login(u.email!,datos.password,portal);
+      const inicial = await conSesion(ctx.app.get(AuthService).login(u.email!,datos.password,portal));
       expect(inicial.usuario.passwordChangeRequired).toBe(true);
       // El personal conserva el primer cambio obligatorio; el alumno activa por código.
       await ctx.app.get(AuthService).cambiarPassword(u.id,datos.password,'Institucional_Renovada_42!');

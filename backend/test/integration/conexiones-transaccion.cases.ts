@@ -3,7 +3,7 @@ import { afterAll, beforeAll, expect, it } from '@jest/globals';
 import { DataSource, EntityManager } from 'typeorm';
 import { AuthService } from '../../src/auth/auth.service';
 import { Usuario } from '../../src/entities';
-import { ContextoIntegracion } from './contexto';
+import { ContextoIntegracion, conSesion } from './contexto';
 
 const enTransaccion = new AsyncLocalStorage<true>();
 const conexionesAnidadas = new Set<string>();
@@ -50,8 +50,8 @@ export function registrarConcurrencia(ctx: ContextoIntegracion): void {
     await ctx.emitirToken(email);
     const password = ctx.passwords.get(email!) ?? 'Integracion_Segura_42!';
     const auth = ctx.app.get(AuthService);
-    const sesiones: Awaited<ReturnType<AuthService['login']>>[] = [];
-    for (let i = 0; i < 25; i++) sesiones.push(await auth.login(email!, password, 'MOVIL'));
+    const sesiones: { refreshToken: string }[] = [];
+    for (let i = 0; i < 25; i++) sesiones.push(await conSesion(auth.login(email!, password, 'MOVIL')));
     const renovadas = await Promise.all(sesiones.map((sesion) => auth.refresh(sesion.refreshToken, 'MOVIL')));
     expect(new Set(renovadas.map((r) => r.refreshToken)).size).toBe(25);
   });

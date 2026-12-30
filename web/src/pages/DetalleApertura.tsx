@@ -1,3 +1,4 @@
+import { useSoloConsulta } from '../auth/SoloConsulta';
 import { FormEvent, useEffect, useRef, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { api, mensajeDeError } from '../api/client';
@@ -33,7 +34,8 @@ export function DetalleApertura() {
     [intento, setIntento] = useState(0);
   const titulo = useRef<HTMLHeadingElement>(null),
     bloqueo = useRef(false),
-    confirmacion = useConfirmacion();
+    confirmacion = useConfirmacion(),
+    soloConsulta = useSoloConsulta();
   const volver = new URLSearchParams(query);
   volver.set('vista', 'consulta');
   useEffect(() => {
@@ -139,7 +141,7 @@ export function DetalleApertura() {
           </section>
           {!!datos.avisos?.length && <section className="panel" aria-label="Pendientes académicos"><h2>Pendientes académicos</h2>{datos.avisos.map(aviso => <p key={aviso} role="status">{aviso}</p>)}<Link to="/grupos?vista=consulta">Revisar grupos, materias y profesores</Link></section>}
           <ResumenCartera datos={datos.financiero} />
-          {datos.estado === 'PAUSA' && datos.contexto && (
+          {!soloConsulta && datos.estado === 'PAUSA' && datos.contexto && (
             <form className="panel formulario-cartera" onSubmit={reanudar}>
               <fieldset disabled={ocupado}>
                 <legend>Reanudar cartera</legend>

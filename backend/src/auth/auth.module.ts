@@ -14,6 +14,8 @@ import { CorreoAccesoOutboxService } from './correo-acceso-outbox.service';
 import { AuthCorreoEventosService } from './auth-correo-eventos.service';
 import { AuthService } from './auth.service';
 import { ActivacionService } from './activacion.service';
+import { SegundoFactorController } from './segundo-factor.controller';
+import { SegundoFactorService } from './segundo-factor.service';
 import { AuthController } from './auth.controller';
 import { JwtStrategy } from './jwt.strategy';
 import { NotificacionesModule } from '../notificaciones/notificaciones.module';
@@ -33,8 +35,8 @@ import { ConfiguracionModule } from '../configuracion/configuracion.module';
       }),
     }),
   ],
-  providers: [ConsentimientoInstitucionalService, CorreoAccesoOutboxService, AuthCorreoEventosService, AuthService, ActivacionService, JwtStrategy, SesionesLimpiezaService],
-  controllers: [AuthController],
-  exports: [ConsentimientoInstitucionalService, ActivacionService, CorreoAccesoOutboxService, AuthCorreoEventosService],
+  providers: [ConsentimientoInstitucionalService, CorreoAccesoOutboxService, AuthCorreoEventosService, SegundoFactorService, AuthService, ActivacionService, JwtStrategy, SesionesLimpiezaService],
+  controllers: [AuthController, SegundoFactorController],
+  exports: [ConsentimientoInstitucionalService, ActivacionService, CorreoAccesoOutboxService, AuthCorreoEventosService, SegundoFactorService],
 })
 export class AuthModule {}

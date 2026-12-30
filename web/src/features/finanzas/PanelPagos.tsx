@@ -1,8 +1,10 @@
+import { SoloEdicion } from '../../auth/SoloConsulta';
 import type * as React from 'react';
 import { FormEvent } from 'react';
 import { pesos } from '../../utils/formato';
 import { SelectorBuscable } from '../../components/SelectorBuscable';
 import { Paginador } from '../../components/Paginador';
+import { Link } from 'react-router-dom';
 import type { Alumno, Cargo, ResultadoPagos } from './tipos';
 interface Props {
 vista?: 'legado' | 'consulta' | 'nuevo' | 'colegiaturas';
@@ -16,7 +18,7 @@ cargarPagos: (pagina?: number) => Promise<void>;
 }
 export function PanelPagos({ vista = 'legado', registrarPago, formPago, setFormPago, enviando, resultadoPagos, corregir, cargarPagos }: Props) { return (<div id="panel-pagos" role="tabpanel" aria-label="Pagos" tabIndex={0}>
           {(vista === 'legado' || vista === 'nuevo') && <section className="panel">
-            <h2>Registrar pago manual</h2>
+            <h2>Registrar pago manual</h2><p><Link className="boton secundario" to="/operaciones?vista=importar&tipo=PAGOS">Importar pagos desde CSV o Excel</Link></p>
             <form onSubmit={registrarPago} className="fila">
               <SelectorBuscable<Alumno> ruta="/finanzas/alumnos" valor={formPago.alumnoId} cambiar={(id) => setFormPago({ ...formPago, alumnoId: id, cargoId: '' })} etiqueta="Alumno" texto={(a) => `${a.matricula} — ${a.usuario.nombre} ${a.usuario.apellidoPaterno}`} />
               <SelectorBuscable<Cargo> ruta="/finanzas/cargos" valor={formPago.cargoId} cambiar={(id) => setFormPago({ ...formPago, cargoId: id })}
@@ -46,7 +48,7 @@ export function PanelPagos({ vista = 'legado', registrarPago, formPago, setFormP
                   <td className="derecha monto">{pesos(p.monto)}</td>
                   <td>{p.metodo}</td>
                   <td>{p.referencia ?? '—'}</td>
-                  <td><span className={`sello ${p.estatus === 'CONFIRMADO' ? 'ok' : 'aviso'}`}>{p.estatus}</span></td><td>{p.estatus === 'CONFIRMADO' && p.metodo !== 'PASARELA' && <button disabled={enviando} onClick={() => corregir('pagos', p.id)}>Anular pago</button>}</td>
+                  <td><span className={`sello ${p.estatus === 'CONFIRMADO' ? 'ok' : 'aviso'}`}>{p.estatus}</span></td><td><SoloEdicion>{p.estatus === 'CONFIRMADO' && p.metodo !== 'PASARELA' && <button disabled={enviando} onClick={() => corregir('pagos', p.id)}>Anular pago</button>}</SoloEdicion></td>
                 </tr>
               ))}
               {resultadoPagos.datos.length === 0 && <tr><td className="vacio" colSpan={6}>Sin pagos registrados.</td></tr>}

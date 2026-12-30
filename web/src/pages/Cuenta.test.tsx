@@ -12,6 +12,7 @@ vi.mock('../auth/AuthContext', () => ({ useAuth: () => ({
 
 beforeEach(() => {
   vi.spyOn(api, 'get').mockImplementation(async (ruta) => {
+    if (ruta === '/auth/segundo-factor') return { data: { disponible: false, obligatorio: false, activo: false, codigosRestantes: 0 } };
     if (ruta !== '/auth/me') throw new Error(`GET inesperado: ${ruta}`);
     return { data: { id: 42, nombreCompleto: 'Personal de prueba', email: 'test@escuela.example', telefono: null, activo: true, passwordChangeRequired: false, roles: [{ clave: 'ADMINISTRATIVO', nombre: 'Administrativo' }] } };
   });

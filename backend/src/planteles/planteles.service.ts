@@ -135,7 +135,7 @@ export class PlantelesService {
     if (!usuario || usuario.roles.some((r) => r.clave === 'ALUMNO')) {
       throw new BadRequestException('El correo debe pertenecer a un usuario activo de personal');
     }
-    const rolesPersonal = ['MAESTRO', 'ADMINISTRATIVO', 'FINANZAS', 'SUPERADMIN'];
+    const rolesPersonal = ['DIRECTOR', 'MAESTRO', 'ADMINISTRATIVO', 'FINANZAS', 'SUPERADMIN'];
     if (!usuario.roles.some((r) => rolesPersonal.includes(r.clave))) {
       throw new BadRequestException('El correo debe pertenecer a un usuario activo de personal');
     }

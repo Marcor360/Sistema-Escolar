@@ -41,6 +41,7 @@ Entrada de lectura para la candidata 1.35.15. Revisión documental: 2 de noviemb
 ## Entregas recientes
 
 - [Correo dual Microsoft 365 / GoDaddy](CORREO_DUAL_GRAPH_GODADDY.md).
+- [Cargas masivas: tipos, plantillas y reglas](CARGA_MASIVA_1.45.0.md).
 - [Carga masiva y correos de alumnos](CARGA_MASIVA_ALUMNOS_CORREOS.md).
 - [Importación parcial y perfil propio](IMPORTACION_PARCIAL_Y_PERFIL_1.27.35.md).
 - [Historial de versiones](HISTORIAL_VERSIONES.md) y [documentos retirados](HISTORIAL.md).

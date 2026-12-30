@@ -28,6 +28,7 @@ describe('UsuariosController — invitación de personal', () => {
     const controller = new UsuariosController(
       service as unknown as UsuariosService,
       activacion as unknown as ActivacionService,
+      {} as never,
     );
     await controller.crear(dto, actor);
     expect(orden).toEqual(['creado', 'invitado']);
@@ -40,6 +41,7 @@ describe('UsuariosController — invitación de personal', () => {
     const controller = new UsuariosController(
       service as unknown as UsuariosService,
       activacion as unknown as ActivacionService,
+      {} as never,
     );
     await expect(controller.crear(dto, actor)).rejects.toThrow('Alta rechazada');
     expect(activacion.solicitar).not.toHaveBeenCalled();
