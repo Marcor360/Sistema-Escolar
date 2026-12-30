@@ -18,8 +18,9 @@ describe('Permisos de agrupación al reinscribir', () => {
   it('la reinscripción de Finanzas sigue exigiendo autorización del plantel', async () => {
     const scope = { validarGestion: jest.fn().mockRejectedValue(new ForbiddenException('Plantel ajeno')) };
     const service = new AgrupacionRegularService(stub<ScopeService>(scope));
-    await expect(service.solicitar(stub<EntityManager>({}), dto, finanzas, true)).rejects.toThrow('Plantel ajeno');
-    expect(scope.validarGestion).toHaveBeenCalledWith(finanzas, 2);
+    const manager = stub<EntityManager>({});
+    await expect(service.solicitar(manager, dto, finanzas, true)).rejects.toThrow('Plantel ajeno');
+    expect(scope.validarGestion).toHaveBeenCalledWith(finanzas, 2, manager);
   });
   it('la excepción de reinscripción no habilita otros roles', async () => {
     const scope = { validarGestion: jest.fn() };

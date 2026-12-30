@@ -18,7 +18,7 @@ export class RecursamientosService {
   private async clase(id:number,u:JwtUser,m=this.ds.manager,gestionar=false) {
     const gm=await m.getRepository(GrupoMateria).findOneBy({id});if(!gm)throw new NotFoundException('Clase no encontrada');
     if(u.roles.includes('SUPERADMIN'))return gm;
-    if(u.roles.includes('ADMINISTRATIVO')){await this.scope.validarGestion(u,gm.grupo.plantelId);return gm;}
+    if(u.roles.includes('ADMINISTRATIVO')){await this.scope.validarGestion(u,gm.grupo.plantelId, m);return gm;}
     if(!gestionar&&u.roles.includes('MAESTRO')&&gm.docente?.usuarioId===u.sub){exigirGrupoConfigurable(gm.grupo);return gm;}
     throw new ForbiddenException('Clase ajena o gestión no autorizada');
   }

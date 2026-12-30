@@ -18,7 +18,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { DataSource, In, Repository } from 'typeorm';
+import { DataSource, EntityManager, In, Repository } from 'typeorm';
 import { Alumno } from '../entities/alumno.entity';
 import { Plantel } from '../entities/plantel.entity';
 import { Inscripcion } from '../entities/inscripcion.entity';
@@ -167,8 +167,9 @@ export class AlumnosService {
     };
   }
 
-  async obtenerPorUsuario(usuarioId: number) {
-    const alumno = await this.alumnos.findOne({ where: { usuarioId } });
+  async obtenerPorUsuario(usuarioId: number, manager?: EntityManager) {
+    const alumnos = manager?.getRepository(Alumno) ?? this.alumnos;
+    const alumno = await alumnos.findOne({ where: { usuarioId } });
     if (!alumno) throw new NotFoundException('El usuario no tiene expediente de alumno');
     return alumno;
   }
@@ -327,7 +328,7 @@ export class AlumnosService {
     });
   }
 
-  private async identidadTx<T>(f: (m: import('typeorm').EntityManager) => Promise<T>): Promise<T> {
+  private async identidadTx<T>(f: (m: EntityManager) => Promise<T>): Promise<T> {
     try { return await this.dataSource.transaction(f); }
     catch (e) {
       if (esConflictoUnico(e)) throw new ConflictException('La CURP, matrícula o correo ya están registrados; consulta el expediente existente');
@@ -335,7 +336,7 @@ export class AlumnosService {
     }
   }
 
-  private async validarCurp(manager: import('typeorm').EntityManager, curp: string | null | undefined, id?: number) {
+  private async validarCurp(manager: EntityManager, curp: string | null | undefined, id?: number) {
     if (!curp || !/^[A-ZÑ&]{4}\d{6}[HM][A-ZÑ]{5}[A-Z0-9]\d$/.test(curp.trim().toUpperCase()))
       throw new BadRequestException('La CURP es obligatoria y debe tener formato válido');
     const existente = await manager.getRepository(Alumno).findOne({ where: { curp: curp.trim().toUpperCase() }, withDeleted: true });
@@ -351,7 +352,7 @@ export class AlumnosService {
       const alumno = await alumnos.findOne({ where: { id }, lock: { mode: 'pessimistic_write' } });
       if (!alumno) throw new NotFoundException('Alumno no encontrado');
       if (user) {
-        await this.scope.validarGestion(user, alumno.plantelId);
+        await this.scope.validarGestion(user, alumno.plantelId, manager);
       }
       if (dto.curp !== undefined) {
         await this.validarCurp(manager, dto.curp, id);
@@ -401,7 +402,7 @@ export class AlumnosService {
       const alumnos = manager.getRepository(Alumno);
       const alumno = await alumnos.findOne({ where: { id }, lock: { mode: 'pessimistic_write' } });
       if (!alumno) throw new NotFoundException('Alumno no encontrado');
-      if (user) await this.scope.validarGestion(user, alumno.plantelId);
+      if (user) await this.scope.validarGestion(user, alumno.plantelId, manager);
       if (alumno.estatus !== 'ACTIVO')
         throw new ConflictException(
           'Solo puede darse de baja un alumno activo; un egresado conserva su estado histórico',
@@ -435,7 +436,7 @@ export class AlumnosService {
       const alumnos = manager.getRepository(Alumno);
       const alumno = await alumnos.findOne({ where: { id }, lock: { mode: 'pessimistic_write' } });
       if (!alumno) throw new NotFoundException('Alumno no encontrado');
-      await this.scope.validarGestion(user, alumno.plantelId);
+      await this.scope.validarGestion(user, alumno.plantelId, manager);
       if (alumno.estatus !== 'ACTIVO') throw new ConflictException('Solo puede egresar un alumno activo');
       if (!alumno.curp || !/^[A-ZÑ&]{4}\d{6}[HM][A-ZÑ]{5}[A-Z0-9]\d$/.test(alumno.curp)) {
         throw new ConflictException('Corrige la CURP antes del egreso para evitar expedientes duplicados');
@@ -495,8 +496,8 @@ export class AlumnosService {
       const alumnos = manager.getRepository(Alumno);
       const alumno = await alumnos.findOne({ where: { id }, lock: { mode: 'pessimistic_write' } });
       if (!alumno) throw new NotFoundException('Alumno no encontrado');
-      await this.scope.validarGestion(user, alumno.plantelId);
-      await this.scope.validarGestion(user, plantelId);
+      await this.scope.validarGestion(user, alumno.plantelId, manager);
+      await this.scope.validarGestion(user, plantelId, manager);
       if (alumno.estatus !== 'ACTIVO') throw new ConflictException('Solo puede transferirse un alumno activo');
       if (alumno.plantelId === plantelId) throw new ConflictException('El alumno ya pertenece a ese plantel');
       const destino = await manager.getRepository(Plantel).findOne({ where: { id: plantelId, activo: true } });
@@ -527,7 +528,7 @@ export class AlumnosService {
       const repo = manager.getRepository(Alumno);
       const alumno = await repo.findOne({ where: { id }, lock: { mode: 'pessimistic_write' } });
       if (!alumno) throw new NotFoundException('Alumno no encontrado');
-      await this.scope.validarGestion(user, alumno.plantelId);
+      await this.scope.validarGestion(user, alumno.plantelId, manager);
       if (alumno.estatus !== 'BAJA')
         throw new ConflictException('Solo se reactiva una baja; un egresado requiere otro proceso institucional');
       if (!(await manager.getRepository(Plantel).findOneBy({ id: alumno.plantelId, activo: true })))

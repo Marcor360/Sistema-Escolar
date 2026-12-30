@@ -73,7 +73,9 @@ describe('ActividadesService.entregar', () => {
           ({
             Actividad: actividades,
             Entrega: entregas,
-          })[entity.name as 'Actividad' | 'Entrega'],
+            GrupoMateria: grupoMaterias,
+            Inscripcion: inscripciones,
+          })[entity.name as 'Actividad' | 'Entrega' | 'GrupoMateria' | 'Inscripcion'],
       ),
     };
     const dataSource = { transaction: jest.fn((fn) => fn(manager)) };

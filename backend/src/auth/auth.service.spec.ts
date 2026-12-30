@@ -33,7 +33,8 @@ describe('AuthService.login', () => {
       save: jest.fn(async (s) => s),
       findOne: jest.fn().mockResolvedValue({ id: 1 }),
     };
-    const source = { getRepository: jest.fn(() => sessions) };
+    const manager = { getRepository: jest.fn(() => sessions) };
+    const source = { ...manager, manager };
     const service = new AuthService(
       stub<Repository<Usuario>>(repo),
       stub<Repository<PasswordResetToken>>({}),

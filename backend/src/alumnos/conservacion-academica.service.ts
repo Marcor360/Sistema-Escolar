@@ -88,7 +88,7 @@ export class ConservacionAcademicaService {
         .getRepository(Alumno)
         .findOne({ where: { id }, lock: { mode: 'pessimistic_write' } });
       if (!alumno) throw new NotFoundException('Alumno no encontrado');
-      await this.scope.validarGestion(user, alumno.plantelId);
+      await this.scope.validarGestion(user, alumno.plantelId, manager);
       if (alumno.estatus !== 'EGRESADO')
         throw new ConflictException('La conciliación solo corresponde a egresados anteriores');
       if (!alumno.curp || alumno.curp !== dto.curp)
