@@ -1,0 +1,22 @@
+{
+  "name": "Sistema Escolar Administrativo",
+  "short_name": "IUA Admin",
+  "description": "Panel de gestión escolar de Universidad IUA para personal autorizado.",
+  "lang": "es-MX",
+  "start_url": "/",
+  "display": "browser",
+  "background_color": "#9D351D",
+  "theme_color": "#9D351D",
+  "icons": [
+    {
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}

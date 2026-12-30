@@ -8,7 +8,7 @@ import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext';
 import { Cargando } from '../components/Cargando';
 import { Campana } from '../components/Campana';
-import { archivosBase } from '../api/client';
+import { LogoMarca } from '../marca/LogoMarca';
 import { useMarca } from '../marca/MarcaContext';
 import { IconoTabler, type NombreIcono } from '../components/IconoTabler';
 import { RecorridoInicial } from '../components/RecorridoInicial';
@@ -106,7 +106,6 @@ export function Shell() {
       .filter(seccion => normalizar(seccion.etiqueta + ' ' + grupo.titulo).includes(terminoModulo)),
   })).filter(grupo => grupo.opciones.length > 0);
   const [sinConexion, setSinConexion] = useState(() => navigator.onLine === false);
-  const [logoFallo, setLogoFallo] = useState(false);
   const botonMenu = useRef<HTMLButtonElement>(null);
   const botonCerrarMenu = useRef<HTMLButtonElement>(null);
   const lateral = useRef<HTMLElement>(null);
@@ -165,9 +164,6 @@ export function Shell() {
     };
   }, [menuAbierto]);
   useEffect(() => {
-    setLogoFallo(false);
-  }, [marca.logoUrl]);
-  useEffect(() => {
     if (!menuAbierto) return;
     botonCerrarMenu.current?.focus();
     const manejarTeclado = (evento: KeyboardEvent) => {
@@ -225,18 +221,7 @@ export function Shell() {
         <button ref={botonCerrarMenu} type="button" className="menu-cerrar" onClick={() => setMenuAbierto(false)}>
           <span>Cerrar menú</span> <IconoTabler nombre="x" />
         </button>
-        {marca.logoUrl && !logoFallo ? (
-          <img
-            className="logo-marca"
-            src={archivosBase + marca.logoUrl}
-            alt={marca.nombreInstitucion}
-            onError={() => setLogoFallo(true)}
-          />
-        ) : (
-          <div className="monograma" aria-hidden>
-            {marca.nombreCorto}
-          </div>
-        )}
+        <LogoMarca />
         <p className="lateral-titulo" title={marca.nombreInstitucion}>
           {sesion?.roles.includes('ALUMNO') ? marca.nombrePortalAlumno || 'Sistema Escolar Portal Alumno' : marca.nombreAdministrativo || 'Sistema Escolar Administrativo'}
         </p>

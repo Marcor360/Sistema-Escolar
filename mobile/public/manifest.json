@@ -1,0 +1,22 @@
+{
+  "name": "Sistema Escolar Portal Alumno",
+  "short_name": "Alumno IUA",
+  "description": "Portal del alumno de Universidad IUA: materias, tareas, calificaciones y pagos.",
+  "lang": "es-MX",
+  "start_url": "/",
+  "display": "browser",
+  "background_color": "#9D351D",
+  "theme_color": "#9D351D",
+  "icons": [
+    {
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}

@@ -1,0 +1,4 @@
+# Sitio con acceso restringido: X-Robots-Tag: noindex lo excluye de los buscadores.
+# No usar Disallow: impediría que los buscadores lean esa indicación.
+User-agent: *
+Allow: /
