@@ -80,7 +80,7 @@ export function NavegacionAlumno({ state, navigation, escritorio, menuAbierto, c
     if (!destino) return;
     const evento = navigation.emit({ type: 'tabPress', target: destino.key, canPreventDefault: true });
     if (!evento.defaultPrevented) {
-      if (nombre === 'Materias') navigation.navigate(nombre, { screen: tareas ? 'MisTareas' : 'MisMaterias' });
+      if (nombre === 'Materias') navigation.navigate(nombre, { screen: tareas ? 'MisTareas' : 'MisMaterias', initial: false, pop: true });
       else navigation.navigate(nombre);
       if (!escritorio) cerrarMenu();
     }

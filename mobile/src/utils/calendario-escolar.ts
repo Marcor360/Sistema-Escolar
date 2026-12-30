@@ -30,3 +30,22 @@ export function eventosDelDia<T extends EventoCalendarioAlumno>(eventos: T[], fe
     diaCalendarioEscolar(e.fechaInicio) <= fecha &&
     diaCalendarioEscolar(e.fechaFin ?? e.fechaInicio) >= fecha);
 }
+
+export const hoyEscolar = () => diaCalendarioEscolar(new Date().toISOString());
+
+/** Desde el primer día del mes (AAAA-MM) hasta su último día, sin pasar de hoy. */
+export function limitesMes(mes: string, hoy: string): { desde: string; hasta: string } {
+  const [anio, numero] = mes.split("-").map(Number);
+  const ultimo = `${mes}-${new Date(Date.UTC(anio, numero, 0)).getUTCDate()}`;
+  return { desde: `${mes}-01`, hasta: ultimo < hoy ? ultimo : hoy };
+}
+
+export function mesContiguo(mes: string, diferencia: number): string {
+  const [anio, numero] = mes.split("-").map(Number);
+  return new Date(Date.UTC(anio, numero - 1 + diferencia, 1)).toISOString().slice(0, 7);
+}
+
+export function nombreMes(mes: string): string {
+  const texto = new Date(`${mes}-01T00:00:00Z`).toLocaleDateString("es-MX", { timeZone: "UTC", month: "long", year: "numeric" });
+  return texto[0].toUpperCase() + texto.slice(1);
+}

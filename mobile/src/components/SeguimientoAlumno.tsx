@@ -1,19 +1,15 @@
 import { useEffect, useRef, useState } from "react";
 import { Alert, TextInput, TouchableOpacity, View } from "react-native";
 import * as Crypto from "expo-crypto";
+import { AsistenciasAlumno } from "./AsistenciasAlumno";
 import { FilaOpciones } from "./FilaOpciones";
+import { PendientesAlumno } from "./PendientesAlumno";
 import { Text } from "./Texto";
 import { api, mensajeDeError } from "../api/client";
 import { useTemaAlumno } from "../tema-alumno";
 import { useBase } from "../screens/comunes";
 import type { VistaSeguimientoAlumno } from "../recorrido-alumno";
-type Registro = {
-  id: number;
-  fecha: string;
-  estado: string;
-  materia: string;
-  grupo: string;
-};
+import { fechaHoraEscolar } from "../utils/fecha-evento";
 type Tramite = {
   id: number;
   tipo: string;
@@ -22,9 +18,9 @@ type Tramite = {
   revision: number;
 };
 const VISTAS = [
-  { valor: "pendientes", titulo: "Mis pendientes" },
-  { valor: "asistencias", titulo: "Mis asistencias" },
   { valor: "tramites", titulo: "Trámites" },
+  { valor: "asistencias", titulo: "Mis asistencias" },
+  { valor: "pendientes", titulo: "Mis pendientes" },
   { valor: "preferencias", titulo: "Preferencias de avisos" },
   { valor: "sesiones", titulo: "Sesiones abiertas" },
 ] as const;
@@ -49,96 +45,49 @@ type Sesion = {
   actual: boolean;
   ultimaActividadEn: string;
 };
-const hoy = () =>
-  new Intl.DateTimeFormat("en-CA", { timeZone: "America/Mexico_City" }).format(
-    new Date(),
-  );
-export function SeguimientoAlumno({ abiertoInicial = false, vistaInicial = 'pendientes', cambiarVista }: { abiertoInicial?: boolean; vistaInicial?: string; cambiarVista?: (vista: VistaSeguimientoAlumno) => void } = {}) {
-  const base = useBase();
-  const [abierto, setAbierto] = useState(abiertoInicial);
-  return (
-    <View>
-      {!abiertoInicial && <TouchableOpacity
-        accessibilityRole="button"
-        accessibilityState={{ expanded: abierto }}
-        style={base.botonAccesible}
-        onPress={() => setAbierto((a) => !a)}
-      >
-        <Text>
-          {abierto
-            ? "Cerrar seguimiento"
-            : "Mis asistencias, trámites y pendientes"}
-        </Text>
-      </TouchableOpacity>}
-      {abierto && <Contenido vistaInicial={vistaInicial} cambiarVista={cambiarVista} />}
-    </View>
-  );
-}
-function Contenido({ vistaInicial, cambiarVista }: { vistaInicial: string; cambiarVista?: (vista: VistaSeguimientoAlumno) => void }) {
+export function SeguimientoAlumno({ vistaInicial, cambiarVista }: { vistaInicial: VistaSeguimientoAlumno; cambiarVista?: (vista: VistaSeguimientoAlumno) => void }) {
   const base = useBase();
   const [vista, setVista] = useState(vistaInicial),
-    [revision, setRevision] = useState(0),
-    [pagina, setPagina] = useState(1),
-    [desde, setDesde] = useState(hoy().slice(0, 7) + "-01"),
-    [hasta, setHasta] = useState(hoy());
-  const [asistencias, setAsistencias] = useState<Registro[]>([]),
-    [tramites, setTramites] = useState<Tramite[]>([]),
+    [revision, setRevision] = useState(0);
+  const [tramites, setTramites] = useState<Tramite[] | null>(null),
     [preferencias, setPreferencias] = useState<Preferencia[]>([]),
-    [sesiones, setSesiones] = useState<Sesion[]>([]),
-    [pendientes, setPendientes] = useState<
-      { titulo: string; cantidad: number }[]
-    >([]);
+    [sesiones, setSesiones] = useState<Sesion[]>([]);
   const [detalle, setDetalle] = useState(""),
     [tipo, setTipo] = useState("CONSTANCIA"),
     [error, setError] = useState(""),
     [mensaje, setMensaje] = useState(""),
     [ocupado, setOcupado] = useState(false),
     [cargando, setCargando] = useState(false),
-    [historial, setHistorial] = useState<{ estado: string; mensaje: string }[]>(
-      [],
-    );
+    [historial, setHistorial] = useState<{ folio: number; pasos: { estado: string; mensaje: string }[] } | null>(null);
   const clave = useRef(Crypto.randomUUID());
   const vigente = useRef(true);
   useEffect(() => { vigente.current=true; return () => {vigente.current=false;}; }, []);
   useEffect(() => {
+    // Pendientes y asistencias consultan sus propios datos.
+    if (vista === "pendientes" || vista === "asistencias") return;
     let activa = true;
     setCargando(true);
     setError("");
-    setHistorial([]);
-    const carga =
-      vista === "asistencias"
-        ? api
-            .get("/asistencias", { params: { desde, hasta, pagina } })
-            .then((r) => {
-              if (activa) setAsistencias(r.data.datos);
-            })
-        : vista === "tramites"
-          ? api.get("/seguimiento/tramites").then((r) => {
-              if (activa) setTramites(r.data);
-            })
-          : vista === "preferencias"
-            ? api.get("/seguimiento/preferencias").then((r) => {
-                if (activa) setPreferencias(r.data);
-              })
-            : vista === "sesiones"
-              ? api.get("/seguimiento/sesiones").then((r) => {
-                  if (activa) setSesiones(r.data);
-                })
-              : api.get("/seguimiento/pendientes").then((r) => {
-                  if (activa) setPendientes(r.data);
-                });
+    setHistorial(null);
+    const publicar = <T,>(guardar: (datos: T) => void) => ({ data }: { data: T }) => { if (activa) guardar(data); };
+    const carga = vista === "tramites" ? api.get("/seguimiento/tramites").then(publicar(setTramites))
+      : vista === "preferencias" ? api.get("/seguimiento/preferencias").then(publicar(setPreferencias))
+        : api.get("/seguimiento/sesiones").then(publicar(setSesiones));
     void carga
-      .catch((e) => {
-        if (activa) setError(mensajeDeError(e));
-      })
-      .finally(() => {
-        if (activa) setCargando(false);
-      });
-    return () => {
-      activa = false;
-    };
-  }, [vista, revision, desde, hasta, pagina]);
-  const ejecutar = async (accion: () => Promise<unknown>) => {
+      .catch((e) => { if (activa) setError(mensajeDeError(e)); })
+      .finally(() => { if (activa) setCargando(false); });
+    return () => { activa = false; };
+  }, [vista, revision]);
+  const alternarHistorial = async (folio: number) => {
+    if (historial?.folio === folio) { setHistorial(null); return; }
+    try {
+      const { data } = await api.get(`/seguimiento/tramites/${folio}/historial`);
+      if (vigente.current) setHistorial({ folio, pasos: data });
+    } catch (e) {
+      if (vigente.current) setError(mensajeDeError(e));
+    }
+  };
+  const ejecutar = async (accion: () => Promise<unknown>, confirmacion: string) => {
     if (ocupado) return;
     setOcupado(true);
     setError("");
@@ -146,7 +95,7 @@ function Contenido({ vistaInicial, cambiarVista }: { vistaInicial: string; cambi
     try {
       await accion();
       if (vigente.current) {
-        setMensaje("Operación guardada");
+        setMensaje(confirmacion);
         setRevision((r) => r + 1);
       }
     } catch (e) {
@@ -158,9 +107,10 @@ function Contenido({ vistaInicial, cambiarVista }: { vistaInicial: string; cambi
   const { colores } = useTemaAlumno();
   const campo = { minHeight: 46, color: colores.tinta, backgroundColor: colores.papel, borderColor: colores.linea,
     borderWidth: 1, borderRadius: 8, padding: 12 } as const;
-  const boton = (titulo: string, accion: () => void, deshabilitado = false, primario = false) => (
+  const boton = (titulo: string, accion: () => void, { deshabilitado = false, primario = false, etiqueta = titulo } = {}) => (
     <TouchableOpacity
       accessibilityRole="button"
+      accessibilityLabel={etiqueta}
       accessibilityState={{ disabled: deshabilitado }}
       style={[base.botonAccesible, { paddingHorizontal: 14, borderWidth: 1, borderRadius: 9,
         borderColor: colores.linea,
@@ -173,70 +123,17 @@ function Contenido({ vistaInicial, cambiarVista }: { vistaInicial: string; cambi
     </TouchableOpacity>
   );
   return (
-    <View style={[base.tarjeta, { gap: 12 }]}>
-      <Text accessibilityRole="header" style={base.tituloTarjeta}>Mi seguimiento escolar</Text>
-      <FilaOpciones etiqueta="Secciones de seguimiento" opciones={VISTAS} valor={vista as VistaSeguimientoAlumno} deshabilitado={ocupado}
-        cambiar={v => { setVista(v); cambiarVista?.(v); }} />
-      {cargando && <Text accessibilityRole="alert">Consultando…</Text>}
-      {!!error && <Text accessibilityRole="alert">{error}</Text>}
-      {!!mensaje && <Text>{mensaje}</Text>}
-      {boton(
-        "Actualizar / reintentar",
-        () => setRevision((r) => r + 1),
-        ocupado || cargando,
-      )}
-      {vista === "pendientes" &&
-        pendientes.map((p) => (
-          <Text key={p.titulo}>
-            {p.titulo}: {p.cantidad}
-          </Text>
-        ))}
-      {vista === "asistencias" && (
-        <>
-          <Text>
-            Solo se muestran tus registros. No modifican tus calificaciones.
-          </Text>
-          <Text>Desde (AAAA-MM-DD)</Text>
-          <TextInput
-            accessibilityLabel="Desde"
-            style={campo}
-            value={desde}
-            onChangeText={(v) => {
-              setDesde(v);
-              setPagina(1);
-            }}
-          />
-          <Text>Hasta (AAAA-MM-DD)</Text>
-          <TextInput
-            accessibilityLabel="Hasta"
-            style={campo}
-            value={hasta}
-            onChangeText={(v) => {
-              setHasta(v);
-              setPagina(1);
-            }}
-          />
-          {asistencias.map((a) => (
-            <Text key={a.id}>
-              {a.fecha} · {a.grupo} · {a.materia}: {a.estado}
-            </Text>
-          ))}
-          {!cargando && !asistencias.length && (
-            <Text>No hay registros en este intervalo.</Text>
-          )}
-          {boton(
-            "Página anterior",
-            () => setPagina((p) => p - 1),
-            pagina === 1,
-          )}
-          <Text>Página {pagina}</Text>
-          {boton(
-            "Página siguiente",
-            () => setPagina((p) => p + 1),
-            asistencias.length < 100,
-          )}
-        </>
-      )}
+    <View style={{ gap: 16 }}>
+      <FilaOpciones etiqueta="Secciones de la ventanilla" opciones={VISTAS} valor={vista} deshabilitado={ocupado}
+        cambiar={v => { setVista(v); setMensaje(""); setError(""); cambiarVista?.(v); }} />
+      {vista === "pendientes" ? <PendientesAlumno /> : <View style={[base.tarjeta, { gap: 12 }]}>
+      {vista === "asistencias" && <AsistenciasAlumno />}
+      {cargando && <Text style={base.secundario}>Consultando…</Text>}
+      {!!error && <>
+        <Text accessibilityRole="alert" style={base.errorTexto}>{error}</Text>
+        {boton("Reintentar", () => setRevision((r) => r + 1), { deshabilitado: ocupado || cargando })}
+      </>}
+      {!!mensaje && <Text accessibilityLiveRegion="polite" style={{ color: colores.exito, fontWeight: "600" }}>{mensaje}</Text>}
       {vista === "tramites" && (
         <>
           <Text accessibilityRole="header" style={base.tituloTarjeta}>Solicitar un trámite</Text>
@@ -263,29 +160,25 @@ function Contenido({ vistaInicial, cambiarVista }: { vistaInicial: string; cambi
                 });
                 clave.current = Crypto.randomUUID();
                 if (vigente.current) setDetalle("");
-              }),
-            ocupado || detalle.trim().length < 5,
-            true,
+              }, "Solicitud enviada. Aquí puedes ver su avance."),
+            { deshabilitado: ocupado || detalle.trim().length < 5, primario: true },
           )}
-          {tramites.map((t) => (
+          <Text accessibilityRole="header" style={[base.tituloTarjeta, { marginTop: 12 }]}>Mis solicitudes</Text>
+          {tramites?.length === 0 && <Text style={base.secundario}>Aún no has enviado solicitudes.</Text>}
+          {tramites?.map((t) => (
             <View key={t.id} style={{ borderTopWidth: 1, borderColor: colores.linea, gap: 8, paddingTop: 12 }}>
               <Text style={base.tituloTarjeta}>
-                Folio #{t.id} · {TITULOS_TRAMITE[t.tipo] ?? t.tipo} · {ESTADOS_TRAMITE[t.estado] ?? t.estado}
+                {TITULOS_TRAMITE[t.tipo] ?? t.tipo}
               </Text>
+              <Text style={base.secundario}>Folio #{t.id} · {ESTADOS_TRAMITE[t.estado] ?? t.estado}</Text>
               <Text>{t.detalle}</Text>
-              {boton("Consultar seguimiento del folio " + t.id, () => {
-                void api
-                  .get("/seguimiento/tramites/" + t.id + "/historial")
-                  .then((r) => {
-                    if (vigente.current) setHistorial(r.data);
-                  })
-                  .catch((e) => {
-                    if (vigente.current) setError(mensajeDeError(e));
-                  });
-              })}
+              {boton(historial?.folio === t.id ? "Ocultar avance" : "Ver avance", () => void alternarHistorial(t.id), { etiqueta: `Ver avance del folio ${t.id}` })}
+              {historial?.folio === t.id && historial.pasos.map((h, i) => (
+                <Text key={i}>{ESTADOS_TRAMITE[h.estado] ?? h.estado}: {h.mensaje}</Text>
+              ))}
               {t.estado === "SOLICITADO" &&
                 boton(
-                  "Cancelar solicitud " + t.id,
+                  "Cancelar solicitud",
                   () =>
                     Alert.alert(
                       "Cancelar solicitud",
@@ -300,26 +193,21 @@ function Contenido({ vistaInicial, cambiarVista }: { vistaInicial: string; cambi
                                 revision: t.revision,
                                 estado: "CANCELADO",
                                 mensaje: "Cancelado por el alumno",
-                              }),
+                              }), "Solicitud cancelada",
                             ),
                         },
                       ],
                     ),
-                  ocupado,
+                  { deshabilitado: ocupado, etiqueta: `Cancelar solicitud ${t.id}` },
                 )}
             </View>
-          ))}
-          {historial.map((h, i) => (
-            <Text key={i}>
-              {ESTADOS_TRAMITE[h.estado] ?? h.estado}: {h.mensaje}
-            </Text>
           ))}
         </>
       )}
       {vista === "preferencias" && (
         <>
           <Text>
-            Los avisos permanecen en tu bandeja. Los avisos de seguridad incluyen accesos desde dispositivos nuevos y cambios de contraseña.
+            Elige cómo quieres enterarte de cada tipo de aviso. Todos quedan también en Inicio. Los avisos de seguridad siempre se envían.
           </Text>
           {preferencias.map((p) => (
             <View key={p.tipo} style={{ gap: 10, borderTopWidth: 1, borderColor: colores.linea, paddingTop: 12 }}>
@@ -343,40 +231,39 @@ function Contenido({ vistaInicial, cambiarVista }: { vistaInicial: string; cambi
             "Guardar preferencias",
             () =>
               void ejecutar(() =>
-                api.patch("/seguimiento/preferencias", { preferencias }),
+                api.patch("/seguimiento/preferencias", { preferencias }), "Preferencias guardadas",
               ),
-            ocupado || !preferencias.length,
+            { deshabilitado: ocupado || !preferencias.length, primario: true },
           )}
         </>
       )}
       {vista === "sesiones" &&
         sesiones.map((s) => (
-          <View key={s.id}>
-            <Text>
-              {s.dispositivo??'Dispositivo no identificado'} · {s.portal} · Última actividad:{" "}
-              {s.ultimaActividadEn
-                ? new Date(s.ultimaActividadEn).toLocaleString("es-MX")
-                : "Sin actividad"}{" "}
-              {s.actual ? "· Esta sesión" : ""}
+          <View key={s.id} style={{ gap: 8 }}>
+            <Text style={base.tituloTarjeta}>{s.dispositivo ?? "Dispositivo no identificado"}</Text>
+            <Text style={base.secundario}>
+              {s.portal === "MOVIL" ? "Aplicación" : "Navegador"} · {s.actual ? "Esta sesión"
+                : s.ultimaActividadEn ? `Última actividad: ${fechaHoraEscolar(s.ultimaActividadEn)}` : "Sin actividad"}
             </Text>
             {!s.actual &&
               boton(
-                "Cerrar sesión remota",
+                "Cerrar esta sesión",
                 () =>
-                  Alert.alert("Cerrar sesión remota", "¿Revocar esta sesión?", [
+                  Alert.alert("Cerrar sesión", `¿Cerrar la sesión de ${s.dispositivo ?? "ese dispositivo"}?`, [
                     { text: "Conservar", style: "cancel" },
                     {
                       text: "Cerrar sesión",
                       onPress: () =>
                         void ejecutar(() =>
-                          api.delete("/seguimiento/sesiones/" + s.id),
+                          api.delete("/seguimiento/sesiones/" + s.id), "Sesión cerrada",
                         ),
                     },
                   ]),
-                ocupado,
+                { deshabilitado: ocupado },
               )}
           </View>
         ))}
+      </View>}
     </View>
   );
 }

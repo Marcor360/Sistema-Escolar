@@ -16,11 +16,11 @@ export function Paginador({
 }) {
   const base = useBase();
   const paginas = Math.max(1, Math.ceil(total / porPagina));
-  if (paginas === 1 && total >= 0) return total > 0 ? <Text style={[base.secundario, { marginBottom: 16 }]}>{total} registros</Text> : null;
+  if (paginas === 1) return null;
   return (
     <View accessibilityLabel="Paginación" style={{ gap: 8, marginBottom: 16 }}>
       <Text accessibilityLiveRegion="polite" style={base.secundario}>
-        Página {pagina} de {paginas} · {total} registros
+        Página {pagina} de {paginas}
       </Text>
       <View style={{ flexDirection: "row", gap: 12 }}>
         <TouchableOpacity

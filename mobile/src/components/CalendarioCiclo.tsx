@@ -76,29 +76,8 @@ function ImagenCiclo({ evento }: { evento: Evento }) {
   );
 }
 type ContextoMes={mes?:string;cicloId?:number};
-type PropsCalendario={abiertoInicial?:boolean;contexto?:ContextoMes;recordar?:(contexto:ContextoMes)=>void};
-export function CalendarioCiclo({ abiertoInicial = false,contexto,recordar }: PropsCalendario = {}) {
-  const estilos = useEstilosAlumno(crearEstilos);
-  const [abierto, setAbierto] = useState(abiertoInicial);
-  return (
-    <View>
-      {!abiertoInicial && <TouchableOpacity
-        style={estilos.opcion}
-        accessibilityRole="button"
-        accessibilityState={{ expanded: abierto }}
-        onPress={() => setAbierto((v) => !v)}
-      >
-        <Text>
-          {abierto
-            ? "Ocultar calendario institucional"
-            : "Ver calendario institucional"}
-        </Text>
-      </TouchableOpacity>}
-      {abierto && <ContenidoCalendario contexto={contexto} recordar={recordar} />}
-    </View>
-  );
-}
-function ContenidoCalendario({contexto,recordar}:PropsCalendario) {
+type PropsCalendario={contexto?:ContextoMes;recordar?:(contexto:ContextoMes)=>void};
+export function CalendarioCiclo({contexto,recordar}:PropsCalendario) {
   const estilos = useEstilosAlumno(crearEstilos);
   const { colores } = useTemaAlumno();
   const { amplio, anchoContenido } = useDisenoAlumno();

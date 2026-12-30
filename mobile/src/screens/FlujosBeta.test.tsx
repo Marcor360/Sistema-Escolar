@@ -972,9 +972,9 @@ it("inicio permite abrir las secciones aunque el resumen siga cargando", async (
     expect(sesion.navegar).toHaveBeenLastCalledWith(ruta);
   }
   await act(async () => vista.root.findByProps({accessibilityLabel: "Consultar mi carrera"}).props.onPress());
-  expect(sesion.navegar).toHaveBeenLastCalledWith("Perfil", {screen:"MiCarrera"});
-  await act(async () => vista.root.findByProps({accessibilityLabel: "Perfil y documentos"}).props.onPress());
-  expect(sesion.navegar).toHaveBeenLastCalledWith("Perfil", { screen: "MiPerfil" });
+  expect(sesion.navegar).toHaveBeenLastCalledWith("Perfil", {screen:"MiCarrera",initial:false});
+  await act(async () => vista.root.findByProps({accessibilityLabel: "Consultar mis documentos"}).props.onPress());
+  expect(sesion.navegar).toHaveBeenLastCalledWith("Perfil", { screen: "MisDocumentos", initial: false });
 });
 
 it("inicio no confunde un saldo no disponible con no tener adeudos", async () => {
@@ -1249,13 +1249,13 @@ it("los pendientes abren actividades y pagos y señalan datos anteriores cuando 
   await montar(<PendientesAlumno />);
   const botones = vista.root.findAllByType(TouchableOpacity);
   await act(async () => botones[0].props.onPress());
-  expect(sesion.navegar).toHaveBeenLastCalledWith("Materias");
+  expect(sesion.navegar).toHaveBeenLastCalledWith("Materias", { screen: "MisTareas", initial: false });
   await act(async () => botones[1].props.onPress());
   expect(sesion.navegar).toHaveBeenLastCalledWith("Pagos");
   vi.mocked(api.get).mockRejectedValueOnce(new Error("Sin conexión"));
   await act(async () => botones[botones.length - 1].props.onPress());
   expect(texto()).toContain("Los datos mostrados son de la consulta anterior");
-  expect(texto()).not.toContain("No hay pendientes señalados");
+  expect(texto()).not.toContain("Estás al día");
 });
 it("envía una respuesta escrita de 3000 caracteres sin abrir el selector de archivos", async () => {
   const tarea = {
@@ -1387,13 +1387,47 @@ it('Inicio muestra boletas publicadas pendientes y permite ir a Calificaciones',
  await act(async()=>boton.props.onPress());expect(sesion.navegar).toHaveBeenCalledWith('Calificaciones');
 });
 
+it("los pendientes sin registros dicen que el alumno está al día y las faltas abren asistencias", async () => {
+  vi.mocked(api.get).mockResolvedValueOnce({ data: [{ titulo: "Actividades sin entrega", cantidad: 0 }] });
+  await montar(<PendientesAlumno />);
+  expect(texto()).toContain("Estás al día");
+  vi.mocked(api.get).mockResolvedValueOnce({ data: [{ titulo: "Faltas registradas este mes", cantidad: 2 }] });
+  await act(async () => vista.root.findByProps({ accessibilityLabel: "Actualizar pendientes" }).props.onPress());
+  await act(async () => vista.root.findByProps({ accessibilityLabel: "Faltas este mes: 2" }).props.onPress());
+  expect(sesion.navegar).toHaveBeenLastCalledWith("Tramites", { vista: "asistencias" });
+});
+it("separa las tareas por entregar y muestra instrucciones y archivo entregado al abrirlas", async () => {
+  const comun = { tipo: "TAREA", parcial: 1, fechaEntrega: null };
+  vi.mocked(api.get).mockImplementation(async (ruta) => ({
+    data: ruta === "/archivos/entregas/9/enlace" ? { url: "/api/archivos/entregas/9?t=firmado" } : { total: 2, datos: [
+      { ...comun, id: 1, titulo: "Mapa", descripcion: "Colorea los estados", entrega: { id: 9, estatus: "TARDE", calificacion: null, archivoNombre: "mapa.pdf", fechaEntregado: "2026-12-01T18:00:00Z" } },
+      { ...comun, id: 2, titulo: "Ensayo", descripcion: "Dos cuartillas", entrega: null },
+    ] },
+  }));
+  await montar(<Tareas />);
+  expect(texto().indexOf("Ensayo")).toBeLessThan(texto().indexOf("Mapa"));
+  expect(texto()).toContain("Por entregar");
+  expect(texto()).toContain("Entregada tarde");
+  expect(texto()).not.toContain("Dos cuartillas");
+  await act(async () => vista.root.findByProps({ accessibilityLabel: "Ver y entregar: Ensayo" }).props.onPress());
+  expect(texto()).toContain("Dos cuartillas");
+  await act(async () => vista.root.findByProps({ accessibilityLabel: "Ver mi entrega: Mapa" }).props.onPress());
+  expect(texto()).not.toContain("Dos cuartillas");
+  expect(texto()).toContain("mapa.pdf");
+  await act(async () => vista.root.findByProps({ accessibilityLabel: "Abrir mi archivo: Mapa" }).props.onPress());
+  expect(Linking.openURL).toHaveBeenCalledWith("https://e.test/api/archivos/entregas/9?t=firmado");
+});
 it("explica que la nota de tareas es distinta de la calificación oficial y muestra vacío real", async () => {
+  vi.mocked(api.get).mockResolvedValueOnce({ data: { total: 1, datos: [
+    { id: 1, titulo: "Mapa", tipo: "TAREA", parcial: 1, fechaEntrega: null, entrega: { estatus: "CALIFICADA", calificacion: 9 } }] } });
+  await montar(<Tareas />);
+  expect(texto()).toContain("la calificación oficial está en Mis calificaciones");
+  await act(async () => vista.unmount());
   vi.mocked(api.get).mockImplementation(async ruta => ({
     data: ruta === "/alumnos/me/tareas/listado" ? { datos: [], total: 0 } : [],
   }));
   await montar(<Tareas />);
-  expect(texto()).toContain("Una entrega evaluada ya no se puede sustituir y su nota no es la calificación oficial");
-  expect(texto()).toContain("No hay tareas disponibles en esta consulta");
+  expect(texto()).toContain("Aún no tienes tareas");
 });
 
 function planAlumnoPrueba(id:number,nombre:string){

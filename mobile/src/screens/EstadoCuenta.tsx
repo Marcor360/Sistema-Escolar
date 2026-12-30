@@ -15,7 +15,8 @@ import {
 } from "react-native";
 import { Text } from "../components/Texto";
 import { UltimaActualizacion } from "../components/UltimaActualizacion";
-import { fechaHoraEscolar } from "../utils/fecha-evento";
+import { etiquetaAlumno } from "../utils/etiquetas-alumno";
+import { fechaEscolar, fechaHoraEscolar } from "../utils/fecha-evento";
 import { useFocusEffect } from "@react-navigation/native";
 import { api, mensajeDeError } from "../api/client";
 import { radio, espacio, tipografia, textoSobreFondo } from "../theme";
@@ -256,13 +257,13 @@ export default function EstadoCuentaScreen() {
             <Tarjeta>
               <Text style={base.tituloTarjeta}>{c.descripcion}</Text>
               <Text style={base.secundario}>
-                {c.fechaVencimiento ? `Vence: ${c.fechaVencimiento} · ` : ""}
-                Total {pesos(c.total)} · Pagado {pesos(c.pagado)}
+                {c.fechaVencimiento ? `${c.estatus === "VENCIDO" ? "Venció" : "Vence"} el ${fechaEscolar(c.fechaVencimiento)}` : "Sin fecha de vencimiento"}
               </Text>
+              {c.pagado > 0 && <Text style={base.secundario}>Total {pesos(c.total)} · Pagado {pesos(c.pagado)}</Text>}
               <Text style={[base.monto, { marginTop: 4 }]}>
-                Saldo: {pesos(c.saldo)}
+                Por pagar: {pesos(c.saldo)}
               </Text>
-              <Sello texto={c.estatus} tono={tono(c.estatus)} />
+              <Sello texto={etiquetaAlumno(c.estatus)} tono={tono(c.estatus)} />
               {c.saldo > 0 && (
                 <TouchableOpacity
                   disabled={pagando || !saldosVigentes}
@@ -301,13 +302,13 @@ export default function EstadoCuentaScreen() {
           ))}
           </View>
           <Text accessibilityRole="header" style={[base.tituloTarjeta, { marginVertical: 16 }]}>Pagos registrados</Text>
-          {estado.pagos.length === 0 && <Tarjeta><Text style={base.secundario}>Aún no hay pagos registrados en esta consulta.</Text></Tarjeta>}
+          {estado.pagos.length === 0 && <Tarjeta><Text style={base.secundario}>Aún no hay pagos registrados.</Text></Tarjeta>}
           {estado.pagos.map(pago => <Tarjeta key={pago.id}>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
-              <View><Text style={base.tituloTarjeta}>{pago.metodo}</Text><Text style={base.secundario}>{new Date(pago.fechaPago).toLocaleDateString('es-MX')}</Text></View>
+              <View><Text style={base.tituloTarjeta}>{etiquetaAlumno(pago.metodo)}</Text><Text style={base.secundario}>{fechaHoraEscolar(pago.fechaPago)}</Text></View>
               <Text style={[base.monto, { fontSize: 20 }]}>{pesos(pago.monto)}</Text>
             </View>
-            <Sello texto={pago.aplicado ? 'Aplicado' : pago.estatus} tono={pago.aplicado ? 'ok' : 'neutro'} />
+            <Sello texto={pago.aplicado ? 'Aplicado' : etiquetaAlumno(pago.estatus)} tono={pago.aplicado ? 'ok' : 'neutro'} />
           </Tarjeta>)}
         </>
       )}

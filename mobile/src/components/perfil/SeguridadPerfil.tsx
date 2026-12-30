@@ -1,3 +1,4 @@
+import { useNavigation, type NavigationProp } from "@react-navigation/native";
 import { randomUUID } from "expo-crypto";
 import { useEffect, useRef, useState } from "react";
 import { Alert, AppState, TouchableOpacity } from "react-native";
@@ -5,6 +6,7 @@ import { api, mensajeDeError } from "../../api/client";
 import { biometriaDisponible, borrarPreferenciaBiometrica, habilitarBiometria, preferenciaBiometrica } from "../../biometria";
 import { Tarjeta, useBase } from "../../screens/comunes";
 import { useSesion } from "../../sesion";
+import type { PortalAlumnoParamList } from "../../utils/enlaces-portal-alumno";
 import { BotonEnlace } from "../BotonEnlace";
 import { CampoPassword } from "../CampoPassword";
 import { EnlacesInstitucionales } from "../EnlacesInstitucionales";
@@ -16,6 +18,7 @@ export function SeguridadPerfil() {
     <>
       <CambioPassword />
       <AccesoBiometrico />
+      <SesionesAbiertas />
       <PrivacidadCuenta />
     </>
   );
@@ -181,6 +184,18 @@ function AccesoBiometrico() {
         deshabilitado={(!bioDisponible && !bioActiva) || bioEnCurso} ocupado={bioEnCurso}
         onPress={() => { void configurarBiometria(); }} />
       <Text style={base.secundario}>Tras 30 minutos sin actividad, la app se bloquea si activaste este acceso; de otro modo, cierra tu sesión.</Text>
+    </Tarjeta>
+  );
+}
+
+function SesionesAbiertas() {
+  const base = useBase();
+  const navegacion = useNavigation<NavigationProp<PortalAlumnoParamList>>();
+  return (
+    <Tarjeta>
+      <Text accessibilityRole="header" style={base.tituloTarjeta}>Sesiones abiertas</Text>
+      <Text style={base.secundario}>Revisa en qué dispositivos está abierta tu cuenta y cierra los que no reconozcas.</Text>
+      <BotonEnlace titulo="Ver mis sesiones" onPress={() => navegacion.navigate("Tramites", { vista: "sesiones" })} />
     </Tarjeta>
   );
 }

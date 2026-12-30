@@ -134,6 +134,12 @@ const crearBase = (colores: ColoresAlumno) => StyleSheet.create({
     color: colores.tinta,
     marginBottom: 2,
   },
+  accion: {
+    marginTop: espacio.sm,
+    fontSize: tipografia.secundaria,
+    color: colores.enlace,
+    fontWeight: "600",
+  },
   secundario: {
     fontSize: tipografia.secundaria,
     lineHeight: 21,

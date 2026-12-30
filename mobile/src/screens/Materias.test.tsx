@@ -144,7 +144,7 @@ it('pagina desde API sin conservar materiales de la página anterior',async()=>{
  vi.mocked(api.get).mockResolvedValueOnce({data:{datos:[materias[0]],total:11}});await montar();
  vi.mocked(api.get).mockResolvedValueOnce({data:{datos:[material],total:1}});await pulsar('MAT1: Materia 1. Ver materiales');
  vi.mocked(api.get).mockResolvedValueOnce({data:{datos:[materias[1]],total:11}});await pulsar('Página siguiente');
- expect(api.get).toHaveBeenLastCalledWith('/alumnos/me/materias/listado',{params:{pagina:2,porPagina:10}});expect(textos()).toContain('MAT2');expect(textos()).not.toContain('MAT1');expect(textos()).not.toContain('guia.pdf');expect(textos()).toContain('registros');
+ expect(api.get).toHaveBeenLastCalledWith('/alumnos/me/materias/listado',{params:{pagina:2,porPagina:10}});expect(textos()).toContain('MAT2');expect(textos()).not.toContain('MAT1');expect(textos()).not.toContain('guia.pdf');expect(textos()).toContain('"Página ","2"," de ","2"');
 });
 it('cambiar de alumno desde página dos vuelve a uno sin mostrar datos anteriores',async()=>{
  vi.mocked(api.get).mockResolvedValueOnce({data:{datos:[materias[0]],total:11}});await montar();

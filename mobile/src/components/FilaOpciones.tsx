@@ -1,4 +1,4 @@
-import { ScrollView, TouchableOpacity } from "react-native";
+import { TouchableOpacity, View } from "react-native";
 import { useTemaAlumno } from "../tema-alumno";
 import { Text } from "./Texto";
 
@@ -8,7 +8,7 @@ export interface Opcion<T extends string | number> {
   etiqueta?: string;
 }
 
-/** Filtros en una sola fila; se desliza cuando no caben en el ancho disponible. */
+/** Opciones siempre a la vista: pasan a otra fila cuando no caben en el ancho disponible. */
 export function FilaOpciones<T extends string | number>({ etiqueta, opciones, valor, cambiar, deshabilitado = false }: {
   etiqueta: string;
   opciones: readonly Opcion<T>[];
@@ -18,8 +18,7 @@ export function FilaOpciones<T extends string | number>({ etiqueta, opciones, va
 }) {
   const { colores } = useTemaAlumno();
   return (
-    <ScrollView horizontal nestedScrollEnabled showsHorizontalScrollIndicator={false} accessibilityLabel={etiqueta}
-      keyboardShouldPersistTaps="handled" style={{ flexGrow: 0 }} contentContainerStyle={{ gap: 8 }}>
+    <View role="group" accessibilityLabel={etiqueta} style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
       {opciones.map(opcion => {
         const activa = opcion.valor === valor;
         return (
@@ -33,6 +32,6 @@ export function FilaOpciones<T extends string | number>({ etiqueta, opciones, va
           </TouchableOpacity>
         );
       })}
-    </ScrollView>
+    </View>
   );
 }
